@@ -29,9 +29,16 @@ body{
     radial-gradient(900px 600px at 18% 8%, rgba(31,226,255,.14), transparent 60%),
     radial-gradient(800px 700px at 85% 90%, rgba(215,179,106,.10), transparent 60%),
     linear-gradient(160deg,#0a1220 0%,#080d18 55%,#0a1626 100%);
-  display:flex; align-items:center; justify-content:center;
-  min-height:100vh; padding:22px 16px; overflow-x:hidden;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  min-height:100vh; min-height:100dvh; padding:22px 16px; overflow-x:hidden;
 }
+/* Fix pass (2026-11-28, Problem 5): the panel centers through
+   auto margins instead of cross-axis centering on the body. When
+   the panel is taller than the viewport there is no free space,
+   the auto margins collapse to zero, and the panel anchors to
+   the top where the page can scroll to it, instead of its top
+   being clipped above the scroll origin. */
+body>main{margin:auto}
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--cyan); outline-offset:3px}
@@ -46,6 +53,11 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 .panel.enter{animation:hover 7s ease-in-out infinite, rise .38s ease both}
 @keyframes rise{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion: reduce){
+  .panel,.panel.enter{animation:none}
+}
+/* On short viewports the hover float is off: its upward drift
+   shaves pixels the layout cannot spare there (Problem 5). */
+@media (max-height:600px){
   .panel,.panel.enter{animation:none}
 }
 h1.title{
@@ -197,6 +209,20 @@ select.field.feedselect{width:auto; min-height:36px; padding:6px 10px; margin:0;
   font-size:17px; font-weight:700;
   box-shadow:0 14px 34px rgba(0,0,0,.45);
 }
+/* Panel Back float (fix pass, 2026-11-28, Problems 1 and 3):
+   the feed Back float's twin for panel screens. The corner back
+   it replaces sat at the panel's top edge, off-screen whenever
+   the previous screen left the page scrolled or the view was
+   tall; this one is fixed to the viewport, so it stays visible
+   while scrolling on every panel screen that has a back. */
+.panel-back-float{
+  position:fixed; left:16px; bottom:16px; z-index:40;
+  min-height:52px; padding:14px 22px; border-radius:999px;
+  background:linear-gradient(180deg,var(--btn2),var(--btn)); color:var(--ink);
+  border:1px solid var(--line);
+  font-size:17px; font-weight:700;
+  box-shadow:0 14px 34px rgba(0,0,0,.45);
+}
 .feedzone{position:fixed; z-index:1; cursor:pointer}
 /* Directional edge glow (Hayden, 2026-11-24): one soft gradient
    strip per screen edge, bleeding inward about 140px, lit by
@@ -330,6 +356,7 @@ select.field.feedselect{width:auto; min-height:36px; padding:6px 10px; margin:0;
   .concierge-float{min-height:44px; padding:10px 14px; font-size:16px}
   .concierge-label{display:none}
   .feed-back-float{min-height:44px; padding:10px 16px; font-size:15px}
+  .panel-back-float{min-height:44px; padding:10px 16px; font-size:15px}
   .undo-main,.undo-chev{min-height:40px; font-size:14px}
   .undo-main{padding:8px 12px}
   .undo-chev{width:40px; padding:8px 0}
@@ -338,6 +365,7 @@ select.field.feedselect{width:auto; min-height:36px; padding:6px 10px; margin:0;
 </head>
 <body>
 <main class="panel enter" id="panel" aria-live="polite"></main>
+<div id="panelBackRoot"></div>
 <div id="feedBackRoot"></div>
 <div id="feedGlowRoot"></div>
 <div id="feedHintRoot"></div>
@@ -522,15 +550,70 @@ function strengthWord(l){
 const APPROVED_STATUSES=Object.freeze(['reviewing','contact_planned','interested','outreach_attempted','outreach_sent','engaged','qualified','application_started','submitted_to_provider','nurture','funded']);
 const ARCHIVE_STATUSES=Object.freeze(['passed','disqualified','closed_lost','closed','expired','funded_elsewhere']);
 
-function go(screen){state.screen=screen;state.savedMsg=false;state.undoOpen=false;render()}
-function corners(backTarget){
-  return (backTarget?`<button class="backbtn" data-back="${backTarget}" aria-label="Back">←</button>`:'')
-       + `<button class="helpbtn" data-nav="help" aria-label="Help">?</button>`;
+/* Browser history (fix pass, 2026-11-28, Problem 2): the shell
+   keeps an internal screen stack and pushes ONE history entry
+   per user navigation, so the browser Back button steps back
+   through the app's own screens instead of leaving the app.
+   Auth, bootstrap, loading, and error transitions push nothing
+   (they are not places the user navigated to), and a render
+   driven by popstate itself pushes nothing. At the stack root
+   there is nothing to step back to in-app, and the browser's
+   default (leaving) is acceptable there. adoptEmailLink's
+   replaceState scrub runs before the first go() of a session,
+   so a one-time auth token can never enter a history entry. */
+const NAV_NO_HISTORY=new Set(['login','create','forgot','setpassword','loading','error']);
+let navStack=[];
+function go(screen,fromPop){
+  const prev=state.screen;
+  state.screen=screen;state.savedMsg=false;state.undoOpen=false;
+  if(screen==='login') navStack=[];
+  if(!fromPop&&screen!==prev&&!NAV_NO_HISTORY.has(screen)){
+    if(navStack[navStack.length-1]!==screen){
+      navStack.push(screen);
+      try{ history.pushState({hwhqScreen:screen},'',window.location.pathname+window.location.search); }catch{}
+    }
+  }
+  /* Belt-and-braces for Problems 1 and 3: a new screen starts at
+     the top, so no panel content (or control) can sit above the
+     visible viewport because of a previous screen's scroll. */
+  try{ window.scrollTo(0,0); }catch{}
+  render();
 }
-function cornersLite(backTarget){ return `<button class="backbtn" data-back="${backTarget}" aria-label="Back">←</button>`; }
+window.addEventListener('popstate',()=>{
+  if(navStack.length<=1) return;
+  navStack.pop();
+  const target=navStack[navStack.length-1];
+  if(!target) return;
+  go(target,true);
+});
+/* Panel back (fix pass, 2026-11-28, Problems 1 and 3): corners()
+   and cornersLite() no longer render a corner back button. They
+   record the screen's back target, and panel() renders it as a
+   FIXED Back float (bottom-left, the feed Back float's twin)
+   that stays visible while scrolling. Screens that pass no
+   corners (login, loading, error, set-password, choose, home)
+   get no float; feed screens keep their own float and clear
+   this one in bare(). No panel screen ends up with zero or two
+   back controls. */
+let panelBackTarget=null;
+function corners(backTarget){
+  panelBackTarget=backTarget||null;
+  return `<button class="helpbtn" data-nav="help" aria-label="Help">?</button>`;
+}
+function cornersLite(backTarget){ panelBackTarget=backTarget||null; return ''; }
+function renderPanelBack(){
+  const root=$('panelBackRoot'); if(!root) return;
+  /* Consume the target: views that pass corners set it fresh on
+     every render, and consuming it here means a view that passes
+     no corners can never inherit the previous screen's back. */
+  const target=panelBackTarget;
+  panelBackTarget=null;
+  root.innerHTML=target?`<button class="panel-back-float" data-panelback="${target}">← Back</button>`:'';
+}
 function panel(html,cornersHtml,concierge){
   $('panel').className='panel enter'+(cornersHtml?' with-corners':'');
   $('panel').innerHTML=html+(cornersHtml||'');
+  renderPanelBack();
   renderConcierge(concierge);
   renderFeedBack(false);
   renderFeedGlow(false);
@@ -544,6 +627,8 @@ function panel(html,cornersHtml,concierge){
 function bare(html,cornersHtml,concierge){
   $('panel').className='feedwrap enter';
   $('panel').innerHTML=html+(cornersHtml||'');
+  panelBackTarget=null;
+  renderPanelBack();
   renderConcierge(concierge);
   renderFeedBack(true);
   renderFeedGlow(true);
@@ -568,6 +653,28 @@ function renderFeedBack(show){
 function renderFeedGlow(show){
   const root=$('feedGlowRoot'); if(!root) return;
   root.innerHTML=show?`<div class="feedglow up" id="feedGlowUp"></div><div class="feedglow right" id="feedGlowRight"></div><div class="feedglow down" id="feedGlowDown"></div><div class="feedglow left" id="feedGlowLeft"></div>`:'';
+  if(show) applyFeedGlowRest();
+}
+/* Resting up/down cue (fix pass, 2026-11-28, Regene's
+   suggestion): the demo teaches the four directions and then
+   retires, and left/right are the directions people already
+   know, so the vertical options get a faint permanent cue: the
+   up and down glow strips rest at FEED_GLOW_REST opacity while
+   a swipeable card is showing. The gating matches the footer
+   hint's: swipe mode only, card view only, never while a card
+   is expanded, never in the caught-up state (no current card),
+   and never under reduced motion. feedGlow and feedGlowClear
+   both re-apply the rest baseline, so drags, pulses, and the
+   demo play over the cue and hand it back when they finish. */
+const FEED_GLOW_REST=0.18;
+function feedGlowResting(){
+  return state.screen==='feed'&&state.feedSwipe&&state.feedView!=='list'&&!state.feedExpanded&&!!feedCurrent()&&!REDUCED_MOTION();
+}
+function applyFeedGlowRest(){
+  if(!feedGlowResting()) return;
+  for(const dir of ['up','down']){
+    const el=feedGlowEl(dir); if(el) el.style.opacity=String(FEED_GLOW_REST);
+  }
 }
 /* Footer instruction hint (Hayden, 2026-11-24): on the feed in
    swipe mode only, one floating sentence at the bottom center:
@@ -1266,15 +1373,18 @@ function glowIntensity(magnitude){
 }
 function feedGlowEl(dir){ const suffix=FEED_GLOW_SIDES[dir]; return suffix?$('feedGlow'+suffix):null; }
 function feedGlow(dir,intensity){
+  const resting=feedGlowResting();
   for(const d of Object.keys(FEED_GLOW_SIDES)){
     const el=feedGlowEl(d); if(!el) continue;
     if(d===dir) el.getAnimations().forEach(a=>a.cancel());
-    el.style.opacity=d===dir?String(Math.max(0,Math.min(1,intensity))):'0';
+    const rest=(resting&&(d==='up'||d==='down'))?FEED_GLOW_REST:0;
+    el.style.opacity=d===dir?String(Math.max(rest,Math.min(1,intensity))):String(rest);
   }
 }
 function feedGlowClear(){
   const root=$('feedGlowRoot'); if(!root) return;
   root.querySelectorAll('.feedglow').forEach(el=>{ el.getAnimations().forEach(a=>a.cancel()); el.style.opacity='0'; });
+  applyFeedGlowRest();
 }
 function feedGlowPulse(dir){
   if(!state.feedSwipe) return;
@@ -1900,6 +2010,7 @@ document.addEventListener('click',e=>{
   if(b.id==='conciergeSend'){sendConcierge(); return}
   if(b.id==='retryBtn'){state.fatalErr=''; go('login'); return}
   if(b.id==='logoutBtn'){attemptLogout(); return}
+  if(b.dataset.panelback) return go(b.dataset.panelback);
   if(b.dataset.back) return go(b.dataset.back);
   if(b.dataset.hq){selectTenant(b.dataset.hq); return}
   if(b.dataset.nav){
