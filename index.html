@@ -150,6 +150,25 @@ button.row:hover{border-color:rgba(31,226,255,.55)}
   font-size:17px; font-weight:780;
   box-shadow:0 14px 34px rgba(0,0,0,.45);
 }
+/* Notifications bell (Hayden, 2026-12-01): a fixed top-right
+   float on the signed-in home screens (Choose HQ and HQ Home),
+   in the same idiom as the other floats, with the unread count
+   as a small badge in the feed's archive red. Below the popups
+   (z-index 50), level with the other floats (40). */
+.bell-float{
+  position:fixed; right:16px; top:calc(16px + env(safe-area-inset-top, 0px)); z-index:40;
+  width:52px; height:52px; border-radius:50%;
+  background:rgba(22,35,58,.92); border:1px solid var(--line); color:var(--ink);
+  font-size:22px; display:grid; place-items:center;
+  box-shadow:0 14px 34px rgba(0,0,0,.45);
+}
+.bell-badge{
+  position:absolute; top:-4px; right:-4px; min-width:22px; height:22px; padding:0 6px;
+  border-radius:999px; background:var(--glow-archive); color:#fff;
+  font-size:12px; font-weight:800; display:grid; place-items:center;
+}
+.badge.late{background:var(--glow-archive); color:#fff}
+.notifdot{display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--cyan); margin-right:8px; vertical-align:1px}
 .badge.hot{background:var(--gold)}
 .chips{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px}
 .chip{
@@ -357,6 +376,7 @@ select.field.feedselect{width:auto; min-height:36px; padding:6px 10px; margin:0;
   .concierge-label{display:none}
   .feed-back-float{min-height:44px; padding:10px 16px; font-size:15px}
   .panel-back-float{min-height:44px; padding:10px 16px; font-size:15px}
+  .bell-float{width:44px; height:44px; font-size:19px}
   .undo-main,.undo-chev{min-height:40px; font-size:14px}
   .undo-main{padding:8px 12px}
   .undo-chev{width:40px; padding:8px 0}
@@ -371,6 +391,7 @@ select.field.feedselect{width:auto; min-height:36px; padding:6px 10px; margin:0;
 <div id="feedHintRoot"></div>
 <div id="undoRoot"></div>
 <div id="conciergeRoot"></div>
+<div id="bellRoot"></div>
 <div id="popupRoot"></div>
 
 <script>
@@ -405,6 +426,11 @@ const state={
   feedDemoActions:0, feedSwipeAt:0, feedSwipe:true,
   feedView:'cards', feedSort:'recommended', feedAdvanced:false, detailBack:'list',
   undoActions:null, undoOpen:false, undoBusy:false,
+  contactSplit:null, picker:null, pickerDeadlineKind:'complete',
+  lists:null, listsTenant:null, editListId:null, editDeadlineKind:'complete', confirmDeleteListId:null,
+  runList:null, runItems:[], runIndex:0, runDoneCount:0, runSkipCount:0, runBusy:false,
+  notifItems:null, notifUnread:0, notifTenant:'all', notifType:'all', notifView:'active',
+  notifFrom:'choose', notifFetchedUnread:null, confirmReportId:null,
   loginErr:'', createMsg:'', ticketId:null, busy:false, fatalErr:''
 };
 const $=id=>document.getElementById(id);
@@ -481,6 +507,7 @@ async function bootstrap(){
     state.busy=false;
     if(!state.tenants.length){ state.loginErr='Your account is ready. HaydenWorks still needs to attach your HQ.'; go('login'); return; }
     if(state.tenants.length===1){ await selectTenant(state.tenants[0].tenant); return; }
+    refreshBell();
     go('choose');
   }catch(e){
     state.busy=false;
@@ -495,6 +522,9 @@ async function selectTenant(slug){
   go('loading');
   try{
     await loadTenantData(slug);
+    state.lists=null; state.listsTenant=null;
+    await loadLists();
+    refreshBell();
     go('home');
   }catch(e){
     state.tenant=null;
@@ -511,6 +541,7 @@ async function showChoose(){
     const me=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/me');
     state.tenants=me.tenants||[];
   }catch(e){ /* keep the existing list */ }
+  refreshBell();
   go('choose');
 }
 const info=()=>DATA[state.tenant];
@@ -615,6 +646,7 @@ function panel(html,cornersHtml,concierge){
   $('panel').innerHTML=html+(cornersHtml||'');
   renderPanelBack();
   renderConcierge(concierge);
+  renderBell();
   renderFeedBack(false);
   renderFeedGlow(false);
   renderFeedHint(false);
@@ -630,6 +662,7 @@ function bare(html,cornersHtml,concierge){
   panelBackTarget=null;
   renderPanelBack();
   renderConcierge(concierge);
+  renderBell();
   renderFeedBack(true);
   renderFeedGlow(true);
   renderFeedHint(true);
@@ -847,6 +880,41 @@ function renderConcierge(show){
   const root=$('conciergeRoot'); if(!root) return;
   root.innerHTML=show?`<button class="concierge-float" id="conciergeBtn" aria-label="Concierge">💬 <span class="concierge-label">Concierge</span></button>`:'';
 }
+/* Feature availability per HQ (2026-12-01): /api/me entries carry
+   lists / notifications booleans only when the API has a feature
+   source wired. An absent flag means "not stated", and the entry
+   points show; an explicit false (HQ not provisioned for the
+   feature) hides them, so nobody is sent into a dead endpoint. */
+function tenantEntry(slug){ return (state.tenants||[]).find(t=>t.tenant===slug)||null; }
+function listsOnFor(slug){ const t=tenantEntry(slug); return !t||t.lists!==false; }
+function notifsOnFor(slug){ const t=tenantEntry(slug); return !t||t.notifications!==false; }
+/* Notifications bell (Hayden, 2026-12-01): rendered by panel() and
+   bare() on every render, but it only appears on the signed-in
+   home screens (Choose HQ, HQ Home) and only when at least one
+   relevant HQ has notifications on. The badge is the unread count
+   from the last fetch; opening the center clears it. */
+function renderBell(){
+  const root=$('bellRoot'); if(!root) return;
+  let show=false;
+  if(state.screen==='choose') show=(state.tenants||[]).some(t=>notifsOnFor(t.tenant));
+  else if(state.screen==='home') show=notifsOnFor(state.tenant);
+  if(!show){ root.innerHTML=''; return; }
+  const n=state.notifUnread||0;
+  root.innerHTML=`<button class="bell-float" id="bellBtn" aria-label="Notifications">🔔${n>0?`<span class="bell-badge">${n}</span>`:''}</button>`;
+}
+/* Refresh the bell's unread count. Fired when the home screens are
+   entered (bootstrap, Choose refresh, HQ pick), never from inside
+   a render, so it cannot loop. A failed fetch keeps the last
+   known count rather than blanking the badge. */
+async function refreshBell(){
+  if(!ACCESS_TOKEN||!state.user) return;
+  if(!(state.tenants||[]).some(t=>notifsOnFor(t.tenant))){ state.notifUnread=0; renderBell(); return; }
+  try{
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/notifications?view=active');
+    state.notifUnread=r.unreadCount||0;
+  }catch(e){ /* keep the last known count */ }
+  renderBell();
+}
 
 function vLoading(){
   panel(`<h1 class="title">Loading</h1><div class="empty">One moment.</div>`);
@@ -938,6 +1006,7 @@ function vHome(){
   panel(`<h1 class="title">${esc(v.name)} OpportunityHQ${tag}</h1>
   <div class="stack">
     <button class="bigbtn primary" data-nav="opps">Opportunities</button>
+    ${listsOnFor(state.tenant)?`<button class="bigbtn" data-nav="lists">Saved Lists${listsPendingTotal()>0?` <span class="count">(${listsPendingTotal()})</span>`:''}</button>`:''}
     <button class="bigbtn" data-nav="insights">Insights</button>
     <button class="bigbtn" data-nav="status">Status</button>
     <button class="bigbtn" data-nav="help">Help</button>
@@ -1796,7 +1865,7 @@ function vSearch(){
 }
 function render(){
   if(state.screen!=='feed') stopFeedChrome();
-  ({login:vLogin,create:vCreate,forgot:vForgot,setpassword:vSetPassword,choose:vChoose,home:vHome,opps:vOpps,feed:vFeed,list:vList,detail:vDetail,insights:vInsights,status:vStatus,help:vHelp,search:vSearch,loading:vLoading,error:vError}[state.screen]||vLogin)();
+  ({login:vLogin,create:vCreate,forgot:vForgot,setpassword:vSetPassword,choose:vChoose,home:vHome,opps:vOpps,feed:vFeed,list:vList,detail:vDetail,insights:vInsights,status:vStatus,help:vHelp,search:vSearch,lists:vLists,listrun:vListRun,notifs:vNotifs,loading:vLoading,error:vError}[state.screen]||vLogin)();
 }
 
 /* Reveal password toggle (Hayden, 2026-11-25): flips the paired
@@ -1979,6 +2048,8 @@ async function attemptLogout(){
   state.user=null; state.tenant=null; state.tenants=[]; state.selected=null;
   state.lastSearch=''; state.ticketId=null; state.loginErr=''; state.createMsg='';
   state.undoActions=null; state.undoOpen=false; state.undoBusy=false;
+  state.lists=null; state.listsTenant=null; state.editListId=null; state.confirmDeleteListId=null;
+  state.runList=null; state.runItems=[]; state.notifItems=null; state.notifUnread=0; state.picker=null; state.contactSplit=null;
   closeContact();
   go('login');
 }
@@ -1998,6 +2069,11 @@ document.addEventListener('click',e=>{
   if(state.undoOpen&&!e.target.closest('#undoRoot')) closeUndoPanel();
   const z=e.target.closest('[data-feedzone]');
   if(z){ if(state.screen==='feed'&&!feedSwipePaused()) feedAction(z.dataset.feedzone); return; }
+  /* A notification row opens its deep link, but its Archive /
+     Ignore / Report chips are buttons inside the row and keep
+     their own branches below. */
+  const nrow=e.target.closest('[data-notif-open]');
+  if(nrow&&!e.target.closest('button')){ openNotification(nrow.dataset.notifOpen); return; }
   const b=e.target.closest('button'); if(!b) return;
   if(b.dataset.reveal){togglePwReveal(b); return}
   if(state.screen==='feed'&&state.feedSwipeAt&&Date.now()-state.feedSwipeAt<250) return;
@@ -2008,6 +2084,7 @@ document.addEventListener('click',e=>{
   if(b.id==='helpSend'){sendHelp(); return}
   if(b.id==='conciergeBtn'){openConcierge(); return}
   if(b.id==='conciergeSend'){sendConcierge(); return}
+  if(b.id==='bellBtn'){openNotifs(state.screen); return}
   if(b.id==='retryBtn'){state.fatalErr=''; go('login'); return}
   if(b.id==='logoutBtn'){attemptLogout(); return}
   if(b.dataset.panelback) return go(b.dataset.panelback);
@@ -2015,6 +2092,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.hq){selectTenant(b.dataset.hq); return}
   if(b.dataset.nav){
     if(b.dataset.nav==='choose'){ showChoose(); return }
+    if(b.dataset.nav==='lists'){ state.editListId=null; state.confirmDeleteListId=null; loadLists().then(()=>{ if(state.screen==='lists') render(); }); return go('lists'); }
     const map={opps:'opps',insights:'insights',status:'status',help:'help',search:'search',create:'create',forgot:'forgot'};
     if(map[b.dataset.nav]==='help'){ state.ticketId=null; state.loginErr=''; loadConfig().catch(()=>{}); }
     return go(map[b.dataset.nav]||'home');
@@ -2043,6 +2121,28 @@ document.addEventListener('click',e=>{
   if(b.id==='contactBtn'){openContact(); return}
   if(b.id==='popupX'){closePopup(); return}
   if(b.dataset.contact!==undefined){runContact(Number(b.dataset.contact)); return}
+  if(b.dataset.contactSplit!==undefined){state.contactSplit=Number(b.dataset.contactSplit); renderContactPopup(); return}
+  if(b.dataset.contactList!==undefined){openListPicker(Number(b.dataset.contactList)); return}
+  if(b.dataset.pickList){pickList(b.dataset.pickList); return}
+  if(b.id==='createListAddBtn'){createListAndAdd(); return}
+  if(b.dataset.dkind){state.pickerDeadlineKind=b.dataset.dkind; document.querySelectorAll('[data-dkind]').forEach(x=>x.classList.toggle('on',x.dataset.dkind===b.dataset.dkind)); return}
+  if(b.dataset.listRun){openListRun(b.dataset.listRun); return}
+  if(b.dataset.listEdit){state.editListId=b.dataset.listEdit; const el=(state.lists||[]).find(x=>x.id===b.dataset.listEdit); state.editDeadlineKind=(el&&el.deadlineKind)||'complete'; state.confirmDeleteListId=null; render(); return}
+  if(b.dataset.listEditCancel){state.editListId=null; render(); return}
+  if(b.dataset.editDkind){state.editDeadlineKind=b.dataset.editDkind; document.querySelectorAll('[data-edit-dkind]').forEach(x=>x.classList.toggle('on',x.dataset.editDkind===b.dataset.editDkind)); return}
+  if(b.dataset.listSave){saveListEdit(b.dataset.listSave); return}
+  if(b.dataset.listDelete){state.confirmDeleteListId=b.dataset.listDelete; render(); return}
+  if(b.dataset.listDeleteConfirm){deleteList(b.dataset.listDeleteConfirm); return}
+  if(b.id==='runActionBtn'){runFire(); return}
+  if(b.id==='runDoneBtn'){runMark('done'); return}
+  if(b.id==='runSkipBtn'){runMark('skipped'); return}
+  if(b.dataset.notifTenant){state.notifTenant=b.dataset.notifTenant; loadNotifs(false); return}
+  if(b.dataset.notifType){state.notifType=b.dataset.notifType; loadNotifs(false); return}
+  if(b.dataset.notifView){state.notifView=b.dataset.notifView; loadNotifs(false); return}
+  if(b.dataset.notifArchive){setNotifState(b.dataset.notifArchive,'archived'); return}
+  if(b.dataset.notifIgnore){setNotifState(b.dataset.notifIgnore,'ignored'); return}
+  if(b.dataset.notifReport){state.confirmReportId=b.dataset.notifReport; render(); return}
+  if(b.dataset.notifReportConfirm){setNotifState(b.dataset.notifReportConfirm,'reported'); return}
   if(b.id==='doNext'){
     const l=leads().find(x=>x.id===state.selected); if(!l) return;
     const [,target]=nextStep(l); setStatus(target); return;
@@ -2054,13 +2154,313 @@ function contactLabel(c){
   if(c.kind==='link') return c.label||'Link';
   return c.label||'Open';
 }
+/* Contact popup (Hayden, 2026-12-01): Call and Email are two-step
+   now. Tapping one splits it into "Call now" / "Email now" (the
+   existing direct action) and "Add to call list" / "Add to email
+   list" (defer it into a Saved List). Website, link, and platform
+   routes keep their single direct button: a list item needs a
+   route the runner can fire, and those already open in one tap. */
 function openContact(){
   const l=leads().find(x=>x.id===state.selected); if(!l) return;
+  state.contactSplit=null;
+  renderContactPopup();
+}
+function renderContactPopup(){
+  const l=leads().find(x=>x.id===state.selected); if(!l) return;
   const cs=l.contacts||[];
-  const btns=cs.length? cs.map((c,i)=>`<button class="bigbtn" data-contact="${i}">${esc(contactLabel(c))}</button>`).join('') : '<div class="empty">No contact yet.</div>';
+  let btns;
+  if(!cs.length){ btns='<div class="empty">No contact yet.</div>'; }
+  else{
+    btns=cs.map((c,i)=>{
+      const splittable=c.kind==='phone'||c.kind==='email';
+      if(splittable&&state.contactSplit===i){
+        return `<button class="bigbtn primary" data-contact="${i}">${c.kind==='phone'?'Call now':'Email now'}</button><button class="bigbtn" data-contact-list="${i}">Add to ${c.kind==='phone'?'call':'email'} list</button>`;
+      }
+      if(splittable) return `<button class="bigbtn" data-contact-split="${i}">${esc(contactLabel(c))}</button>`;
+      return `<button class="bigbtn" data-contact="${i}">${esc(contactLabel(c))}</button>`;
+    }).join('');
+  }
   $('popupRoot').innerHTML=`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Contact">
     <button class="xbtn" id="popupX" aria-label="Close">✕</button>
     <h2>Contact</h2><div class="stack">${btns}</div><div class="toast" id="toast"></div></div></div>`;
+}
+/* ---- Saved Lists (Hayden, 2026-12-01) ----
+   Bulk outreach lists backed by /api/lists (Notion store). The
+   client suggests list names; the server never invents one. The
+   runner walks pending items one tap per lead, because tel: and
+   mailto: can only ever fire from a real user tap. */
+async function loadLists(){
+  if(!state.tenant||!listsOnFor(state.tenant)){ if(state.lists===null) state.lists=[]; return; }
+  try{
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists?tenant='+encodeURIComponent(state.tenant));
+    state.lists=r.lists||[];
+    state.listsTenant=state.tenant;
+  }catch(e){ if(state.lists===null) state.lists=[]; }
+}
+function listsPendingTotal(){ return (state.lists||[]).reduce((n,l)=>n+(((l.counts||{}).pending)||0),0); }
+function suggestedListName(kind){
+  const now=new Date();
+  return now.toLocaleDateString(undefined,{month:'short'})+' '+now.getDate()+' · '+(kind==='call'?'Call list':'Email list');
+}
+async function openListPicker(contactIdx){
+  const l=leads().find(x=>x.id===state.selected); if(!l) return;
+  const c=(l.contacts||[])[contactIdx]; if(!c) return;
+  state.picker={leadId:l.id, contactIdx, kind:c.kind==='phone'?'call':'email'};
+  state.pickerDeadlineKind='complete';
+  if(state.lists===null||state.listsTenant!==state.tenant) await loadLists();
+  renderListPicker('');
+}
+function renderListPicker(msg){
+  const p=state.picker; if(!p) return;
+  const rows=(state.lists||[]).map(x=>`<button class="row" data-pick-list="${esc(x.id)}"><span>${esc(x.name||'Saved list')}</span><b>${((x.counts||{}).pending)||0} to contact</b></button>`).join('');
+  $('popupRoot').innerHTML=`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Add to list">
+    <button class="xbtn" id="popupX" aria-label="Close">✕</button>
+    <h2>Add to list</h2>
+    ${rows?`<div class="rows">${rows}</div>`:''}
+    <div style="margin-top:16px">
+      <input class="field" id="newListName" value="${esc(suggestedListName(p.kind))}" aria-label="New list name">
+      <input class="field" id="newListDeadline" type="date" aria-label="Deadline (optional)">
+      <div class="chips" role="group" aria-label="Deadline kind">
+        <button class="chip" data-dkind="start">Start by</button>
+        <button class="chip on" data-dkind="complete">Complete by</button>
+      </div>
+      <button class="bigbtn primary" id="createListAddBtn">New list</button>
+    </div>
+    <div class="toast" id="toast">${msg?esc(msg):''}</div></div></div>`;
+}
+async function addLeadToList(listId){
+  const p=state.picker; if(!p) return false;
+  await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists/'+encodeURIComponent(listId)+'/items',{method:'POST', body:JSON.stringify({leadId:p.leadId, contactKind:p.kind})});
+  return true;
+}
+async function pickList(listId){
+  const p=state.picker; if(!p) return;
+  try{
+    await addLeadToList(listId);
+    const list=(state.lists||[]).find(x=>x.id===listId);
+    const t=$('toast'); if(t) t.textContent='Added to '+(list?(list.name||'list'):'list');
+    loadLists();
+  }catch(e){
+    const t=$('toast'); if(t) t.textContent=e.code==='no_contact_route'?('That lead has no '+(p.kind==='call'?'phone':'email')+' route.'):'We could not add that. Please try again.';
+  }
+}
+async function createListAndAdd(){
+  const p=state.picker; if(!p) return;
+  const name=($('newListName')?.value||'').trim();
+  const dl=$('newListDeadline')?.value||'';
+  const body={tenant:state.tenant, name};
+  if(dl){ body.deadline_at=new Date(dl+'T23:59:59').toISOString(); body.deadline_kind=state.pickerDeadlineKind||'complete'; }
+  try{
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists',{method:'POST', body:JSON.stringify(body)});
+    await addLeadToList(r.list.id);
+    state.lists=null; await loadLists();
+    renderListPicker('Added to '+(name||'your new list'));
+  }catch(e){
+    const t=$('toast'); if(t) t.textContent='We could not create that list. Please try again.';
+  }
+}
+function deadlineChip(l){
+  if(!l.deadlineAt) return '';
+  const d=new Date(l.deadlineAt);
+  if(!Number.isFinite(d.getTime())) return '';
+  const label=(l.deadlineKind==='start'?'Start by ':'Complete by ')+d.toLocaleDateString(undefined,{month:'short',day:'numeric'});
+  const overdue=d.getTime()<Date.now()&&(((l.counts||{}).pending)||0)>0;
+  return `<span class="badge${overdue?' late':''}">${esc(label)}</span>`;
+}
+function kindsLabel(l){
+  const ks=l.kinds||[];
+  if(!ks.length) return '';
+  if(ks.length>1) return 'Mixed';
+  return {call:'Call',email:'Email',link:'Links',platform:'Platform'}[ks[0]]||'';
+}
+function vLists(){
+  const ls=state.lists||[];
+  const body=ls.length? ls.map(l=>{
+    if(state.editListId===l.id){
+      return `<div class="row" style="flex-direction:column; align-items:stretch; gap:10px">
+        <input class="field" id="editListName" value="${esc(l.name||'')}" aria-label="List name">
+        <input class="field" id="editListDeadline" type="date" value="${l.deadlineAt?esc(new Date(l.deadlineAt).toISOString().slice(0,10)):''}" aria-label="Deadline (optional)">
+        <div class="chips" role="group" aria-label="Deadline kind">
+          <button class="chip${state.editDeadlineKind==='start'?' on':''}" data-edit-dkind="start">Start by</button>
+          <button class="chip${state.editDeadlineKind!=='start'?' on':''}" data-edit-dkind="complete">Complete by</button>
+        </div>
+        <button class="bigbtn primary" data-list-save="${esc(l.id)}">Save</button>
+        <button class="quiet" data-list-edit-cancel="1">Cancel</button>
+      </div>`;
+    }
+    const chip=deadlineChip(l);
+    return `<div class="row" style="flex-direction:column; align-items:stretch; gap:8px">
+      <span style="font-size:19px; font-weight:700">${esc(l.name||'Saved list')}</span>
+      <span style="font-size:15px; color:var(--muted)">${((l.counts||{}).pending)||0} to contact · ${((l.counts||{}).done)||0} done${kindsLabel(l)?' · '+esc(kindsLabel(l)):''}</span>
+      ${chip?`<span>${chip}</span>`:''}
+      <div class="chips" style="margin:2px 0 0">
+        <button class="chip" data-list-run="${esc(l.id)}">Contact all</button>
+        <button class="chip" data-list-edit="${esc(l.id)}">Edit</button>
+        ${state.confirmDeleteListId===l.id?`<button class="chip" data-list-delete-confirm="${esc(l.id)}">Tap again to delete</button>`:`<button class="chip" data-list-delete="${esc(l.id)}">Delete</button>`}
+      </div>
+    </div>`;
+  }).join('') : '<div class="empty">No saved lists yet.</div>';
+  panel(`<h1 class="title">Saved Lists</h1><div class="rows">${body}</div>`, corners('home'), true);
+}
+async function saveListEdit(id){
+  const name=($('editListName')?.value||'').trim();
+  const dl=$('editListDeadline')?.value||'';
+  const body={};
+  if(name) body.name=name;
+  if(dl){ body.deadline_at=new Date(dl+'T23:59:59').toISOString(); body.deadline_kind=state.editDeadlineKind||'complete'; }
+  else body.deadline_at=null;
+  try{
+    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists/'+encodeURIComponent(id),{method:'PATCH', body:JSON.stringify(body)});
+    state.editListId=null;
+    await loadLists(); render();
+  }catch(e){ alert('We could not save that list. Please try again.'); }
+}
+async function deleteList(id){
+  try{
+    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists/'+encodeURIComponent(id),{method:'DELETE'});
+    state.confirmDeleteListId=null;
+    await loadLists(); render();
+  }catch(e){ alert('We could not delete that list. Please try again.'); }
+}
+/* The list runner: one pending item at a time, in order. The big
+   action fires the item's own contact route exactly like the lead
+   card does; Done and Skip record the item's state and advance;
+   Stop keeps everything already recorded. */
+async function openListRun(id){
+  try{
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists/'+encodeURIComponent(id));
+    state.runList=r.list;
+    state.runItems=(r.items||[]).filter(i=>i.state==='pending');
+    state.runIndex=0; state.runDoneCount=0; state.runSkipCount=0;
+    go('listrun');
+  }catch(e){ alert('We could not open that list. Please try again.'); }
+}
+function runCurrent(){ return state.runItems[state.runIndex]||null; }
+function vListRun(){
+  const l=state.runList;
+  if(!l){ panel(`<h1 class="title">Saved Lists</h1><div class="empty">That list is no longer available.</div>`, corners('lists'), true); return; }
+  const it=runCurrent();
+  if(!it){
+    panel(`<h1 class="title">List complete.</h1>
+    <div class="empty">${state.runDoneCount} done · ${state.runSkipCount} skipped</div>
+    <div class="stack"><button class="bigbtn primary" data-back="lists">Back to lists</button></div>`, corners('lists'), true);
+    return;
+  }
+  const actionLabel=it.contactKind==='call'?'Call':it.contactKind==='email'?'Email':'Open';
+  panel(`<div class="feedpos">${state.runIndex+1} of ${state.runItems.length}</div>
+  <h1 class="title">${esc(it.leadTitle||'Lead')}</h1>
+  <div class="empty" style="padding-top:0">${esc(it.contactLabel||'')} · ${esc(it.contactValue||'')}</div>
+  <div class="stack">
+    <button class="bigbtn primary" id="runActionBtn">${actionLabel}</button>
+    <button class="bigbtn" id="runDoneBtn">Done, next</button>
+    <button class="bigbtn" id="runSkipBtn">Skip</button>
+    <button class="quiet" data-back="lists">Stop for now</button>
+  </div>`, corners('lists'), true);
+}
+function runFire(){
+  const it=runCurrent(); if(!it) return;
+  if(it.contactKind==='call'){
+    try{ navigator.clipboard?.writeText(it.contactValue); }catch{}
+    window.location.href='tel:'+String(it.contactValue||'').replace(/[^+0-9]/g,'');
+    return;
+  }
+  if(it.contactKind==='email'){ window.location.href='mailto:'+it.contactValue; return; }
+  window.open(it.contactValue,'_blank','noopener');
+}
+async function runMark(nextState){
+  const it=runCurrent(); if(!it||state.runBusy||!state.runList) return;
+  state.runBusy=true;
+  try{
+    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists/'+encodeURIComponent(state.runList.id)+'/items/'+encodeURIComponent(it.id)+'/state',{method:'POST', body:JSON.stringify({state:nextState})});
+    if(nextState==='done') state.runDoneCount++; else if(nextState==='skipped') state.runSkipCount++;
+    state.runIndex++;
+    loadLists();
+  }catch(e){ alert('We could not save that. Please try again.'); }
+  state.runBusy=false;
+  render();
+}
+/* ---- Notifications center (Hayden, 2026-12-01) ----
+   Spans every HQ the user belongs to, filterable by HQ and by
+   type, with Active and Archived views. Opening the center marks
+   the fetched unread as read (the badge clears); the items keep
+   their unread dot from the fetched state for this view. */
+const NOTIF_TYPE_LABELS={system_update:'System update',new_leads:'New leads',list_deadline:'List deadline',help_desk_call:'Help Desk',concierge_response:'Concierge',payment_term:'Payments & terms',stale_lead:'Going stale'};
+const NOTIF_TYPE_FILTERS=[['all','All types'],['system_update','System updates'],['new_leads','New leads'],['list_deadline','List deadlines'],['help_desk_call','Help Desk'],['concierge_response','Concierge'],['payment_term','Payments & terms'],['stale_lead','Going stale']];
+async function openNotifs(from){
+  state.notifFrom=from||'choose';
+  state.notifTenant='all'; state.notifType='all'; state.notifView='active'; state.confirmReportId=null;
+  state.notifItems=null;
+  go('notifs');
+  await loadNotifs(true);
+}
+async function loadNotifs(markRead){
+  try{
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/notifications?tenant='+encodeURIComponent(state.notifTenant)+'&type='+encodeURIComponent(state.notifType)+'&view='+encodeURIComponent(state.notifView));
+    state.notifItems=r.notifications||[];
+    state.notifFetchedUnread=new Set((r.notifications||[]).filter(n=>n.state==='unread').map(n=>n.id));
+    if(markRead){
+      state.notifUnread=0; renderBell();
+      try{ await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/notifications/read-all',{method:'POST', body:JSON.stringify({})}); }catch(e){}
+    }else{
+      state.notifUnread=r.unreadCount||0; renderBell();
+    }
+  }catch(e){ if(state.notifItems===null) state.notifItems=[]; }
+  if(state.screen==='notifs') render();
+}
+function vNotifs(){
+  const hqChips=[['all','All HQs'],...(state.tenants||[]).map(t=>[t.tenant, t.name||tenantMeta(t.tenant).name])];
+  const row1=hqChips.map(([v,l])=>`<button class="chip${state.notifTenant===v?' on':''}" data-notif-tenant="${esc(v)}">${esc(l)}</button>`).join('');
+  const row2=NOTIF_TYPE_FILTERS.map(([v,l])=>`<button class="chip${state.notifType===v?' on':''}" data-notif-type="${esc(v)}">${esc(l)}</button>`).join('');
+  const items=state.notifItems;
+  let body;
+  if(items===null){ body='<div class="empty">Loading.</div>'; }
+  else if(!items.length){ body=`<div class="empty">${state.notifView==='archived'?'No archived notifications.':'No notifications right now.'}</div>`; }
+  else{
+    body=items.map(n=>{
+      const unread=state.notifFetchedUnread&&state.notifFetchedUnread.has(n.id);
+      return `<div class="row" style="flex-direction:column; align-items:stretch; gap:6px" data-notif-open="${esc(n.id)}">
+      <span style="font-size:14px; color:var(--muted)">${unread?'<span class="notifdot"></span>':''}${esc(NOTIF_TYPE_LABELS[n.type]||n.type)}${n.tenantName?' · '+esc(n.tenantName):''} · ${esc(relTime(n.createdAt))}</span>
+      <span style="font-size:17px; font-weight:650">${esc(n.title)}</span>
+      ${n.body?`<span style="font-size:15px; color:var(--muted)">${esc(n.body)}</span>`:''}
+      <span class="chips" style="margin:4px 0 0">
+        <button class="chip" data-notif-archive="${esc(n.id)}">Archive</button>
+        <button class="chip" data-notif-ignore="${esc(n.id)}">Ignore</button>
+        ${state.confirmReportId===n.id?`<button class="chip" data-notif-report-confirm="${esc(n.id)}">Tap again to report</button>`:`<button class="chip" data-notif-report="${esc(n.id)}">Report</button>`}
+      </span>
+    </div>`;
+    }).join('');
+  }
+  panel(`<h1 class="title">Notifications</h1>
+  <div class="chips">${row1}</div>
+  <div class="chips">${row2}</div>
+  <div class="chips"><button class="chip${state.notifView==='active'?' on':''}" data-notif-view="active">Active</button><button class="chip${state.notifView==='archived'?' on':''}" data-notif-view="archived">Archived</button></div>
+  <div class="rows">${body}</div>`, cornersLite(state.notifFrom==='home'?'home':'choose'), true);
+}
+async function setNotifState(id,nextState){
+  try{
+    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/notifications/'+encodeURIComponent(id)+'/state',{method:'POST', body:JSON.stringify({state:nextState})});
+    state.notifItems=(state.notifItems||[]).filter(x=>x.id!==id);
+    if(state.confirmReportId===id) state.confirmReportId=null;
+    render();
+  }catch(e){ alert('We could not save that. Please try again.'); }
+}
+/* Deep links, best-effort: a notification's ref names its target
+   (lead:<hq>:<lead id>, feed:<hq>, list:<hq>:<list id>,
+   tickets:<hq>). Opening always marks the notification read
+   first; a target the shell cannot resolve simply stays in the
+   center. */
+async function openNotification(id){
+  const n=(state.notifItems||[]).find(x=>x.id===id); if(!n) return;
+  try{ await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/notifications/'+encodeURIComponent(id)+'/state',{method:'POST', body:JSON.stringify({state:'read'})}); }catch(e){}
+  const parts=String(n.ref||'').split(':');
+  const slug=parts[1];
+  if((parts[0]==='lead'||parts[0]==='feed'||parts[0]==='list')&&slug&&(state.tenants||[]).some(t=>t.tenant===slug)){
+    if(slug!==state.tenant) await selectTenant(slug);
+    if(parts[0]==='lead'&&parts[2]){ state.selected=parts[2]; state.detailBack='list'; go('detail'); return; }
+    if(parts[0]==='feed'){ openFeed('all'); return; }
+    if(parts[0]==='list'){ await loadLists(); go('lists'); return; }
+  }
+  if(parts[0]==='tickets'){ go('help'); return; }
 }
 function closePopup(){ $('popupRoot').innerHTML=''; }
 function closeContact(){ closePopup(); }
