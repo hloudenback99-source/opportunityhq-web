@@ -21,7 +21,7 @@
   --glow-up:#1fe2ff; --glow-approve:#3ddc84; --glow-archive:#ff5252; --glow-down:#b388ff;
 }
 *{box-sizing:border-box}
-html,body{height:100%}
+html{height:100%}
 body{
   margin:0; color:var(--ink); font-family:Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
   font-size:18px; line-height:1.45;
@@ -29,24 +29,40 @@ body{
     radial-gradient(900px 600px at 18% 8%, rgba(31,226,255,.14), transparent 60%),
     radial-gradient(800px 700px at 85% 90%, rgba(215,179,106,.10), transparent 60%),
     linear-gradient(160deg,#0a1220 0%,#080d18 55%,#0a1626 100%);
-  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  display:flex; flex-direction:column; align-items:center; justify-content:flex-start;
   min-height:100vh; min-height:100dvh; padding:22px 16px; overflow-x:hidden;
 }
-/* Fix pass (2026-11-28, Problem 5): the panel centers through
-   auto margins instead of cross-axis centering on the body. When
-   the panel is taller than the viewport there is no free space,
-   the auto margins collapse to zero, and the panel anchors to
-   the top where the page can scroll to it, instead of its top
-   being clipped above the scroll origin. */
+/* Fix pass (2026-11-28, Problem 5) + visual fix pass
+   (2026-12-02, D1): the panel centers through auto margins on
+   main, never through justify-content, and two conditions keep
+   that safe on tall screens. The body carries NO definite
+   height (min-height is only a floor), so when the panel is
+   taller than the viewport the body grows to fit it and the
+   page can scroll to every part of it; and justify-content
+   stays flex-start, so alignment can never center unsafely.
+   The 2026-11-28 pass had the margins but kept height:100% on
+   the body: the container could not grow, free space went
+   negative, the auto margins zeroed out, and
+   justify-content:center pushed the panel's top above the
+   scroll origin, unreachable (visual QA measured panelDocTop
+   -347 on the Notifications screen, -1482 on the Advanced
+   list view). Short screens keep the centered floating look:
+   positive free space splits equally into the auto margins. */
 body>main{margin:auto}
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--cyan); outline-offset:3px}
+/* Visual fix pass (2026-12-02, D3): the bottom padding is
+   sized so the corner ? badge (48px, hung at bottom:16) lives
+   entirely inside it: 16 + 48 + 12 of clearance = 76. Content
+   ends above the padding, so the badge can never cover a
+   control or a value (it hid a Status figure and sat on
+   buttons on Help, Insights, and the lead detail). */
 .panel{
   position:relative; width:min(560px,100%); background:var(--card);
   border:1px solid var(--line); border-radius:28px;
   box-shadow:0 30px 80px rgba(0,0,0,.5), 0 4px 18px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.05);
-  padding:38px 30px 34px; backdrop-filter:blur(10px);
+  padding:38px 30px 76px; backdrop-filter:blur(10px);
   animation:hover 7s ease-in-out infinite;
 }
 @keyframes hover{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
@@ -114,6 +130,12 @@ textarea.field{min-height:110px; resize:vertical}
   font-size:15px; font-weight:600; text-decoration:underline; text-underline-offset:4px; cursor:pointer;
 }
 .demo{margin:22px 0 0; text-align:center; font-size:12px; letter-spacing:1.6px; color:#5f748e; text-transform:uppercase}
+/* Visual fix pass (2026-12-02, D6): sign-in messages (errors
+   and the no-access state) are messages, not captions: normal
+   case at reading size, centered like the .demo line they
+   replace. The salmon color stays inline at the render site,
+   exactly as before. */
+.msg{margin:18px 0 0; text-align:center; font-size:17px; line-height:1.45}
 .backbtn,.helpbtn{
   position:absolute; width:48px; height:48px; border-radius:50%;
   background:rgba(22,35,58,.9); border:1px solid var(--line); color:var(--ink);
@@ -199,6 +221,11 @@ select.field.feedselect{width:auto; min-height:36px; padding:6px 10px; margin:0;
 .feedintent{font-size:16px; margin:16px 0 0; white-space:pre-wrap}
 .badge.strength{background:rgba(215,179,106,.16); color:var(--gold); border:1px solid rgba(215,179,106,.55)}
 .feedwrap{position:relative; width:min(480px,100%)}
+/* Visual fix pass (2026-12-02, D3): bottom clearance so the
+   corner ? badge, hung at the wrap's bottom-right, lands below
+   the last row or card instead of on top of its text (it
+   covered part of an amount line in the list view). */
+.feedwrap{padding-bottom:80px}
 .feedwrap.enter{animation:rise .38s ease both}
 .feedstage{position:relative; margin:40px 0}
 /* Card-pull demo text (Hayden, 2026-11-23): while the demo pulls
@@ -303,8 +330,13 @@ select.field.feedselect{width:auto; min-height:36px; padding:6px 10px; margin:0;
    (touch-action pan-y, so a touch scroll is never captured as a
    drag), and the Contact stack plus a decision row pinned at
    the bottom: Collapse, Approve, Archive. Collapsing or deciding
-   clears the expanded state and swipe mode resumes on its own. */
-.feedcard.expanded{display:flex; flex-direction:column; max-height:min(76vh,680px); touch-action:pan-y}
+   clears the expanded state and swipe mode resumes on its own.
+   Visual fix pass (2026-12-02, D2): the bottom margin gives
+   the page enough scroll room that the decision row can always
+   be scrolled clear of the fixed Back and Concierge floats
+   (52px tall at a 16px offset), which otherwise cover its
+   Collapse and Archive ends on phones. */
+.feedcard.expanded{display:flex; flex-direction:column; max-height:min(76vh,680px); touch-action:pan-y; margin-bottom:88px}
 .feedscroll{flex:1 1 auto; min-height:0; overflow-y:auto; touch-action:pan-y; -webkit-overflow-scrolling:touch}
 .feeddecide{display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-top:12px}
 /* Feed undo (Hayden, 2026-11-25): a floating control at the
@@ -333,10 +365,14 @@ select.field.feedselect{width:auto; min-height:36px; padding:6px 10px; margin:0;
 .undo-main{padding:12px 18px}
 .undo-main:disabled{opacity:.45; cursor:default}
 .undo-chev{width:48px; padding:12px 0; font-size:15px}
+/* Visual fix pass (2026-12-02, D5): the panel background is
+   fully opaque (the .97 alpha let the feed title ghost through
+   it on phones), and the narrow-screen sheet form is in the
+   max-width:480px block below. */
 .undopanel{
   position:fixed; left:16px; top:calc(76px + env(safe-area-inset-top, 0px)); z-index:45;
   width:min(360px,calc(100vw - 32px));
-  background:rgba(18,28,46,.97); border:1px solid var(--line); border-radius:22px;
+  background:rgb(18,28,46); border:1px solid var(--line); border-radius:22px;
   padding:18px 16px 8px; box-shadow:0 30px 80px rgba(0,0,0,.55);
   animation:rise .25s ease both;
 }
@@ -362,7 +398,7 @@ select.field.feedselect{width:auto; min-height:36px; padding:6px 10px; margin:0;
 .hdlink{display:block; text-decoration:none; margin-bottom:14px}
 @media (max-width:480px){
   body{padding:14px 10px}
-  .panel{padding:30px 20px 28px; border-radius:24px}
+  .panel{padding:30px 20px 76px; border-radius:24px}
   .with-corners{padding-top:48px}
   .bigbtn{font-size:18px; min-height:60px}
   /* Mobile float sizing (Hayden, 2026-11-25): on phone widths
@@ -380,6 +416,12 @@ select.field.feedselect{width:auto; min-height:36px; padding:6px 10px; margin:0;
   .undo-main,.undo-chev{min-height:40px; font-size:14px}
   .undo-main{padding:8px 12px}
   .undo-chev{width:40px; padding:8px 0}
+  /* Visual fix pass (2026-12-02, D5): on narrow screens the
+     history panel is a bottom sheet above the floats (44px at
+     a 16px offset, so 84px clears them), capped and internally
+     scrollable, instead of a near-full-width card laid over
+     the feed title and filter row. */
+  .undopanel{top:auto; bottom:84px; right:16px; width:auto; max-height:calc(100dvh - 180px); overflow-y:auto}
 }
 </style>
 </head>
@@ -935,7 +977,7 @@ function vLogin(){
   <button class="quiet" data-nav="create">Create an account</button>
   <button class="quiet" data-nav="forgot">Forgot password</button>
   ${state.createMsg?`<div class="saved">${esc(state.createMsg)}</div>`:''}
-  ${state.loginErr?`<p class="demo" style="color:#ff9d9d">${esc(state.loginErr)}</p>`:''}
+  ${state.loginErr?`<p class="msg" style="color:#ff9d9d">${esc(state.loginErr)}</p>`:''}
   `);
 }
 function vCreate(){
@@ -946,7 +988,7 @@ function vCreate(){
     <div class="pwfield"><input class="field" id="cp" type="password" autocomplete="new-password" placeholder="Password" aria-label="Password"><button class="pwreveal" type="button" data-reveal="cp" aria-pressed="false">Show</button></div>
     <button class="bigbtn primary" type="button" id="createBtn">Create account</button>
   </form>
-  ${state.loginErr?`<p class="demo" style="color:#ff9d9d">${esc(state.loginErr)}</p>`:''}`, cornersLite('login'));
+  ${state.loginErr?`<p class="msg" style="color:#ff9d9d">${esc(state.loginErr)}</p>`:''}`, cornersLite('login'));
 }
 function vForgot(){
   panel(`<h1 class="title">Forgot password</h1>
@@ -955,7 +997,7 @@ function vForgot(){
     <input class="field" id="fu" type="email" autocomplete="email" placeholder="Email" aria-label="Email">
     <button class="bigbtn primary" type="button" id="forgotBtn">Send reset link</button>
   </form>
-  ${state.loginErr?`<p class="demo" style="color:#ff9d9d">${esc(state.loginErr)}</p>`:''}`, cornersLite('login'));
+  ${state.loginErr?`<p class="msg" style="color:#ff9d9d">${esc(state.loginErr)}</p>`:''}`, cornersLite('login'));
 }
 /* Landing screen for recovery and invite email links: the link's
    session is already adopted, so setting the password is the only
@@ -967,7 +1009,7 @@ function vSetPassword(){
     <div class="pwfield"><input class="field" id="np" type="password" autocomplete="new-password" placeholder="New password" aria-label="New password"><button class="pwreveal" type="button" data-reveal="np" aria-pressed="false">Show</button></div>
     <button class="bigbtn primary" type="button" id="setPasswordBtn">Set password</button>
   </form>
-  ${state.loginErr?`<p class="demo" style="color:#ff9d9d">${esc(state.loginErr)}</p>`:''}`);
+  ${state.loginErr?`<p class="msg" style="color:#ff9d9d">${esc(state.loginErr)}</p>`:''}`);
 }
 /* HQ type labels for the picker (HWHQ rename, 2026-11-25): the
    umbrella app hosts OpportunityHQ, TerritoryHQ, and PartnerHQ
@@ -1180,12 +1222,15 @@ function leadFieldRows(l){
    (title, area, type, strength word, freshness with age, amount
    when present), opening the lead through the same data-lead
    path the Approved and Archives rows use. Advanced mode adds
-   the full field set and the summary beneath the row. */
+   the full field set and the summary beneath the row, the
+   summary in its own row card so it reads as part of this
+   lead's record instead of bare text floating between leads
+   (visual fix pass, 2026-12-02, D4). */
 function feedListRow(l){
   const sw=strengthWord(l);
   const amt=amountText(l.amount);
   const meta=[esc(l.area), typeLabel(l), sw?esc(sw):'', (fresh(l)?'Hot':'New')+' · '+esc(ageLabel(l)), amt?esc(amt):''].filter(Boolean).join(' · ');
-  const adv=state.feedAdvanced?`<div class="rows feedlist-fields">${leadFieldRows(l)}${l.intent?`<p class="feedintent">${esc(l.intent)}</p>`:''}</div>`:'';
+  const adv=state.feedAdvanced?`<div class="rows feedlist-fields">${leadFieldRows(l)}${l.intent?`<div class="row"><p class="feedintent" style="margin:0">${esc(l.intent)}</p></div>`:''}</div>`:'';
   return `<div class="feedlist-item"><button class="row leadbtn" data-lead="${esc(l.id)}">
       <span class="lt">${esc(l.title)}</span>
       <span class="lm">${meta}</span>
@@ -1850,7 +1895,7 @@ function vHelp(){
     <button class="bigbtn primary" type="button" id="helpSend">Send</button>
   </form>
   ${booking}
-  ${state.loginErr?`<p class="demo" style="color:#ff9d9d">${esc(state.loginErr)}</p>`:''}`, corners('home'), true);
+  ${state.loginErr?`<p class="msg" style="color:#ff9d9d">${esc(state.loginErr)}</p>`:''}`, corners('home'), true);
 }
 function vSearch(){
   const q=(state.lastSearch||'').toLowerCase();
