@@ -191,6 +191,52 @@ button.row:hover{border-color:rgba(31,226,255,.55)}
 }
 .badge.late{background:var(--glow-archive); color:#fff}
 .notifdot{display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--cyan); margin-right:8px; vertical-align:1px}
+/* AI Engine mini view (Phase 2B, 2026-12-03): compact leg cards
+   mirroring the engine map's state treatments (endpoint contract
+   Section 5) in the shell's own idiom. Each leg card carries its
+   state as data-state; the state drives the border and glow
+   color through --engglow. idle rests plain, queued breathes
+   softly, active glows steadily, and the notable states
+   (finished, bugged, stuck, stopped, paused) hold a colored
+   marker chip; a fresh transition into a notable state fires
+   one pulse ring (see pulseEngineChanges). A leg that has never
+   reported renders with no data-state at all: built and waiting,
+   never broken. */
+.englegs{display:flex; flex-direction:column; gap:12px}
+.engleg{
+  --engglow:transparent;
+  padding:17px 20px; background:rgba(22,35,58,.55); border:1px solid var(--line); border-radius:18px;
+}
+.engleg .enghead{display:flex; justify-content:space-between; align-items:center; gap:14px}
+.engleg .engname{font-size:18px; font-weight:750}
+.engleg .engsum{font-size:15px; color:var(--muted); margin-top:4px}
+.engleg .engnote{font-size:15px; margin-top:6px}
+.engleg .engage{font-size:13px; color:var(--muted); margin-top:6px}
+.engstate{
+  flex:none; padding:3px 11px; border-radius:999px; font-size:13px; font-weight:800; letter-spacing:.3px;
+  background:rgba(120,160,190,.18); color:var(--muted);
+}
+.engleg[data-state="queued"]{--engglow:rgba(31,226,255,.35); border-color:rgba(31,226,255,.45); animation:engbreathe 4.5s ease-in-out infinite}
+.engleg[data-state="active"]{--engglow:rgba(61,220,132,.4); border-color:rgba(61,220,132,.55); animation:engbreathe 3.2s ease-in-out infinite}
+.engleg[data-state="finished"]{--engglow:rgba(61,220,132,.45); border-color:rgba(61,220,132,.55)}
+.engleg[data-state="finished"] .engstate{background:var(--glow-approve); color:#04121a}
+.engleg[data-state="bugged"]{--engglow:rgba(255,82,82,.5); border-color:rgba(255,82,82,.65)}
+.engleg[data-state="bugged"] .engstate{background:var(--glow-archive); color:#fff}
+.engleg[data-state="stuck"]{--engglow:rgba(255,176,66,.5); border-color:rgba(255,176,66,.6)}
+.engleg[data-state="stuck"] .engstate{background:#ffb042; color:#241300}
+.engleg[data-state="stopped"]{--engglow:rgba(150,160,175,.45); opacity:.55}
+.engleg[data-state="stopped"] .engstate{background:#5f748e; color:#fff}
+.engleg[data-state="paused"]{--engglow:rgba(179,136,255,.5); border-color:rgba(179,136,255,.55)}
+.engleg[data-state="paused"] .engstate{background:var(--glow-down); color:#160b2a}
+.engleg.engpulse{animation:engpulse 1.2s ease}
+@keyframes engbreathe{0%,100%{box-shadow:0 0 0 rgba(0,0,0,0)}50%{box-shadow:0 0 22px var(--engglow)}}
+@keyframes engpulse{0%{box-shadow:0 0 0 0 var(--engglow)}100%{box-shadow:0 0 0 24px rgba(0,0,0,0)}}
+.engfresh{text-align:center; color:var(--muted); font-size:14px; margin:0 0 16px}
+.engconns{margin-top:16px}
+.engconns .row{font-size:15px}
+@media (prefers-reduced-motion: reduce){
+  .engleg,.engleg.engpulse{animation:none}
+}
 .badge.hot{background:var(--gold)}
 .chips{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px}
 .chip{
@@ -473,6 +519,7 @@ const state={
   runList:null, runItems:[], runIndex:0, runDoneCount:0, runSkipCount:0, runBusy:false,
   notifItems:null, notifUnread:0, notifTenant:'all', notifType:'all', notifView:'active',
   notifFrom:'choose', notifFetchedUnread:null, confirmReportId:null,
+  engineFor:undefined, engineMap:null,
   loginErr:'', createMsg:'', ticketId:null, busy:false, fatalErr:''
 };
 const $=id=>document.getElementById(id);
@@ -480,7 +527,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 
 async function loadConfig(){
   if(CONFIG) return CONFIG;
-  const r=await fetch('/api/config');
+  const r=await fetch('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/config');
   if(!r.ok) throw new Error('config_unavailable');
   CONFIG=await r.json();
   return CONFIG;
@@ -536,12 +583,12 @@ async function loadTenantData(slug){
      the picker labels from. No lead endpoint is touched, so no
      other tenant's data can be fetched for a partner HQ. */
   if(tenantEntry(slug)?.type==='partner'){
-    const r=await api('/api/partner?tenant='+encodeURIComponent(slug));
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner?tenant='+encodeURIComponent(slug));
     const entry=tenantEntry(slug);
     DATA[slug]={name:(entry&&entry.name)||meta.name, version:meta.version, leads:[], partner:r.profile||null};
     return;
   }
-  const r=await api('/api/leads?tenant='+encodeURIComponent(slug));
+  const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/leads?tenant='+encodeURIComponent(slug));
   DATA[slug]={name:meta.name, version:meta.version, leads:(r.leads||[]).map(toLead)};
 }
 async function bootstrap(){
@@ -553,7 +600,7 @@ async function bootstrap(){
   if(!ACCESS_TOKEN){ go('login'); return; }
   state.busy=true; render();
   try{
-    const me=await api('/api/me');
+    const me=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/me');
     state.user=me.email;
     state.tenants=me.tenants||[];
     DATA={};
@@ -577,8 +624,10 @@ async function selectTenant(slug){
     await loadTenantData(slug);
     state.lists=null; state.listsTenant=null;
     await loadLists();
+    state.engineFor=undefined; state.engineMap=null; stopEnginePoll();
     refreshBell();
     go('home');
+    refreshEngine();
   }catch(e){
     state.tenant=null;
     state.fatalErr='We could not load your HQ. Check your connection and try again.';
@@ -591,7 +640,7 @@ async function selectTenant(slug){
    user on an error screen. */
 async function showChoose(){
   try{
-    const me=await api('/api/me');
+    const me=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/me');
     state.tenants=me.tenants||[];
   }catch(e){ /* keep the existing list */ }
   refreshBell();
@@ -863,7 +912,7 @@ function relTime(ts){
 async function loadUndoActions(){
   if(!state.tenant) return;
   try{
-    const r=await api('/api/actions?tenant='+encodeURIComponent(state.tenant));
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/actions?tenant='+encodeURIComponent(state.tenant));
     state.undoActions=r.actions||[];
   }catch(e){
     if(state.undoActions===null) state.undoActions=[];
@@ -886,7 +935,7 @@ async function runUndoRedo(a,mode){
   if(state.undoBusy||!a) return;
   state.undoBusy=true; state.feedErr='';
   try{
-    await api('/api/leads/'+encodeURIComponent(a.sourceRecordId||a.leadId)+'/'+mode,{
+    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/leads/'+encodeURIComponent(a.sourceRecordId||a.leadId)+'/'+mode,{
       method:'POST',
       headers:{'Idempotency-Key': crypto.randomUUID()},
       body:JSON.stringify({tenant:state.tenant, commandId:a.id})
@@ -963,10 +1012,98 @@ async function refreshBell(){
   if(!ACCESS_TOKEN||!state.user) return;
   if(!(state.tenants||[]).some(t=>notifsOnFor(t.tenant))){ state.notifUnread=0; renderBell(); return; }
   try{
-    const r=await api('/api/notifications?view=active');
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/notifications?view=active');
     state.notifUnread=r.unreadCount||0;
   }catch(e){ /* keep the last known count */ }
   renderBell();
+}
+
+/* AI Engine mini view (Phase 2B, 2026-12-03; endpoint contract:
+   ai-engine-builds/phase2-prep/HWHQ-ENDPOINT-CONTRACT.md). The
+   engine function is a sibling of this app's own function on the
+   same Supabase project, so its base is the configured Supabase
+   URL plus /functions/v1/engine, and the credential is the
+   session token the shell already holds. No tenant is ever
+   named to it: scope is proven server-side from the session,
+   and the index answer is filtered here to the HQ on screen. */
+async function engineApi(path){
+  const cfg=await loadConfig();
+  if(!cfg.supabaseUrl||!ACCESS_TOKEN) throw Object.assign(new Error('engine_unavailable'),{status:0});
+  const r=await fetch(cfg.supabaseUrl+'/functions/v1/engine'+path,{headers:{Authorization:'Bearer '+ACCESS_TOKEN}});
+  let j={}; try{ j=await r.json(); }catch{}
+  if(!r.ok) throw Object.assign(new Error(j.error||('HTTP '+r.status)),{status:r.status, code:j.error});
+  return j;
+}
+/* Probe the engine index for the HQ on screen. Fired when an HQ
+   is picked (beside refreshBell), never from inside a render, so
+   it cannot loop. Any failure, including the function's 501
+   not-configured state, leaves no entry point: a tenant with no
+   engine row renders no mini view and no placeholder, and an
+   engine belonging to another tenant is filtered out here even
+   before the server-side scope proof is considered. */
+async function refreshEngine(){
+  if(!ACCESS_TOKEN||!state.tenant) return;
+  const slug=state.tenant;
+  try{
+    const r=await engineApi('/index');
+    if(state.tenant!==slug) return;
+    state.engineFor=(r.engines||[]).find(e=>e.tenant===slug)||null;
+  }catch(e){
+    if(state.tenant===slug) state.engineFor=null;
+  }
+  if(state.screen==='home') render();
+}
+const ENGINE_POLL_MS=30000;
+const ENGINE_NOTABLE=Object.freeze(['finished','bugged','stuck','stopped','paused']);
+let engineTimer=null;
+function stopEnginePoll(){
+  if(engineTimer){ clearInterval(engineTimer); engineTimer=null; }
+}
+/* Open the engine screen: load the map, then poll it every
+   ENGINE_POLL_MS while the screen stays open (the contract's
+   polling mode; the header shows the snapshot time, so the
+   freshness is honest). A 404 or 501 means the engine is gone
+   or unwired: the entry point clears and the user lands back
+   Home, silently, never with an error. Any other failure keeps
+   the last rendered map and the next poll retries. */
+async function openEngine(){
+  if(!state.engineFor){ go('home'); return; }
+  go('engine');
+  await loadEngineMap(true);
+  stopEnginePoll();
+  engineTimer=setInterval(()=>{ if(state.screen==='engine') loadEngineMap(false); else stopEnginePoll(); },ENGINE_POLL_MS);
+}
+async function loadEngineMap(first){
+  const entry=state.engineFor; if(!entry) return;
+  try{
+    const m=await engineApi('/'+encodeURIComponent(entry.engine_code)+'/map');
+    const prev=state.engineMap;
+    state.engineMap=m;
+    if(state.screen!=='engine') return;
+    render();
+    if(prev&&!first) pulseEngineChanges(prev,m);
+  }catch(e){
+    if(e.status===404||e.status===501){
+      state.engineFor=null; state.engineMap=null; stopEnginePoll();
+      if(state.screen==='engine') go('home');
+    }
+    /* Any other failure keeps the last map (or the loading
+       state on first load); the next poll retries. */
+  }
+}
+/* A leg that changed into a notable state since the last map
+   gets one pulse on its fresh card: a pulse the user sees
+   always corresponds to a real recorded transition. */
+function pulseEngineChanges(prev,next){
+  const before={};
+  for(const l of prev.legs||[]) before[l.leg_key]=l.state?l.state.state:null;
+  const changed=new Set();
+  for(const l of next.legs||[]){
+    const now=l.state?l.state.state:null;
+    if(now&&now!==before[l.leg_key]&&ENGINE_NOTABLE.includes(now)) changed.add(l.leg_key);
+  }
+  if(!changed.size) return;
+  document.querySelectorAll('.engleg').forEach(el=>{ if(changed.has(el.dataset.leg)) el.classList.add('engpulse'); });
 }
 
 function vLoading(){
@@ -1061,6 +1198,7 @@ function vHome(){
     panel(`<h1 class="title">${esc(v.name)} PartnerHQ</h1>
     <div class="stack">
       <button class="bigbtn primary" data-nav="partner">My PartnerHQ</button>
+      ${state.engineFor?`<button class="bigbtn" data-nav="engine">AI Engine</button>`:''}
       <button class="bigbtn" data-nav="help">Help</button>
     </div>
     <button class="quiet" data-nav="choose">Switch HQ</button>`, null, true);
@@ -1071,6 +1209,7 @@ function vHome(){
   panel(`<h1 class="title">${esc(v.name)} OpportunityHQ${tag}</h1>
   <div class="stack">
     <button class="bigbtn primary" data-nav="opps">Opportunities</button>
+    ${state.engineFor?`<button class="bigbtn" data-nav="engine">AI Engine</button>`:''}
     ${listsOnFor(state.tenant)?`<button class="bigbtn" data-nav="lists">Saved Lists${listsPendingTotal()>0?` <span class="count">(${listsPendingTotal()})</span>`:''}</button>`:''}
     <button class="bigbtn" data-nav="insights">Insights</button>
     <button class="bigbtn" data-nav="status">Status</button>
@@ -1432,7 +1571,7 @@ async function feedDecide(target){
   const l=feedCurrent(); if(!l) return;
   state.feedBusy=true; state.feedErr='';
   try{
-    await api('/api/leads/'+encodeURIComponent(l.id)+'/status',{
+    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/leads/'+encodeURIComponent(l.id)+'/status',{
       method:'POST',
       headers:{'Idempotency-Key': crypto.randomUUID()},
       body:JSON.stringify({tenant:state.tenant, status:target, confirmConversation:false, confirmSent:false})
@@ -1937,6 +2076,63 @@ function vPartner(){
   </div>
   ${links?`<div class="stack" style="margin-top:16px">${links}</div>`:''}`, corners('home'), true);
 }
+/* AI Engine screen (Phase 2B, read-only): the HQ's engine as a
+   compact leg map. The legs render in the map's own order with
+   the contract's state treatments in compact form (see the
+   .engleg styles): the state word as a chip, the leg's one-line
+   summary, the client note when the leg carries one, and the
+   last-movement age from its heartbeat and receipt times. A
+   leg whose state is null has never reported: it renders at
+   rest with a Waiting chip and no age, never as broken. The
+   wires between legs are a plain list under the legs, labelled
+   when the map labels them. One panel call whatever the state,
+   so the loading state and the loaded map share the chrome. */
+const ENGINE_STATE_LABELS=Object.freeze({idle:'Idle',queued:'Queued',active:'Active',finished:'Finished',bugged:'Bugged',stuck:'Stuck',stopped:'Stopped',paused:'Paused'});
+const ENGINE_STATUS_LABELS=Object.freeze({building:'Building',live:'Live',paused:'Paused',retired:'Retired'});
+function engAge(iso){
+  const t=new Date(iso).getTime();
+  if(Number.isNaN(t)) return '';
+  const mins=Math.max(0,Math.round((Date.now()-t)/60000));
+  if(mins<1) return 'just now';
+  if(mins<60) return mins+'m ago';
+  const hrs=Math.round(mins/60);
+  if(hrs<24) return hrs+'h ago';
+  return Math.round(hrs/24)+'d ago';
+}
+function engMovedLabel(l){
+  if(!l.state) return '';
+  const times=[l.state.heartbeat_at,l.state.last_received_at].map(x=>x?new Date(x).getTime():NaN).filter(Number.isFinite);
+  if(!times.length) return '';
+  const age=engAge(new Date(Math.max(...times)).toISOString());
+  return age?'Last movement '+age:'';
+}
+function vEngine(){
+  const m=state.engineMap;
+  let body;
+  if(!m){
+    body=`<h1 class="title">AI Engine</h1><div class="empty">Loading your engine.</div>`;
+  }else{
+    const names={};
+    for(const l of m.legs||[]) names[l.leg_key]=l.display_name;
+    const legs=(m.legs||[]).map(l=>{
+      const st=l.state?l.state.state:null;
+      const age=engMovedLabel(l);
+      return `<div class="engleg" data-leg="${esc(l.leg_key)}"${st?` data-state="${esc(st)}"`:''}>
+      <div class="enghead"><span class="engname">${esc(l.display_name)}</span><span class="engstate">${esc(st?(ENGINE_STATE_LABELS[st]||st):'Waiting')}</span></div>
+      ${l.summary?`<div class="engsum">${esc(l.summary)}</div>`:''}
+      ${l.state&&l.state.note?`<div class="engnote">${esc(l.state.note)}</div>`:''}
+      ${age?`<div class="engage">${esc(age)}</div>`:''}
+    </div>`;
+    }).join('');
+    const conns=(m.connections||[]).length?`<div class="rows engconns">${(m.connections||[]).map(c=>`<div class="row"><span>${esc(names[c.from_leg_key]||c.from_leg_key)} → ${esc(names[c.to_leg_key]||c.to_leg_key)}</span>${c.label?`<b>${esc(c.label)}</b>`:''}</div>`).join('')}</div>`:'';
+    const snap=m.generated_at?new Date(m.generated_at):null;
+    const snapText=snap&&!Number.isNaN(snap.getTime())?snap.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}):'';
+    body=`<h1 class="title">${esc(m.engine.display_name)}</h1>
+  <p class="engfresh">${esc(ENGINE_STATUS_LABELS[m.engine.status]||m.engine.status)}${snapText?` · Updated ${esc(snapText)} · refreshes automatically`:''}</p>
+  <div class="englegs">${legs||'<div class="empty">Your engine is being built. Its parts will appear here as they are connected.</div>'}</div>${conns}`;
+  }
+  panel(body, corners('home'), true);
+}
 function vStatus(){
   const ls=leads();
   const newest=ls.map(l=>l.updatedAt).filter(Boolean).sort().at(-1);
@@ -1973,7 +2169,8 @@ function vSearch(){
 }
 function render(){
   if(state.screen!=='feed') stopFeedChrome();
-  ({login:vLogin,create:vCreate,forgot:vForgot,setpassword:vSetPassword,choose:vChoose,home:vHome,opps:vOpps,feed:vFeed,list:vList,detail:vDetail,insights:vInsights,status:vStatus,help:vHelp,search:vSearch,lists:vLists,listrun:vListRun,notifs:vNotifs,partner:vPartner,loading:vLoading,error:vError}[state.screen]||vLogin)();
+  if(state.screen!=='engine') stopEnginePoll();
+  ({login:vLogin,create:vCreate,forgot:vForgot,setpassword:vSetPassword,choose:vChoose,home:vHome,opps:vOpps,feed:vFeed,list:vList,detail:vDetail,insights:vInsights,status:vStatus,help:vHelp,search:vSearch,lists:vLists,listrun:vListRun,notifs:vNotifs,partner:vPartner,engine:vEngine,loading:vLoading,error:vError}[state.screen]||vLogin)();
 }
 
 /* Reveal password toggle (Hayden, 2026-11-25): flips the paired
@@ -2070,7 +2267,7 @@ async function attemptSetPassword(){
    handling can never diverge between them. Throws on API failure; the
    callers own their surface's error display. */
 async function submitTicket(description){
-  const r=await api('/api/tickets',{method:'POST', body:JSON.stringify({tenant:state.tenant, category:'other', description})});
+  const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/tickets',{method:'POST', body:JSON.stringify({tenant:state.tenant, category:'other', description})});
   state.ticketId=r.ticket?.id||null;
   return r;
 }
@@ -2136,7 +2333,7 @@ async function loadPastRequests(){
   const box=$('conciergePast'); if(!box||!state.tenant) return;
   box.innerHTML=`<div class="empty" style="padding:14px 6px">Loading past requests.</div>`;
   try{
-    const r=await api('/api/tickets?tenant='+encodeURIComponent(state.tenant));
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/tickets?tenant='+encodeURIComponent(state.tenant));
     if(!$('conciergePast')) return;
     const ts=r.tickets||[];
     const items=ts.map(t=>{
@@ -2151,7 +2348,7 @@ async function loadPastRequests(){
   }
 }
 async function attemptLogout(){
-  try{ if(ACCESS_TOKEN) await api('/api/auth/logout',{method:'POST'}); }catch{}
+  try{ if(ACCESS_TOKEN) await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/auth/logout',{method:'POST'}); }catch{}
   ACCESS_TOKEN=null; DATA=null;
   state.user=null; state.tenant=null; state.tenants=[]; state.selected=null;
   state.lastSearch=''; state.ticketId=null; state.loginErr=''; state.createMsg='';
@@ -2200,6 +2397,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.hq){selectTenant(b.dataset.hq); return}
   if(b.dataset.nav){
     if(b.dataset.nav==='choose'){ showChoose(); return }
+    if(b.dataset.nav==='engine'){ openEngine(); return }
     if(b.dataset.nav==='lists'){ state.editListId=null; state.confirmDeleteListId=null; loadLists().then(()=>{ if(state.screen==='lists') render(); }); return go('lists'); }
     const map={opps:'opps',insights:'insights',status:'status',help:'help',search:'search',create:'create',forgot:'forgot',partner:'partner'};
     if(map[b.dataset.nav]==='help'){ state.ticketId=null; state.loginErr=''; loadConfig().catch(()=>{}); }
@@ -2300,7 +2498,7 @@ function renderContactPopup(){
 async function loadLists(){
   if(!state.tenant||!listsOnFor(state.tenant)){ if(state.lists===null) state.lists=[]; return; }
   try{
-    const r=await api('/api/lists?tenant='+encodeURIComponent(state.tenant));
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists?tenant='+encodeURIComponent(state.tenant));
     state.lists=r.lists||[];
     state.listsTenant=state.tenant;
   }catch(e){ if(state.lists===null) state.lists=[]; }
@@ -2338,7 +2536,7 @@ function renderListPicker(msg){
 }
 async function addLeadToList(listId){
   const p=state.picker; if(!p) return false;
-  await api('/api/lists/'+encodeURIComponent(listId)+'/items',{method:'POST', body:JSON.stringify({leadId:p.leadId, contactKind:p.kind})});
+  await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists/'+encodeURIComponent(listId)+'/items',{method:'POST', body:JSON.stringify({leadId:p.leadId, contactKind:p.kind})});
   return true;
 }
 async function pickList(listId){
@@ -2359,7 +2557,7 @@ async function createListAndAdd(){
   const body={tenant:state.tenant, name};
   if(dl){ body.deadline_at=new Date(dl+'T23:59:59').toISOString(); body.deadline_kind=state.pickerDeadlineKind||'complete'; }
   try{
-    const r=await api('/api/lists',{method:'POST', body:JSON.stringify(body)});
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists',{method:'POST', body:JSON.stringify(body)});
     await addLeadToList(r.list.id);
     state.lists=null; await loadLists();
     renderListPicker('Added to '+(name||'your new list'));
@@ -2418,14 +2616,14 @@ async function saveListEdit(id){
   if(dl){ body.deadline_at=new Date(dl+'T23:59:59').toISOString(); body.deadline_kind=state.editDeadlineKind||'complete'; }
   else body.deadline_at=null;
   try{
-    await api('/api/lists/'+encodeURIComponent(id),{method:'PATCH', body:JSON.stringify(body)});
+    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists/'+encodeURIComponent(id),{method:'PATCH', body:JSON.stringify(body)});
     state.editListId=null;
     await loadLists(); render();
   }catch(e){ alert('We could not save that list. Please try again.'); }
 }
 async function deleteList(id){
   try{
-    await api('/api/lists/'+encodeURIComponent(id),{method:'DELETE'});
+    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists/'+encodeURIComponent(id),{method:'DELETE'});
     state.confirmDeleteListId=null;
     await loadLists(); render();
   }catch(e){ alert('We could not delete that list. Please try again.'); }
@@ -2436,7 +2634,7 @@ async function deleteList(id){
    Stop keeps everything already recorded. */
 async function openListRun(id){
   try{
-    const r=await api('/api/lists/'+encodeURIComponent(id));
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists/'+encodeURIComponent(id));
     state.runList=r.list;
     state.runItems=(r.items||[]).filter(i=>i.state==='pending');
     state.runIndex=0; state.runDoneCount=0; state.runSkipCount=0;
@@ -2479,7 +2677,7 @@ async function runMark(nextState){
   const it=runCurrent(); if(!it||state.runBusy||!state.runList) return;
   state.runBusy=true;
   try{
-    await api('/api/lists/'+encodeURIComponent(state.runList.id)+'/items/'+encodeURIComponent(it.id)+'/state',{method:'POST', body:JSON.stringify({state:nextState})});
+    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists/'+encodeURIComponent(state.runList.id)+'/items/'+encodeURIComponent(it.id)+'/state',{method:'POST', body:JSON.stringify({state:nextState})});
     if(nextState==='done') state.runDoneCount++; else if(nextState==='skipped') state.runSkipCount++;
     state.runIndex++;
     loadLists();
@@ -2503,12 +2701,12 @@ async function openNotifs(from){
 }
 async function loadNotifs(markRead){
   try{
-    const r=await api('/api/notifications?tenant='+encodeURIComponent(state.notifTenant)+'&type='+encodeURIComponent(state.notifType)+'&view='+encodeURIComponent(state.notifView));
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/notifications?tenant='+encodeURIComponent(state.notifTenant)+'&type='+encodeURIComponent(state.notifType)+'&view='+encodeURIComponent(state.notifView));
     state.notifItems=r.notifications||[];
     state.notifFetchedUnread=new Set((r.notifications||[]).filter(n=>n.state==='unread').map(n=>n.id));
     if(markRead){
       state.notifUnread=0; renderBell();
-      try{ await api('/api/notifications/read-all',{method:'POST', body:JSON.stringify({})}); }catch(e){}
+      try{ await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/notifications/read-all',{method:'POST', body:JSON.stringify({})}); }catch(e){}
     }else{
       state.notifUnread=r.unreadCount||0; renderBell();
     }
@@ -2546,7 +2744,7 @@ function vNotifs(){
 }
 async function setNotifState(id,nextState){
   try{
-    await api('/api/notifications/'+encodeURIComponent(id)+'/state',{method:'POST', body:JSON.stringify({state:nextState})});
+    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/notifications/'+encodeURIComponent(id)+'/state',{method:'POST', body:JSON.stringify({state:nextState})});
     state.notifItems=(state.notifItems||[]).filter(x=>x.id!==id);
     if(state.confirmReportId===id) state.confirmReportId=null;
     render();
@@ -2559,7 +2757,7 @@ async function setNotifState(id,nextState){
    center. */
 async function openNotification(id){
   const n=(state.notifItems||[]).find(x=>x.id===id); if(!n) return;
-  try{ await api('/api/notifications/'+encodeURIComponent(id)+'/state',{method:'POST', body:JSON.stringify({state:'read'})}); }catch(e){}
+  try{ await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/notifications/'+encodeURIComponent(id)+'/state',{method:'POST', body:JSON.stringify({state:'read'})}); }catch(e){}
   const parts=String(n.ref||'').split(':');
   const slug=parts[1];
   if((parts[0]==='lead'||parts[0]==='feed'||parts[0]==='list')&&slug&&(state.tenants||[]).some(t=>t.tenant===slug)){
@@ -2595,7 +2793,7 @@ async function setStatus(target){
   if(target==='engaged'){ if(!confirm('Was there a real two-way conversation?')) return; confirmConversation=true; }
   if(target==='outreach_sent'){ if(!confirm('Was outreach actually sent outside this app?')) return; confirmSent=true; }
   try{
-    await api('/api/leads/'+encodeURIComponent(state.selected)+'/status',{
+    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/leads/'+encodeURIComponent(state.selected)+'/status',{
       method:'POST',
       headers:{'Idempotency-Key': crypto.randomUUID()},
       body:JSON.stringify({tenant:state.tenant, status:target, confirmConversation, confirmSent})
