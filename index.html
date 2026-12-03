@@ -480,7 +480,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 
 async function loadConfig(){
   if(CONFIG) return CONFIG;
-  const r=await fetch('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/config');
+  const r=await fetch('/api/config');
   if(!r.ok) throw new Error('config_unavailable');
   CONFIG=await r.json();
   return CONFIG;
@@ -528,9 +528,20 @@ function toLead(row){
   };
 }
 async function loadTenantData(slug){
-  const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/leads?tenant='+encodeURIComponent(slug));
   const meta=tenantMeta(slug);
   DATA=DATA||{};
+  /* PartnerHQ tenants (Phase 2) hold no leads: their data is the
+     synced Partner Data profile, fetched from /api/partner instead.
+     The branch keys off the /api/me entry's type, the same source
+     the picker labels from. No lead endpoint is touched, so no
+     other tenant's data can be fetched for a partner HQ. */
+  if(tenantEntry(slug)?.type==='partner'){
+    const r=await api('/api/partner?tenant='+encodeURIComponent(slug));
+    const entry=tenantEntry(slug);
+    DATA[slug]={name:(entry&&entry.name)||meta.name, version:meta.version, leads:[], partner:r.profile||null};
+    return;
+  }
+  const r=await api('/api/leads?tenant='+encodeURIComponent(slug));
   DATA[slug]={name:meta.name, version:meta.version, leads:(r.leads||[]).map(toLead)};
 }
 async function bootstrap(){
@@ -542,7 +553,7 @@ async function bootstrap(){
   if(!ACCESS_TOKEN){ go('login'); return; }
   state.busy=true; render();
   try{
-    const me=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/me');
+    const me=await api('/api/me');
     state.user=me.email;
     state.tenants=me.tenants||[];
     DATA={};
@@ -580,7 +591,7 @@ async function selectTenant(slug){
    user on an error screen. */
 async function showChoose(){
   try{
-    const me=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/me');
+    const me=await api('/api/me');
     state.tenants=me.tenants||[];
   }catch(e){ /* keep the existing list */ }
   refreshBell();
@@ -852,7 +863,7 @@ function relTime(ts){
 async function loadUndoActions(){
   if(!state.tenant) return;
   try{
-    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/actions?tenant='+encodeURIComponent(state.tenant));
+    const r=await api('/api/actions?tenant='+encodeURIComponent(state.tenant));
     state.undoActions=r.actions||[];
   }catch(e){
     if(state.undoActions===null) state.undoActions=[];
@@ -875,7 +886,7 @@ async function runUndoRedo(a,mode){
   if(state.undoBusy||!a) return;
   state.undoBusy=true; state.feedErr='';
   try{
-    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/leads/'+encodeURIComponent(a.sourceRecordId||a.leadId)+'/'+mode,{
+    await api('/api/leads/'+encodeURIComponent(a.sourceRecordId||a.leadId)+'/'+mode,{
       method:'POST',
       headers:{'Idempotency-Key': crypto.randomUUID()},
       body:JSON.stringify({tenant:state.tenant, commandId:a.id})
@@ -952,7 +963,7 @@ async function refreshBell(){
   if(!ACCESS_TOKEN||!state.user) return;
   if(!(state.tenants||[]).some(t=>notifsOnFor(t.tenant))){ state.notifUnread=0; renderBell(); return; }
   try{
-    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/notifications?view=active');
+    const r=await api('/api/notifications?view=active');
     state.notifUnread=r.unreadCount||0;
   }catch(e){ /* keep the last known count */ }
   renderBell();
@@ -1043,6 +1054,18 @@ function vChoose(){
 }
 function vHome(){
   const v=info();
+  /* PartnerHQ home (Phase 2): a partner's HQ is their console, not
+     a lead pipeline, so Home offers the console and Help only. The
+     branch keys off the /api/me entry's type. */
+  if(tenantEntry(state.tenant)?.type==='partner'){
+    panel(`<h1 class="title">${esc(v.name)} PartnerHQ</h1>
+    <div class="stack">
+      <button class="bigbtn primary" data-nav="partner">My PartnerHQ</button>
+      <button class="bigbtn" data-nav="help">Help</button>
+    </div>
+    <button class="quiet" data-nav="choose">Switch HQ</button>`, null, true);
+    return;
+  }
   const tagName=v.version&&v.version!=='full'?v.version.charAt(0).toUpperCase()+v.version.slice(1):'';
   const tag=tagName?`<span class="tag">${esc(tagName)}</span>`:'';
   panel(`<h1 class="title">${esc(v.name)} OpportunityHQ${tag}</h1>
@@ -1409,7 +1432,7 @@ async function feedDecide(target){
   const l=feedCurrent(); if(!l) return;
   state.feedBusy=true; state.feedErr='';
   try{
-    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/leads/'+encodeURIComponent(l.id)+'/status',{
+    await api('/api/leads/'+encodeURIComponent(l.id)+'/status',{
       method:'POST',
       headers:{'Idempotency-Key': crypto.randomUUID()},
       body:JSON.stringify({tenant:state.tenant, status:target, confirmConversation:false, confirmSent:false})
@@ -1874,6 +1897,46 @@ function vInsights(){
   <div class="rows" style="margin-bottom:16px">${insightRows(cur)}</div>
   <div class="stack">${views.filter(([v])=>v!==cur).map(([v,n])=>`<button class="bigbtn" data-insight="${v}">${n}</button>`).join('')}</div>`, corners('home'), true);
 }
+/* PartnerHQ console (Phase 2, read-only): the partner's own synced
+   Partner Data record as plain rows — exactly the fields the API
+   whitelists, and no edit controls anywhere in this phase. A null
+   profile is the honest empty state: the partner's record has not
+   been connected yet, and nothing is invented to fill the screen. */
+function vPartner(){
+  const p=info().partner;
+  if(!p){
+    panel(`<h1 class="title">My PartnerHQ</h1>
+    <div class="empty">Your PartnerHQ is being set up. Your record will appear here once it is connected.</div>`, corners('home'), true);
+    return;
+  }
+  const row=(label,val)=>val?`<div class="row"><span>${esc(label)}</span><b>${esc(val)}</b></div>`:'';
+  const dateText=d=>{
+    if(!d) return '';
+    const dt=new Date(String(d).length===10?d+'T00:00:00':d);
+    return Number.isNaN(dt.getTime())?'':dt.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+  };
+  const lanes=(p.revenueLanes||[]).length?`<div class="row"><span>Revenue lanes</span><b>${esc(p.revenueLanes.join(', '))}</b></div>`:'';
+  const links=[
+    p.hqLink?`<a class="bigbtn" href="${esc(p.hqLink)}" target="_blank" rel="noopener" style="display:block;text-decoration:none">Open my HQ</a>`:'',
+    p.coordHubLink?`<a class="bigbtn" href="${esc(p.coordHubLink)}" target="_blank" rel="noopener" style="display:block;text-decoration:none">Coordination hub</a>`:'',
+  ].filter(Boolean).join('');
+  panel(`<h1 class="title">My PartnerHQ</h1>
+  <div class="rows">
+    ${row('Partner', p.name)}
+    ${row('Partner ID', p.partnerId)}
+    ${row('Status', p.status)}
+    ${row('Currently', p.currently)}
+    ${row('AI coordination', p.aiCoordStatus)}
+    ${row('AI scanner', p.aiScannerStatus)}
+    ${row('Last AI model', p.lastAiModel)}
+    ${row('Last AI task', p.lastAiTask)}
+    ${lanes}
+    ${row('Onboarded', dateText(p.onboarded))}
+    ${row('Last meeting', dateText(p.lastMeeting))}
+    ${p.liveNotes?`<div class="row"><span>Live notes</span><b>${esc(p.liveNotes)}</b></div>`:''}
+  </div>
+  ${links?`<div class="stack" style="margin-top:16px">${links}</div>`:''}`, corners('home'), true);
+}
 function vStatus(){
   const ls=leads();
   const newest=ls.map(l=>l.updatedAt).filter(Boolean).sort().at(-1);
@@ -1910,7 +1973,7 @@ function vSearch(){
 }
 function render(){
   if(state.screen!=='feed') stopFeedChrome();
-  ({login:vLogin,create:vCreate,forgot:vForgot,setpassword:vSetPassword,choose:vChoose,home:vHome,opps:vOpps,feed:vFeed,list:vList,detail:vDetail,insights:vInsights,status:vStatus,help:vHelp,search:vSearch,lists:vLists,listrun:vListRun,notifs:vNotifs,loading:vLoading,error:vError}[state.screen]||vLogin)();
+  ({login:vLogin,create:vCreate,forgot:vForgot,setpassword:vSetPassword,choose:vChoose,home:vHome,opps:vOpps,feed:vFeed,list:vList,detail:vDetail,insights:vInsights,status:vStatus,help:vHelp,search:vSearch,lists:vLists,listrun:vListRun,notifs:vNotifs,partner:vPartner,loading:vLoading,error:vError}[state.screen]||vLogin)();
 }
 
 /* Reveal password toggle (Hayden, 2026-11-25): flips the paired
@@ -2007,7 +2070,7 @@ async function attemptSetPassword(){
    handling can never diverge between them. Throws on API failure; the
    callers own their surface's error display. */
 async function submitTicket(description){
-  const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/tickets',{method:'POST', body:JSON.stringify({tenant:state.tenant, category:'other', description})});
+  const r=await api('/api/tickets',{method:'POST', body:JSON.stringify({tenant:state.tenant, category:'other', description})});
   state.ticketId=r.ticket?.id||null;
   return r;
 }
@@ -2073,7 +2136,7 @@ async function loadPastRequests(){
   const box=$('conciergePast'); if(!box||!state.tenant) return;
   box.innerHTML=`<div class="empty" style="padding:14px 6px">Loading past requests.</div>`;
   try{
-    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/tickets?tenant='+encodeURIComponent(state.tenant));
+    const r=await api('/api/tickets?tenant='+encodeURIComponent(state.tenant));
     if(!$('conciergePast')) return;
     const ts=r.tickets||[];
     const items=ts.map(t=>{
@@ -2088,7 +2151,7 @@ async function loadPastRequests(){
   }
 }
 async function attemptLogout(){
-  try{ if(ACCESS_TOKEN) await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/auth/logout',{method:'POST'}); }catch{}
+  try{ if(ACCESS_TOKEN) await api('/api/auth/logout',{method:'POST'}); }catch{}
   ACCESS_TOKEN=null; DATA=null;
   state.user=null; state.tenant=null; state.tenants=[]; state.selected=null;
   state.lastSearch=''; state.ticketId=null; state.loginErr=''; state.createMsg='';
@@ -2138,7 +2201,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.nav){
     if(b.dataset.nav==='choose'){ showChoose(); return }
     if(b.dataset.nav==='lists'){ state.editListId=null; state.confirmDeleteListId=null; loadLists().then(()=>{ if(state.screen==='lists') render(); }); return go('lists'); }
-    const map={opps:'opps',insights:'insights',status:'status',help:'help',search:'search',create:'create',forgot:'forgot'};
+    const map={opps:'opps',insights:'insights',status:'status',help:'help',search:'search',create:'create',forgot:'forgot',partner:'partner'};
     if(map[b.dataset.nav]==='help'){ state.ticketId=null; state.loginErr=''; loadConfig().catch(()=>{}); }
     return go(map[b.dataset.nav]||'home');
   }
@@ -2237,7 +2300,7 @@ function renderContactPopup(){
 async function loadLists(){
   if(!state.tenant||!listsOnFor(state.tenant)){ if(state.lists===null) state.lists=[]; return; }
   try{
-    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists?tenant='+encodeURIComponent(state.tenant));
+    const r=await api('/api/lists?tenant='+encodeURIComponent(state.tenant));
     state.lists=r.lists||[];
     state.listsTenant=state.tenant;
   }catch(e){ if(state.lists===null) state.lists=[]; }
@@ -2275,7 +2338,7 @@ function renderListPicker(msg){
 }
 async function addLeadToList(listId){
   const p=state.picker; if(!p) return false;
-  await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists/'+encodeURIComponent(listId)+'/items',{method:'POST', body:JSON.stringify({leadId:p.leadId, contactKind:p.kind})});
+  await api('/api/lists/'+encodeURIComponent(listId)+'/items',{method:'POST', body:JSON.stringify({leadId:p.leadId, contactKind:p.kind})});
   return true;
 }
 async function pickList(listId){
@@ -2296,7 +2359,7 @@ async function createListAndAdd(){
   const body={tenant:state.tenant, name};
   if(dl){ body.deadline_at=new Date(dl+'T23:59:59').toISOString(); body.deadline_kind=state.pickerDeadlineKind||'complete'; }
   try{
-    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists',{method:'POST', body:JSON.stringify(body)});
+    const r=await api('/api/lists',{method:'POST', body:JSON.stringify(body)});
     await addLeadToList(r.list.id);
     state.lists=null; await loadLists();
     renderListPicker('Added to '+(name||'your new list'));
@@ -2355,14 +2418,14 @@ async function saveListEdit(id){
   if(dl){ body.deadline_at=new Date(dl+'T23:59:59').toISOString(); body.deadline_kind=state.editDeadlineKind||'complete'; }
   else body.deadline_at=null;
   try{
-    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists/'+encodeURIComponent(id),{method:'PATCH', body:JSON.stringify(body)});
+    await api('/api/lists/'+encodeURIComponent(id),{method:'PATCH', body:JSON.stringify(body)});
     state.editListId=null;
     await loadLists(); render();
   }catch(e){ alert('We could not save that list. Please try again.'); }
 }
 async function deleteList(id){
   try{
-    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists/'+encodeURIComponent(id),{method:'DELETE'});
+    await api('/api/lists/'+encodeURIComponent(id),{method:'DELETE'});
     state.confirmDeleteListId=null;
     await loadLists(); render();
   }catch(e){ alert('We could not delete that list. Please try again.'); }
@@ -2373,7 +2436,7 @@ async function deleteList(id){
    Stop keeps everything already recorded. */
 async function openListRun(id){
   try{
-    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists/'+encodeURIComponent(id));
+    const r=await api('/api/lists/'+encodeURIComponent(id));
     state.runList=r.list;
     state.runItems=(r.items||[]).filter(i=>i.state==='pending');
     state.runIndex=0; state.runDoneCount=0; state.runSkipCount=0;
@@ -2416,7 +2479,7 @@ async function runMark(nextState){
   const it=runCurrent(); if(!it||state.runBusy||!state.runList) return;
   state.runBusy=true;
   try{
-    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists/'+encodeURIComponent(state.runList.id)+'/items/'+encodeURIComponent(it.id)+'/state',{method:'POST', body:JSON.stringify({state:nextState})});
+    await api('/api/lists/'+encodeURIComponent(state.runList.id)+'/items/'+encodeURIComponent(it.id)+'/state',{method:'POST', body:JSON.stringify({state:nextState})});
     if(nextState==='done') state.runDoneCount++; else if(nextState==='skipped') state.runSkipCount++;
     state.runIndex++;
     loadLists();
@@ -2440,12 +2503,12 @@ async function openNotifs(from){
 }
 async function loadNotifs(markRead){
   try{
-    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/notifications?tenant='+encodeURIComponent(state.notifTenant)+'&type='+encodeURIComponent(state.notifType)+'&view='+encodeURIComponent(state.notifView));
+    const r=await api('/api/notifications?tenant='+encodeURIComponent(state.notifTenant)+'&type='+encodeURIComponent(state.notifType)+'&view='+encodeURIComponent(state.notifView));
     state.notifItems=r.notifications||[];
     state.notifFetchedUnread=new Set((r.notifications||[]).filter(n=>n.state==='unread').map(n=>n.id));
     if(markRead){
       state.notifUnread=0; renderBell();
-      try{ await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/notifications/read-all',{method:'POST', body:JSON.stringify({})}); }catch(e){}
+      try{ await api('/api/notifications/read-all',{method:'POST', body:JSON.stringify({})}); }catch(e){}
     }else{
       state.notifUnread=r.unreadCount||0; renderBell();
     }
@@ -2483,7 +2546,7 @@ function vNotifs(){
 }
 async function setNotifState(id,nextState){
   try{
-    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/notifications/'+encodeURIComponent(id)+'/state',{method:'POST', body:JSON.stringify({state:nextState})});
+    await api('/api/notifications/'+encodeURIComponent(id)+'/state',{method:'POST', body:JSON.stringify({state:nextState})});
     state.notifItems=(state.notifItems||[]).filter(x=>x.id!==id);
     if(state.confirmReportId===id) state.confirmReportId=null;
     render();
@@ -2496,7 +2559,7 @@ async function setNotifState(id,nextState){
    center. */
 async function openNotification(id){
   const n=(state.notifItems||[]).find(x=>x.id===id); if(!n) return;
-  try{ await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/notifications/'+encodeURIComponent(id)+'/state',{method:'POST', body:JSON.stringify({state:'read'})}); }catch(e){}
+  try{ await api('/api/notifications/'+encodeURIComponent(id)+'/state',{method:'POST', body:JSON.stringify({state:'read'})}); }catch(e){}
   const parts=String(n.ref||'').split(':');
   const slug=parts[1];
   if((parts[0]==='lead'||parts[0]==='feed'||parts[0]==='list')&&slug&&(state.tenants||[]).some(t=>t.tenant===slug)){
@@ -2532,7 +2595,7 @@ async function setStatus(target){
   if(target==='engaged'){ if(!confirm('Was there a real two-way conversation?')) return; confirmConversation=true; }
   if(target==='outreach_sent'){ if(!confirm('Was outreach actually sent outside this app?')) return; confirmSent=true; }
   try{
-    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/leads/'+encodeURIComponent(state.selected)+'/status',{
+    await api('/api/leads/'+encodeURIComponent(state.selected)+'/status',{
       method:'POST',
       headers:{'Idempotency-Key': crypto.randomUUID()},
       body:JSON.stringify({tenant:state.tenant, status:target, confirmConversation, confirmSent})
