@@ -515,9 +515,10 @@ const state={
   feedDemoActions:0, feedSwipeAt:0, feedSwipe:true,
   feedView:'cards', feedSort:'recommended', feedAdvanced:false, detailBack:'list',
   undoActions:null, undoOpen:false, undoBusy:false,
-  contactSplit:null, picker:null, pickerDeadlineKind:'complete',
-  lists:null, listsTenant:null, editListId:null, editDeadlineKind:'complete', confirmDeleteListId:null,
-  runList:null, runItems:[], runIndex:0, runDoneCount:0, runSkipCount:0, runBusy:false,
+  contactSplit:null, picker:null,
+  lists:null, listsTenant:null, editListId:null, editItems:null, moveForItem:null, confirmDeleteListId:null,
+  detailList:null, detailItems:[],
+  runList:null, runItems:[], runIndex:0, runDoneCount:0, runSkipCount:0, runBusy:false, runErr:'', runMsg:'',
   notifItems:null, notifUnread:0, notifTenant:'all', notifType:'all', notifView:'active',
   notifFrom:'choose', notifFetchedUnread:null, confirmReportId:null,
   engineFor:undefined, engineMap:null,
@@ -2233,7 +2234,7 @@ function vSearch(){
 function render(){
   if(state.screen!=='feed') stopFeedChrome();
   if(state.screen!=='engine') stopEnginePoll();
-  ({login:vLogin,create:vCreate,forgot:vForgot,setpassword:vSetPassword,choose:vChoose,home:vHome,opps:vOpps,feed:vFeed,list:vList,detail:vDetail,insights:vInsights,help:vHelp,search:vSearch,lists:vLists,listrun:vListRun,notifs:vNotifs,engine:vEngine,territory:vTerritory,pinsights:vPartnerInsights,affiliates:vAffiliates,loading:vLoading,error:vError}[state.screen]||vLogin)();
+  ({login:vLogin,create:vCreate,forgot:vForgot,setpassword:vSetPassword,choose:vChoose,home:vHome,opps:vOpps,feed:vFeed,list:vList,detail:vDetail,insights:vInsights,help:vHelp,search:vSearch,lists:vLists,listdetail:vListDetail,listrun:vListRun,notifs:vNotifs,engine:vEngine,territory:vTerritory,pinsights:vPartnerInsights,affiliates:vAffiliates,loading:vLoading,error:vError}[state.screen]||vLogin)();
 }
 
 /* Reveal password toggle (Hayden, 2026-11-25): flips the paired
@@ -2447,7 +2448,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.nav){
     if(b.dataset.nav==='choose'){ showChoose(); return }
     if(b.dataset.nav==='engine'){ openEngine(); return }
-    if(b.dataset.nav==='lists'){ state.editListId=null; state.confirmDeleteListId=null; loadLists().then(()=>{ if(state.screen==='lists') render(); }); return go('lists'); }
+    if(b.dataset.nav==='lists'){ state.editListId=null; state.editItems=null; state.moveForItem=null; state.confirmDeleteListId=null; loadLists().then(()=>{ if(state.screen==='lists') render(); }); return go('lists'); }
     const map={opps:'opps',insights:'insights',help:'help',search:'search',create:'create',forgot:'forgot',territory:'territory',pinsights:'pinsights',affiliates:'affiliates'};
     if(map[b.dataset.nav]==='help'){ state.ticketId=null; state.loginErr=''; loadConfig().catch(()=>{}); go('help'); loadPastRequests(); return; }
     return go(map[b.dataset.nav]||'home');
@@ -2477,17 +2478,27 @@ document.addEventListener('click',e=>{
   if(b.dataset.contactList!==undefined){openListPicker(Number(b.dataset.contactList)); return}
   if(b.dataset.pickList){pickList(b.dataset.pickList); return}
   if(b.id==='createListAddBtn'){createListAndAdd(); return}
-  if(b.dataset.dkind){state.pickerDeadlineKind=b.dataset.dkind; document.querySelectorAll('[data-dkind]').forEach(x=>x.classList.toggle('on',x.dataset.dkind===b.dataset.dkind)); return}
+  if(b.dataset.tagSuggest!==undefined){const ti=$(b.dataset.tagTarget); if(ti){ti.value=b.dataset.tagSuggest; ti.focus();} return}
+  if(b.dataset.listOpen){openListDetail(b.dataset.listOpen); return}
   if(b.dataset.listRun){openListRun(b.dataset.listRun); return}
-  if(b.dataset.listEdit){state.editListId=b.dataset.listEdit; const el=(state.lists||[]).find(x=>x.id===b.dataset.listEdit); state.editDeadlineKind=(el&&el.deadlineKind)||'complete'; state.confirmDeleteListId=null; render(); return}
-  if(b.dataset.listEditCancel){state.editListId=null; render(); return}
-  if(b.dataset.editDkind){state.editDeadlineKind=b.dataset.editDkind; document.querySelectorAll('[data-edit-dkind]').forEach(x=>x.classList.toggle('on',x.dataset.editDkind===b.dataset.editDkind)); return}
+  if(b.dataset.listEdit){openListEdit(b.dataset.listEdit); return}
+  if(b.dataset.listEditCancel){state.editListId=null; state.editItems=null; state.moveForItem=null; render(); return}
   if(b.dataset.listSave){saveListEdit(b.dataset.listSave); return}
   if(b.dataset.listDelete){state.confirmDeleteListId=b.dataset.listDelete; render(); return}
   if(b.dataset.listDeleteConfirm){deleteList(b.dataset.listDeleteConfirm); return}
+  if(b.dataset.itemUp){editItemMove(b.dataset.itemUp,-1); return}
+  if(b.dataset.itemDown){editItemMove(b.dataset.itemDown,1); return}
+  if(b.dataset.itemRemove){editItemRemove(b.dataset.itemRemove); return}
+  if(b.dataset.itemMove){state.moveForItem=b.dataset.itemMove; render(); return}
+  if(b.dataset.itemMoveConfirm){editItemMoveTo(b.dataset.itemMoveConfirm); return}
+  if(b.dataset.itemMoveCancel){state.moveForItem=null; render(); return}
   if(b.id==='runActionBtn'){runFire(); return}
   if(b.id==='runDoneBtn'){runMark('done'); return}
   if(b.id==='runSkipBtn'){runMark('skipped'); return}
+  if(b.dataset.runDecide){runDecide(b.dataset.runDecide); return}
+  if(b.id==='runNoteSaveBtn'){runSaveNote(); return}
+  if(b.id==='runRemoveBtn'){runRemoveCurrent(false); return}
+  if(b.id==='runMoveBtn'){runRemoveCurrent(true); return}
 
   if(b.dataset.notifArchive){setNotifState(b.dataset.notifArchive,'archived'); return}
   if(b.dataset.notifIgnore){setNotifState(b.dataset.notifIgnore,'ignored'); return}
@@ -2556,26 +2567,43 @@ async function openListPicker(contactIdx){
   const l=leads().find(x=>x.id===state.selected); if(!l) return;
   const c=(l.contacts||[])[contactIdx]; if(!c) return;
   state.picker={leadId:l.id, contactIdx, kind:c.kind==='phone'?'call':'email'};
-  state.pickerDeadlineKind='complete';
   if(state.lists===null||state.listsTenant!==state.tenant) await loadLists();
   renderListPicker('');
 }
+/* A list reads as finished when nothing is left to contact, and
+   as past deadline when its date has gone by (2026-12-04). The
+   marker is muted on purpose: these lists stay pickable, they
+   just should not look like the fresh ones. */
+function listStateMarker(l){
+  const c=l.counts||{};
+  if(l.deadlineAt&&new Date(l.deadlineAt).getTime()<Date.now()) return 'Past deadline';
+  if((c.total||0)>0&&(c.pending||0)===0) return 'Completed';
+  return '';
+}
+const LIST_TAG_SUGGESTIONS=['Email','Call','High value'];
+function tagSuggestionChips(targetId){
+  return `<div class="chips" role="group" aria-label="Tag suggestions">${LIST_TAG_SUGGESTIONS.map(t=>`<button class="chip" data-tag-suggest="${esc(t)}" data-tag-target="${esc(targetId)}">${esc(t)}</button>`).join('')}</div>`;
+}
 function renderListPicker(msg){
   const p=state.picker; if(!p) return;
-  const rows=(state.lists||[]).map(x=>`<button class="row" data-pick-list="${esc(x.id)}"><span>${esc(x.name||'Saved list')}</span><b>${((x.counts||{}).pending)||0} to contact</b></button>`).join('');
+  const rows=(state.lists||[]).map(x=>{ const m=listStateMarker(x); return `<button class="row" data-pick-list="${esc(x.id)}"><span>${esc(x.name||'Saved list')}${m?` <span class="sub">${esc(m)}</span>`:''}</span><b>${((x.counts||{}).pending)||0} to contact</b></button>`; }).join('');
   $('popupRoot').innerHTML=`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Add to list">
     <button class="xbtn" id="popupX" aria-label="Close">✕</button>
     <h2>Add to list</h2>
-    ${rows?`<div class="rows">${rows}</div>`:''}
-    <div style="margin-top:16px">
+    <div data-pick-create="1">
+      <div style="font-weight:700; margin-bottom:8px">Create a new list</div>
       <input class="field" id="newListName" value="${esc(suggestedListName(p.kind))}" aria-label="New list name">
+      <input class="field" id="newListTag" placeholder="Tag (optional)" aria-label="Tag (optional)">
+      ${tagSuggestionChips('newListTag')}
+      <input class="field" id="newListDesc" placeholder="Description (optional)" aria-label="Description (optional)">
       <input class="field" id="newListDeadline" type="date" aria-label="Deadline (optional)">
-      <div class="chips" role="group" aria-label="Deadline kind">
-        <button class="chip" data-dkind="start">Start by</button>
-        <button class="chip on" data-dkind="complete">Complete by</button>
-      </div>
+      <select class="field" id="newListDeadlineKind" aria-label="Deadline kind">
+        <option value="complete">Complete by</option>
+        <option value="start">Start by</option>
+      </select>
       <button class="bigbtn primary" id="createListAddBtn">New list</button>
     </div>
+    ${rows?`<div class="rows" style="margin-top:16px">${rows}</div>`:''}
     <div class="toast" id="toast">${msg?esc(msg):''}</div></div></div>`;
 }
 async function addLeadToList(listId){
@@ -2597,9 +2625,13 @@ async function pickList(listId){
 async function createListAndAdd(){
   const p=state.picker; if(!p) return;
   const name=($('newListName')?.value||'').trim();
+  const tag=($('newListTag')?.value||'').trim();
+  const desc=($('newListDesc')?.value||'').trim();
   const dl=$('newListDeadline')?.value||'';
   const body={tenant:state.tenant, name};
-  if(dl){ body.deadline_at=new Date(dl+'T23:59:59').toISOString(); body.deadline_kind=state.pickerDeadlineKind||'complete'; }
+  if(tag) body.tag=tag;
+  if(desc) body.description=desc;
+  if(dl){ body.deadline_at=new Date(dl+'T23:59:59').toISOString(); body.deadline_kind=$('newListDeadlineKind')?.value||'complete'; }
   try{
     const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists',{method:'POST', body:JSON.stringify(body)});
     await addLeadToList(r.list.id);
@@ -2627,23 +2659,44 @@ function vLists(){
   const ls=state.lists||[];
   const body=ls.length? ls.map(l=>{
     if(state.editListId===l.id){
+      const items=state.editItems||[];
+      const others=ls.filter(x=>x.id!==l.id);
+      const itemRows=items.length? items.map((it,idx)=>`<div class="row" style="align-items:flex-start">
+        <span>${esc(it.leadTitle||'Lead')}<span class="sub">${esc(contactKindLabel(it.contactKind))} · ${esc(it.contactLabel||'')} · ${esc(it.contactValue||'')}</span>${it.notes?`<span class="sub">${esc(it.notes)}</span>`:''}</span>
+        <span style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end">
+          <button class="chip" data-item-up="${esc(it.id)}" ${idx===0?'disabled':''} aria-label="Move up">↑</button>
+          <button class="chip" data-item-down="${esc(it.id)}" ${idx===items.length-1?'disabled':''} aria-label="Move down">↓</button>
+          ${others.length?`<button class="chip" data-item-move="${esc(it.id)}">Move</button>`:''}
+          <button class="chip" data-item-remove="${esc(it.id)}">Remove</button>
+        </span>
+        ${state.moveForItem===it.id?`<span style="flex-basis:100%"><select class="field" id="moveTargetSel" aria-label="Move to list">${others.map(o=>`<option value="${esc(o.id)}">${esc(o.name||'Saved list')}</option>`).join('')}</select><button class="chip" data-item-move-confirm="${esc(it.id)}">Move here</button> <button class="chip" data-item-move-cancel="1">Cancel</button></span>`:''}
+      </div>`).join('') : '<div class="empty">No leads in this list yet.</div>';
       return `<div class="row" style="flex-direction:column; align-items:stretch; gap:10px">
         <input class="field" id="editListName" value="${esc(l.name||'')}" aria-label="List name">
+        <input class="field" id="editListTag" value="${esc(l.tag||'')}" placeholder="Tag (optional)" aria-label="Tag (optional)">
+        ${tagSuggestionChips('editListTag')}
+        <input class="field" id="editListDesc" value="${esc(l.description||'')}" placeholder="Description (optional)" aria-label="Description (optional)">
         <input class="field" id="editListDeadline" type="date" value="${l.deadlineAt?esc(new Date(l.deadlineAt).toISOString().slice(0,10)):''}" aria-label="Deadline (optional)">
-        <div class="chips" role="group" aria-label="Deadline kind">
-          <button class="chip${state.editDeadlineKind==='start'?' on':''}" data-edit-dkind="start">Start by</button>
-          <button class="chip${state.editDeadlineKind!=='start'?' on':''}" data-edit-dkind="complete">Complete by</button>
-        </div>
+        <select class="field" id="editListDeadlineKind" aria-label="Deadline kind">
+          <option value="complete"${l.deadlineKind!=='start'?' selected':''}>Complete by</option>
+          <option value="start"${l.deadlineKind==='start'?' selected':''}>Start by</option>
+        </select>
         <button class="bigbtn primary" data-list-save="${esc(l.id)}">Save</button>
         <button class="quiet" data-list-edit-cancel="1">Cancel</button>
+        <div style="font-weight:700; margin-top:6px">Leads in this list</div>
+        <div class="rows">${itemRows}</div>
       </div>`;
     }
     const chip=deadlineChip(l);
+    const marker=listStateMarker(l);
     return `<div class="row" style="flex-direction:column; align-items:stretch; gap:8px">
       <span style="font-size:19px; font-weight:700">${esc(l.name||'Saved list')}</span>
-      <span style="font-size:15px; color:var(--muted)">${((l.counts||{}).pending)||0} to contact · ${((l.counts||{}).done)||0} done${kindsLabel(l)?' · '+esc(kindsLabel(l)):''}</span>
+      ${l.tag?`<span><span class="badge">${esc(l.tag)}</span></span>`:''}
+      ${l.description?`<span style="font-size:15px">${esc(l.description)}</span>`:''}
+      <span style="font-size:15px; color:var(--muted)">${((l.counts||{}).pending)||0} to contact · ${((l.counts||{}).done)||0} done${kindsLabel(l)?' · '+esc(kindsLabel(l)):''}${marker?' · '+esc(marker):''}</span>
       ${chip?`<span>${chip}</span>`:''}
       <div class="chips" style="margin:2px 0 0">
+        <button class="chip" data-list-open="${esc(l.id)}">View</button>
         <button class="chip" data-list-run="${esc(l.id)}">Contact all</button>
         <button class="chip" data-list-edit="${esc(l.id)}">Edit</button>
         ${state.confirmDeleteListId===l.id?`<button class="chip" data-list-delete-confirm="${esc(l.id)}">Tap again to delete</button>`:`<button class="chip" data-list-delete="${esc(l.id)}">Delete</button>`}
@@ -2652,18 +2705,83 @@ function vLists(){
   }).join('') : '<div class="empty">No saved lists yet.</div>';
   panel(`<h1 class="title">Saved Lists</h1><div class="rows">${body}</div>`, corners('home'), true);
 }
+function contactKindLabel(kind){ return {call:'Call',email:'Email',link:'Link',platform:'Platform'}[kind]||'Contact'; }
+async function openListEdit(id){
+  state.editListId=id; state.moveForItem=null; state.confirmDeleteListId=null;
+  state.editItems=null;
+  if(state.screen!=='lists'){ go('lists'); } else { render(); }
+  try{
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists/'+encodeURIComponent(id));
+    if(state.editListId===id){ state.editItems=r.items||[]; render(); }
+  }catch(e){ if(state.editListId===id){ state.editItems=[]; render(); } }
+}
+async function refreshEditItems(){
+  if(!state.editListId) return;
+  try{
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists/'+encodeURIComponent(state.editListId));
+    state.editItems=r.items||[];
+  }catch(e){ /* keep the rows on screen */ }
+  await loadLists(); render();
+}
+async function editItemMove(itemId, delta){
+  const items=state.editItems||[];
+  const idx=items.findIndex(i=>i.id===itemId); if(idx<0) return;
+  const to=idx+delta; if(to<0||to>=items.length) return;
+  try{
+    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists/'+encodeURIComponent(state.editListId)+'/items/'+encodeURIComponent(itemId),{method:'PATCH', body:JSON.stringify({position:to})});
+    await refreshEditItems();
+  }catch(e){ alert('We could not reorder that. Please try again.'); }
+}
+async function editItemRemove(itemId){
+  try{
+    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists/'+encodeURIComponent(state.editListId)+'/items/'+encodeURIComponent(itemId),{method:'DELETE'});
+    await refreshEditItems();
+  }catch(e){ alert('We could not remove that. Please try again.'); }
+}
+async function editItemMoveTo(itemId){
+  const target=$('moveTargetSel')?.value; if(!target) return;
+  try{
+    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists/'+encodeURIComponent(state.editListId)+'/items/'+encodeURIComponent(itemId)+'/move',{method:'POST', body:JSON.stringify({targetListId:target})});
+    state.moveForItem=null;
+    await refreshEditItems();
+  }catch(e){ alert('We could not move that. Please try again.'); }
+}
 async function saveListEdit(id){
   const name=($('editListName')?.value||'').trim();
+  const tag=($('editListTag')?.value||'').trim();
+  const desc=($('editListDesc')?.value||'').trim();
   const dl=$('editListDeadline')?.value||'';
-  const body={};
+  const body={tag, description:desc};
   if(name) body.name=name;
-  if(dl){ body.deadline_at=new Date(dl+'T23:59:59').toISOString(); body.deadline_kind=state.editDeadlineKind||'complete'; }
+  if(dl){ body.deadline_at=new Date(dl+'T23:59:59').toISOString(); body.deadline_kind=$('editListDeadlineKind')?.value||'complete'; }
   else body.deadline_at=null;
   try{
     await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists/'+encodeURIComponent(id),{method:'PATCH', body:JSON.stringify(body)});
-    state.editListId=null;
+    state.editListId=null; state.editItems=null;
     await loadLists(); render();
   }catch(e){ alert('We could not save that list. Please try again.'); }
+}
+/* List detail (2026-12-04): every lead in the list with the way
+   to reach them on the row, the tag and description up top. */
+async function openListDetail(id){
+  try{
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists/'+encodeURIComponent(id));
+    state.detailList=r.list; state.detailItems=r.items||[];
+    go('listdetail');
+  }catch(e){ alert('We could not open that list. Please try again.'); }
+}
+function vListDetail(){
+  const l=state.detailList;
+  if(!l){ panel(`<h1 class="title">Saved Lists</h1><div class="empty">That list is no longer available.</div>`, corners('lists'), true); return; }
+  const chip=deadlineChip(l);
+  const items=state.detailItems||[];
+  const rows=items.length? items.map(it=>`<div class="row"><span>${esc(it.leadTitle||'Lead')}<span class="sub">${esc(contactKindLabel(it.contactKind))} · ${esc(it.contactLabel||'')} · ${esc(it.contactValue||'')}</span>${it.notes?`<span class="sub">${esc(it.notes)}</span>`:''}</span><b>${it.state==='done'?'Done':it.state==='skipped'?'Skipped':'To contact'}</b></div>`).join('') : '<div class="empty">No leads in this list yet.</div>';
+  panel(`<h1 class="title">${esc(l.name||'Saved list')}</h1>
+  ${l.tag?`<div style="margin-bottom:8px"><span class="badge">${esc(l.tag)}</span></div>`:''}
+  ${l.description?`<div class="empty" style="padding-top:0">${esc(l.description)}</div>`:''}
+  ${chip?`<div style="margin-bottom:8px">${chip}</div>`:''}
+  <div class="stack" style="margin-bottom:16px"><button class="bigbtn primary" data-list-run="${esc(l.id)}">Contact all</button></div>
+  <div class="rows">${rows}</div>`, corners('lists'), true);
 }
 async function deleteList(id){
   try{
@@ -2681,11 +2799,46 @@ async function openListRun(id){
     const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists/'+encodeURIComponent(id));
     state.runList=r.list;
     state.runItems=(r.items||[]).filter(i=>i.state==='pending');
-    state.runIndex=0; state.runDoneCount=0; state.runSkipCount=0;
+    state.runIndex=0; state.runDoneCount=0; state.runSkipCount=0; state.runErr=''; state.runMsg='';
     go('listrun');
   }catch(e){ alert('We could not open that list. Please try again.'); }
 }
 function runCurrent(){ return state.runItems[state.runIndex]||null; }
+/* Runner decisions (2026-12-04): under the contact action, one
+   secondary section decides the LEAD, not just the item. Approve
+   and Archive are ordinary status commands through the exact path
+   the feed uses (same endpoint, fresh Idempotency-Key per call);
+   'reviewing' and 'passed' carry no confirmation gate, so no
+   attestation is ever fabricated here. The buttons render only
+   when the transition is legal from the lead's current status
+   (the state machine's table, mirrored for the two targets); the
+   server stays the authority and its errors show plainly. */
+const RUN_REVIEWING_FROM=['new','nurture','passed','closed_lost','closed','expired'];
+const RUN_PASSED_FROM=['new','reviewing','contact_planned','interested','outreach_attempted','outreach_sent','engaged'];
+function runLead(){ const it=runCurrent(); if(!it) return null; return leads().find(x=>x.id===it.leadId)||null; }
+function vRunDecisions(it){
+  const lead=runLead();
+  const others=(state.lists||[]).filter(x=>state.runList&&x.id!==state.runList.id);
+  const statusOpts=lead?['new','reviewing','outreach_sent','engaged','nurture','closed'].filter(s=>s!==lead.status):[];
+  return `<div style="margin-top:22px; border-top:1px solid var(--border); padding-top:14px">
+    <div style="font-weight:700; margin-bottom:10px">Decide on this lead</div>
+    ${lead?`<div class="chips" style="margin-bottom:10px">
+      ${RUN_REVIEWING_FROM.includes(lead.status)?`<button class="chip" data-run-decide="reviewing">Approve</button>`:''}
+      ${RUN_PASSED_FROM.includes(lead.status)?`<button class="chip" data-run-decide="passed">Archive</button>`:''}
+    </div>
+    <select class="field" id="runStatusSel" aria-label="Set lead status">
+      <option value="">Set status: ${esc(statusLabel(lead.status))}</option>
+      ${statusOpts.map(s=>`<option value="${esc(s)}">Mark as ${esc(statusLabel(s).toLowerCase())}</option>`).join('')}
+    </select>`:'<div class="empty" style="padding-top:0">Status decisions need the lead on this HQ board.</div>'}
+    <input class="field" id="runNote" value="${esc(it.notes||'')}" placeholder="Note about this call or email" aria-label="Note about this call or email" style="margin-top:10px">
+    <button class="bigbtn" id="runNoteSaveBtn">Save note</button>
+    ${others.length?`<select class="field" id="runMoveSel" aria-label="Move to list" style="margin-top:10px">${others.map(o=>`<option value="${esc(o.id)}">${esc(o.name||'Saved list')}</option>`).join('')}</select>
+    <button class="bigbtn" id="runMoveBtn">Move to that list</button>`:''}
+    <button class="bigbtn" id="runRemoveBtn">Remove from this list</button>
+    ${state.runErr?`<div class="toast">${esc(state.runErr)}</div>`:''}
+    ${state.runMsg?`<div class="toast">${esc(state.runMsg)}</div>`:''}
+  </div>`;
+}
 function vListRun(){
   const l=state.runList;
   if(!l){ panel(`<h1 class="title">Saved Lists</h1><div class="empty">That list is no longer available.</div>`, corners('lists'), true); return; }
@@ -2704,7 +2857,84 @@ function vListRun(){
     <button class="bigbtn" id="runDoneBtn">Done, next</button>
     <button class="bigbtn" id="runSkipBtn">Skip</button>
     <button class="quiet" data-back="lists">Stop for now</button>
-  </div>`, corners('lists'), true);
+  </div>
+  ${vRunDecisions(it)}`, corners('lists'), true);
+}
+async function runDecide(target){
+  const lead=runLead(); if(!lead||state.runBusy) return;
+  state.runBusy=true; state.runErr=''; state.runMsg='';
+  try{
+    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/leads/'+encodeURIComponent(lead.id)+'/status',{
+      method:'POST',
+      headers:{'Idempotency-Key': crypto.randomUUID()},
+      body:JSON.stringify({tenant:state.tenant, status:target, confirmConversation:false, confirmSent:false})
+    });
+    lead.status=target; lead.pendingSync=true;
+    state.runMsg=target==='reviewing'?'Approved.':'Archived.';
+  }catch(e){
+    state.runErr=STATUS_ERRORS[e.code]||'We could not save that change. Please try again.';
+  }
+  state.runBusy=false;
+  render();
+}
+/* The Status pick offers the same set as the lead detail view and
+   rides the same command path as the detail view's own buttons,
+   including its confirmation gates: a gated status asks its real
+   question first and only then sends the attestation. Declining
+   the question sends nothing. */
+async function runStatusPick(target){
+  const lead=runLead(); if(!lead||!target||state.runBusy) return;
+  let confirmConversation=false, confirmSent=false;
+  if(target==='engaged'){ if(!confirm('Was there a real two-way conversation?')){ render(); return; } confirmConversation=true; }
+  if(target==='outreach_sent'){ if(!confirm('Was outreach actually sent outside this app?')){ render(); return; } confirmSent=true; }
+  state.runBusy=true; state.runErr=''; state.runMsg='';
+  try{
+    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/leads/'+encodeURIComponent(lead.id)+'/status',{
+      method:'POST',
+      headers:{'Idempotency-Key': crypto.randomUUID()},
+      body:JSON.stringify({tenant:state.tenant, status:target, confirmConversation, confirmSent})
+    });
+    lead.status=target; lead.pendingSync=true;
+    state.runMsg='Status set to '+statusLabel(target)+'.';
+  }catch(e){
+    state.runErr=STATUS_ERRORS[e.code]||'We could not save that change. Please try again.';
+  }
+  state.runBusy=false;
+  render();
+}
+async function runSaveNote(){
+  const it=runCurrent(); if(!it||state.runBusy||!state.runList) return;
+  const notes=($('runNote')?.value||'').trim();
+  state.runBusy=true; state.runErr=''; state.runMsg='';
+  try{
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists/'+encodeURIComponent(state.runList.id)+'/items/'+encodeURIComponent(it.id),{method:'PATCH', body:JSON.stringify({notes})});
+    it.notes=r.item?r.item.notes:notes;
+    state.runMsg='Note saved.';
+  }catch(e){ state.runErr='We could not save that note. Please try again.'; }
+  state.runBusy=false;
+  render();
+}
+/* Manage from inside the runner: the item leaves this list (moved
+   or removed) and the runner stays on the step, which now shows
+   the next pending lead; when none is left the completion panel
+   shows, exactly as if the item had been marked. */
+async function runRemoveCurrent(moved){
+  const it=runCurrent(); if(!it||state.runBusy||!state.runList) return;
+  state.runBusy=true; state.runErr=''; state.runMsg='';
+  try{
+    if(moved){
+      const target=$('runMoveSel')?.value; if(!target){ state.runBusy=false; return; }
+      await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists/'+encodeURIComponent(state.runList.id)+'/items/'+encodeURIComponent(it.id)+'/move',{method:'POST', body:JSON.stringify({targetListId:target})});
+    }else{
+      await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists/'+encodeURIComponent(state.runList.id)+'/items/'+encodeURIComponent(it.id),{method:'DELETE'});
+    }
+    state.runItems.splice(state.runIndex,1);
+    if(state.runIndex>state.runItems.length) state.runIndex=state.runItems.length;
+    state.runMsg=moved?'Moved.':'Removed from this list.';
+    loadLists();
+  }catch(e){ state.runErr='We could not save that. Please try again.'; }
+  state.runBusy=false;
+  render();
 }
 function runFire(){
   const it=runCurrent(); if(!it) return;
@@ -2872,6 +3102,7 @@ document.addEventListener('change',e=>{
   if(e.target.id==='feedStrengthSel'){closeUndoPanel(); state.feedStrength=e.target.value; state.feedIndex=0; state.feedExpanded=false; state.feedErr=''; render();}
   if(e.target.id==='feedSortSel'){closeUndoPanel(); state.feedSort=e.target.value; render();}
   if(e.target.id==='chooseTypeSel'){state.chooseType=e.target.value; render();}
+  if(e.target.id==='runStatusSel'){runStatusPick(e.target.value);}
 });
 document.addEventListener('click',e=>{ if(e.target.id==='overlay') closePopup(); });
 document.addEventListener('keydown',e=>{
