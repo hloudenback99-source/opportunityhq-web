@@ -505,6 +505,7 @@ const state={
   tenant:null,
   user:null,
   tenants:[],
+  chooseType:'all',
   lastOppView:null,
   lastInsightsView:null,
   lastSearch:'',
@@ -608,6 +609,7 @@ async function bootstrap(){
     if(!state.tenants.length){ state.loginErr='Your account is ready. HaydenWorks still needs to attach your HQ.'; go('login'); return; }
     if(state.tenants.length===1){ await selectTenant(state.tenants[0].tenant); return; }
     refreshBell();
+    state.chooseType='all';
     go('choose');
   }catch(e){
     state.busy=false;
@@ -644,6 +646,7 @@ async function showChoose(){
     state.tenants=me.tenants||[];
   }catch(e){ /* keep the existing list */ }
   refreshBell();
+  state.chooseType='all';
   go('choose');
 }
 const info=()=>DATA[state.tenant];
@@ -1173,7 +1176,21 @@ function statusText(s){
   return String(s).replace(/[_-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
 }
 function vChoose(){
-  const hqs=state.tenants.map(t=>{
+  /* Type filter (Hayden, 2026-12-03): when the user's HQs span more
+     than one known type, a dropdown under the title filters the list
+     to one type. It is a <select>, not a chip row, per the canonical
+     UI standard (multi-option filters are dropdowns). A single-type
+     list renders no dropdown at all, so the ordinary client picker
+     is untouched. Filtering is client-side over the /api/me entries
+     already held; the entry points reset it to All (bootstrap and
+     showChoose), so it never carries into a later visit. Types with
+     no label (absent or unknown) never become filter options and
+     show only under All types. */
+  const presentTypes=[...new Set(state.tenants.map(t=>t.type).filter(t=>HQ_TYPE_LABELS[t]))];
+  if(state.chooseType!=='all'&&!presentTypes.includes(state.chooseType)) state.chooseType='all';
+  const typeFilter=presentTypes.length>1?`<select class="field" id="chooseTypeSel" aria-label="HQ type filter"><option value="all"${state.chooseType==='all'?' selected':''}>All types</option>${presentTypes.map(t=>`<option value="${t}"${state.chooseType===t?' selected':''}>${HQ_TYPE_LABELS[t]}</option>`).join('')}</select>`:'';
+  const shown=state.chooseType==='all'?state.tenants:state.tenants.filter(t=>t.type===state.chooseType);
+  const hqs=shown.map(t=>{
     const name=t.name||tenantMeta(t.tenant).name;
     // Meta line: "<Type> · <Status>" when the /api/me entry carries a
     // type; the status alone when it does not (exactly as before); the
@@ -1186,7 +1203,7 @@ function vChoose(){
     const meta=(st||badge)?`<span class="hqmeta">${st?`<span class="hqstatus">${esc(st)}</span>`:''}${badge}</span>`:'';
     return `<button class="bigbtn hqbtn" data-hq="${esc(t.tenant)}"><span class="hqname">${esc(name)}</span>${meta}</button>`;
   }).join('');
-  panel(`<h1 class="title">Choose your HQ</h1><div class="stack">${hqs}</div>
+  panel(`<h1 class="title">Choose your HQ</h1>${typeFilter}<div class="stack">${hqs}</div>
   <button class="quiet" id="logoutBtn">Log out</button>`, null, true);
 }
 function vHome(){
@@ -2816,6 +2833,7 @@ document.addEventListener('change',e=>{
   if(e.target.id==='feedStatusSel'){closeUndoPanel(); state.feedStatus=e.target.value; state.feedIndex=0; state.feedExpanded=false; state.feedErr=''; render();}
   if(e.target.id==='feedStrengthSel'){closeUndoPanel(); state.feedStrength=e.target.value; state.feedIndex=0; state.feedExpanded=false; state.feedErr=''; render();}
   if(e.target.id==='feedSortSel'){closeUndoPanel(); state.feedSort=e.target.value; render();}
+  if(e.target.id==='chooseTypeSel'){state.chooseType=e.target.value; render();}
 });
 document.addEventListener('click',e=>{ if(e.target.id==='overlay') closePopup(); });
 document.addEventListener('keydown',e=>{
