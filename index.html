@@ -97,6 +97,23 @@ h1.title .tag{
 .bigbtn.primary{background:linear-gradient(180deg,#25c8e8,#17a8c8); color:#04121a; border-color:transparent; font-weight:780}
 .bigbtn .count{color:var(--cyan); font-weight:800}
 .bigbtn.primary .count{color:#04121a}
+a.bigbtn{display:block;text-decoration:none}
+/* PartnerHQ Control Console (Phase A, 2026-12-03): the console
+   home mirrors the Notion control console: an intro line under
+   the partner's name, the four template buttons in the template's
+   colors (Start blue, Inventories green, Insights purple, Prompts
+   grey, as translucent tints on the navy panel), then the
+   Operating navigation list. A button Notion never wired renders
+   unwired: dimmed, disabled, labelled "Not set up yet", so it can
+   never be a dead click. */
+.consoleintro{text-align:center; color:var(--muted); font-size:17px; line-height:1.5; margin:-6px 0 24px}
+.sect{margin:28px 0 14px; font-size:20px; font-weight:720; text-align:center}
+.cbtn-blue{background:rgba(64,156,255,.16); border-color:rgba(64,156,255,.45)}
+.cbtn-green{background:rgba(61,220,132,.13); border-color:rgba(61,220,132,.40)}
+.cbtn-purple{background:rgba(179,136,255,.15); border-color:rgba(179,136,255,.45)}
+.cbtn-grey{background:rgba(200,210,225,.12); border-color:rgba(200,210,225,.35)}
+.bigbtn.unwired{opacity:.55; cursor:default}
+.bigbtn.unwired:hover{transform:none}
 .hqbtn{display:flex; flex-direction:column; align-items:center; gap:6px}
 .hqbtn .hqname{font-size:20px; font-weight:750; line-height:1.2}
 .hqbtn .hqmeta{display:flex; align-items:center; gap:10px}
@@ -586,7 +603,7 @@ async function loadTenantData(slug){
   if(tenantEntry(slug)?.type==='partner'){
     const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner?tenant='+encodeURIComponent(slug));
     const entry=tenantEntry(slug);
-    DATA[slug]={name:(entry&&entry.name)||meta.name, version:meta.version, leads:[], partner:r.profile||null};
+    DATA[slug]={name:(entry&&entry.name)||meta.name, version:meta.version, leads:[], partner:r.profile||null, console:r.console||null};
     return;
   }
   const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/leads?tenant='+encodeURIComponent(slug));
@@ -1208,12 +1225,54 @@ function vChoose(){
 }
 function vHome(){
   const v=info();
-  /* PartnerHQ home (Phase 2): a partner's HQ is their console, not
-     a lead pipeline, so Home offers the console and Help only. The
-     branch keys off the /api/me entry's type. */
+  /* PartnerHQ home (Phase 2; Control Console, Phase A 2026-12-03):
+     the home IS the partner's Notion control console — partner name,
+     the console intro, the four template buttons wired to that
+     partner's own pages, the full Operating navigation list, and
+     the status text from the synced record. The branch keys off the
+     /api/me entry's type. A partner with no synced record yet (no
+     Notion console exists for him) gets the honest empty state on
+     the home itself; nothing is invented to fill it. */
   if(tenantEntry(state.tenant)?.type==='partner'){
-    panel(`<h1 class="title">${esc(v.name)} PartnerHQ</h1>
-    <div class="stack">
+    const p=v.partner;
+    if(!p){
+      panel(`<h1 class="title">${esc(v.name)}</h1>
+      <div class="empty">Your PartnerHQ is being set up. Your record will appear here once it is connected.</div>
+      <div class="stack">
+        <button class="bigbtn" data-nav="help">Help</button>
+      </div>
+      <button class="quiet" data-nav="choose">Switch HQ</button>`, null, true);
+      return;
+    }
+    const c=v.console;
+    const tints=['cbtn-blue','cbtn-green','cbtn-purple','cbtn-grey'];
+    /* A wired button opens the partner's own Notion page in a new
+       tab (that is what the Notion console's buttons do). A button
+       with no URL was never wired in Notion either: it renders
+       disabled and labelled, never as a dead click. */
+    const btnHtml=(b,i)=>b.url
+      ? `<a class="bigbtn ${tints[i]||''}" href="${esc(b.url)}" target="_blank" rel="noopener">${esc(b.label)}</a>`
+      : `<button class="bigbtn hqbtn ${tints[i]||''} unwired" disabled><span class="hqname">${esc(b.label)}</span><span class="hqmeta"><span class="hqstatus">Not set up yet</span></span></button>`;
+    /* The AI Engine & Coordination link opens the in-app engine
+       screen when this HQ has an engine connected (the same probe
+       result the AI Engine button below gates on); until then it
+       opens the partner's own coordination page in Notion, which
+       is where that link points today. */
+    const linkHtml=(l)=>{
+      if(l.kind==='engine'&&state.engineFor) return `<button class="bigbtn" data-nav="engine">${esc(l.label)}</button>`;
+      if(!l.url) return '';
+      return `<a class="bigbtn" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`;
+    };
+    const row=(label,val)=>val?`<div class="row"><span>${esc(label)}</span><b>${esc(val)}</b></div>`:'';
+    const statusRows=[row('Status',p.status),row('Currently',p.currently),
+      p.liveNotes?`<div class="row"><span>Live notes</span><b>${esc(p.liveNotes)}</b></div>`:''].join('');
+    const firstName=esc(String(p.name||v.name||'').split(' ')[0]);
+    panel(`<h1 class="title">${esc(p.name||v.name)}</h1>
+    <p class="consoleintro">This is your PartnerHQ Control Console. It’s your headquarters for all partner activities.</p>
+    ${c&&c.buttons&&c.buttons.length?`<div class="stack">${c.buttons.map(btnHtml).join('')}</div>`:''}
+    ${c&&c.links&&c.links.length?`<h2 class="sect">Operating navigation — ${firstName}</h2><div class="stack">${c.links.map(linkHtml).join('')}</div>`:''}
+    ${statusRows?`<h2 class="sect">Status</h2><div class="rows">${statusRows}</div>`:''}
+    <div class="stack" style="margin-top:22px">
       <button class="bigbtn primary" data-nav="partner">My PartnerHQ</button>
       ${state.engineFor?`<button class="bigbtn" data-nav="engine">AI Engine</button>`:''}
       <button class="bigbtn" data-nav="help">Help</button>
