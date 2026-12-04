@@ -52,12 +52,11 @@ body>main{margin:auto}
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--cyan); outline-offset:3px}
-/* Visual fix pass (2026-12-02, D3): the bottom padding is
-   sized so the corner ? badge (48px, hung at bottom:16) lives
-   entirely inside it: 16 + 48 + 12 of clearance = 76. Content
-   ends above the padding, so the badge can never cover a
-   control or a value (it hid a Status figure and sat on
-   buttons on Help, Insights, and the lead detail). */
+/* Visual fix pass (2026-12-02, D3): the bottom padding was
+   sized so the old corner ? badge lived entirely inside it and
+   could never cover a control or a value. The badge is gone
+   (cut pass, 2026-12-03); the padding stays, so panel content
+   still ends clear of the fixed Back and Concierge floats. */
 .panel{
   position:relative; width:min(560px,100%); background:var(--card);
   border:1px solid var(--line); border-radius:28px;
@@ -98,22 +97,16 @@ h1.title .tag{
 .bigbtn .count{color:var(--cyan); font-weight:800}
 .bigbtn.primary .count{color:#04121a}
 a.bigbtn{display:block;text-decoration:none}
-/* PartnerHQ Control Console (Phase A, 2026-12-03): the console
-   home mirrors the Notion control console: an intro line under
-   the partner's name, the four template buttons in the template's
-   colors (Start blue, Inventories green, Insights purple, Prompts
-   grey, as translucent tints on the navy panel), then the
-   Operating navigation list. A button Notion never wired renders
-   unwired: dimmed, disabled, labelled "Not set up yet", so it can
-   never be a dead click. */
+/* PartnerHQ Control Console (Phase A, 2026-12-03; cut pass,
+   2026-12-03): the console home carries the partner's name, the
+   console intro line, and the partner's record as one set of
+   rows. The Notion console's template buttons and Operating
+   navigation linked out to Notion pages; under Hayden's ruling
+   the webapp replaces Notion visually and no button ever
+   redirects to Notion, so they are gone from the shell (the
+   console nav data stays in config and the API, back-end only). */
 .consoleintro{text-align:center; color:var(--muted); font-size:17px; line-height:1.5; margin:-6px 0 24px}
 .sect{margin:28px 0 14px; font-size:20px; font-weight:720; text-align:center}
-.cbtn-blue{background:rgba(64,156,255,.16); border-color:rgba(64,156,255,.45)}
-.cbtn-green{background:rgba(61,220,132,.13); border-color:rgba(61,220,132,.40)}
-.cbtn-purple{background:rgba(179,136,255,.15); border-color:rgba(179,136,255,.45)}
-.cbtn-grey{background:rgba(200,210,225,.12); border-color:rgba(200,210,225,.35)}
-.bigbtn.unwired{opacity:.55; cursor:default}
-.bigbtn.unwired:hover{transform:none}
 .hqbtn{display:flex; flex-direction:column; align-items:center; gap:6px}
 .hqbtn .hqname{font-size:20px; font-weight:750; line-height:1.2}
 .hqbtn .hqmeta{display:flex; align-items:center; gap:10px}
@@ -153,14 +146,7 @@ textarea.field{min-height:110px; resize:vertical}
    replace. The salmon color stays inline at the render site,
    exactly as before. */
 .msg{margin:18px 0 0; text-align:center; font-size:17px; line-height:1.45}
-.backbtn,.helpbtn{
-  position:absolute; width:48px; height:48px; border-radius:50%;
-  background:rgba(22,35,58,.9); border:1px solid var(--line); color:var(--ink);
-  font-size:21px; display:grid; place-items:center; z-index:3;
-}
-.backbtn{top:16px; left:16px}
-.helpbtn{bottom:16px; right:16px; color:var(--gold); font-weight:800}
-.with-corners{padding-top:52px}
+
 .rows{display:flex; flex-direction:column; gap:12px}
 .row{
   display:flex; justify-content:space-between; align-items:center; gap:16px;
@@ -264,6 +250,11 @@ button.row:hover{border-color:rgba(31,226,255,.55)}
 .feedfilters{display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-start; gap:8px; margin-bottom:12px}
 .feedfilters .chip{min-height:36px; padding:6px 12px; font-size:14px}
 select.field.feedselect{width:auto; min-height:36px; padding:6px 10px; margin:0; font-size:14px; border-radius:12px}
+/* Notifications filter dropdowns (cut pass, 2026-12-03): the
+   canonical filter standard makes every multi-option filter a
+   select; these sit in one wrapping row above the list. */
+.notiffilters{display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px}
+select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0; font-size:15px; border-radius:12px}
 .feedpos{text-align:center; color:var(--muted); font-size:15px; font-weight:650; margin-bottom:12px}
 .feedcard{
   background:rgba(22,35,58,.55); border:1px solid var(--line); border-radius:22px;
@@ -285,9 +276,9 @@ select.field.feedselect{width:auto; min-height:36px; padding:6px 10px; margin:0;
 .badge.strength{background:rgba(215,179,106,.16); color:var(--gold); border:1px solid rgba(215,179,106,.55)}
 .feedwrap{position:relative; width:min(480px,100%)}
 /* Visual fix pass (2026-12-02, D3): bottom clearance so the
-   corner ? badge, hung at the wrap's bottom-right, lands below
-   the last row or card instead of on top of its text (it
-   covered part of an amount line in the list view). */
+   fixed floats land below the last row or card instead of on
+   top of its text (they covered part of an amount line in the
+   list view). */
 .feedwrap{padding-bottom:80px}
 .feedwrap.enter{animation:rise .38s ease both}
 .feedstage{position:relative; margin:40px 0}
@@ -348,21 +339,7 @@ select.field.feedselect{width:auto; min-height:36px; padding:6px 10px; margin:0;
 .feedglow.right{top:0; bottom:0; right:0; width:140px; background:linear-gradient(270deg, rgba(61,220,132,.55), rgba(61,220,132,0))}
 .feedglow.down{bottom:0; left:0; right:0; height:140px; background:linear-gradient(0deg, rgba(179,136,255,.55), rgba(179,136,255,0))}
 .feedglow.left{top:0; bottom:0; left:0; width:140px; background:linear-gradient(90deg, rgba(255,82,82,.55), rgba(255,82,82,0))}
-/* Footer instruction hint (Hayden, 2026-11-24): one floating
-   sentence at the bottom center of the feed screen, clear of the
-   Back float (bottom-left) and the Concierge float
-   (bottom-right). The container takes NO pointer events, so taps
-   pass straight through it to the down tap zone beneath; only
-   the small "turn off" subtext is interactive (pointer-events
-   restored on it alone), and the hint stacks above the tap zones
-   (z-index 1), so a tap on the subtext spotlights the toggle
-   instead of triggering the down action. */
-.feedhint{position:fixed; left:50%; transform:translateX(-50%); bottom:18px; z-index:30; text-align:center; pointer-events:none}
-.feedhint-main{font-size:16px; font-weight:650; color:var(--ink); white-space:nowrap; text-shadow:0 1px 10px rgba(0,0,0,.7), 0 0 3px rgba(0,0,0,.5)}
-.feedhint-off{pointer-events:auto; background:none; border:0; padding:6px 12px; color:var(--muted); font-size:13px; font-weight:600; text-decoration:underline; text-underline-offset:3px; cursor:pointer}
-/* The gold spotlight the "turn off" subtext puts on the Swipe
-   mode toggle so the user can find it. */
-#feedSwipeToggle.toggle-highlight{border-color:var(--gold); color:var(--gold); box-shadow:0 0 0 2px var(--gold), 0 0 20px 5px rgba(215,179,106,.8)}
+
 .feedbtns{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:16px}
 .feedbtn{
   min-height:48px; padding:12px 10px; text-align:center;
@@ -404,8 +381,8 @@ select.field.feedselect{width:auto; min-height:36px; padding:6px 10px; margin:0;
 .feeddecide{display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-top:12px}
 /* Feed undo (Hayden, 2026-11-25): a floating control at the
    top-left of the feed screens, clear of the bottom-left Back
-   float, the bottom-right Concierge float, the bottom-center
-   footer hint, and the in-flow filter row. It is TWO separate
+   float, the bottom-right Concierge float, and the in-flow
+   filter row. It is TWO separate
    tap targets in one floating cluster: the Undo button itself
    (one tap undoes the most recent undoable action immediately,
    no menu, no confirmation) and a smaller chevron button beside
@@ -462,7 +439,6 @@ select.field.feedselect{width:auto; min-height:36px; padding:6px 10px; margin:0;
 @media (max-width:480px){
   body{padding:14px 10px}
   .panel{padding:30px 20px 76px; border-radius:24px}
-  .with-corners{padding-top:48px}
   .bigbtn{font-size:18px; min-height:60px}
   /* Mobile float sizing (Hayden, 2026-11-25): on phone widths
      the floating controls shrink: the Undo cluster buttons, the
@@ -493,7 +469,6 @@ select.field.feedselect{width:auto; min-height:36px; padding:6px 10px; margin:0;
 <div id="panelBackRoot"></div>
 <div id="feedBackRoot"></div>
 <div id="feedGlowRoot"></div>
-<div id="feedHintRoot"></div>
 <div id="undoRoot"></div>
 <div id="conciergeRoot"></div>
 <div id="bellRoot"></div>
@@ -740,18 +715,20 @@ window.addEventListener('popstate',()=>{
   go(target,true);
 });
 /* Panel back (fix pass, 2026-11-28, Problems 1 and 3): corners()
-   and cornersLite() no longer render a corner back button. They
-   record the screen's back target, and panel() renders it as a
-   FIXED Back float (bottom-left, the feed Back float's twin)
-   that stays visible while scrolling. Screens that pass no
-   corners (login, loading, error, set-password, choose, home)
-   get no float; feed screens keep their own float and clear
-   this one in bare(). No panel screen ends up with zero or two
-   back controls. */
+   and cornersLite() render nothing themselves. They record the
+   screen's back target, and panel() renders it as a FIXED Back
+   float (bottom-left, the feed Back float's twin) that stays
+   visible while scrolling. Screens that pass no corners (login,
+   loading, error, set-password, choose, home) get no float; feed
+   screens keep their own float and clear this one in bare(). No
+   panel screen ends up with zero or two back controls. (The
+   corner ? Help badge these functions used to return is gone:
+   cut pass, 2026-12-03. Help lives on HQ Home and in the
+   Concierge, and the badge only restated them.) */
 let panelBackTarget=null;
 function corners(backTarget){
   panelBackTarget=backTarget||null;
-  return `<button class="helpbtn" data-nav="help" aria-label="Help">?</button>`;
+  return '';
 }
 function cornersLite(backTarget){ panelBackTarget=backTarget||null; return ''; }
 function renderPanelBack(){
@@ -764,14 +741,13 @@ function renderPanelBack(){
   root.innerHTML=target?`<button class="panel-back-float" data-panelback="${target}">← Back</button>`:'';
 }
 function panel(html,cornersHtml,concierge){
-  $('panel').className='panel enter'+(cornersHtml?' with-corners':'');
+  $('panel').className='panel enter';
   $('panel').innerHTML=html+(cornersHtml||'');
   renderPanelBack();
   renderConcierge(concierge);
   renderBell();
   renderFeedBack(false);
   renderFeedGlow(false);
-  renderFeedHint(false);
   renderFeedUndo(false);
 }
 /* The feed screens render WITHOUT the outer panel box (Hayden,
@@ -787,7 +763,6 @@ function bare(html,cornersHtml,concierge){
   renderBell();
   renderFeedBack(true);
   renderFeedGlow(true);
-  renderFeedHint(true);
   renderFeedUndo(true);
 }
 /* Feed Back control (Hayden, 2026-11-23): on the feed screens the
@@ -815,8 +790,8 @@ function renderFeedGlow(show){
    retires, and left/right are the directions people already
    know, so the vertical options get a faint permanent cue: the
    up and down glow strips rest at FEED_GLOW_REST opacity while
-   a swipeable card is showing. The gating matches the footer
-   hint's: swipe mode only, card view only, never while a card
+   a swipeable card is showing. The gating: swipe mode only,
+   card view only, never while a card
    is expanded, never in the caught-up state (no current card),
    and never under reduced motion. feedGlow and feedGlowClear
    both re-apply the rest baseline, so drags, pulses, and the
@@ -830,39 +805,6 @@ function applyFeedGlowRest(){
   for(const dir of ['up','down']){
     const el=feedGlowEl(dir); if(el) el.style.opacity=String(FEED_GLOW_REST);
   }
-}
-/* Footer instruction hint (Hayden, 2026-11-24): on the feed in
-   swipe mode only, one floating sentence at the bottom center:
-   "Swipe, drag, or tap the lead." with a smaller "turn off"
-   subtext beneath it. The subtext never switches the mode; it
-   only spotlights the Swipe mode toggle in the filter row with a
-   gold glow, so the user can find the control that does. Hover
-   holds the spotlight while hovered; a tap or click pulses it
-   for FEED_HINT_PULSE_MS. */
-function renderFeedHint(show){
-  const root=$('feedHintRoot'); if(!root) return;
-  /* While a card is expanded, swipe mode is paused: the hint
-     would invite gestures that cannot land, so it hides until
-     the card collapses or is decided. In list view there are
-     no gestures at all, so it hides there too. */
-  if(state.feedExpanded) show=false;
-  if(state.feedView==='list') show=false;
-  root.innerHTML=show&&state.feedSwipe?`<div class="feedhint"><div class="feedhint-main">Swipe, drag, or tap the lead.</div><button class="feedhint-off" id="feedHintOff" type="button" aria-label="Show me the swipe mode toggle">turn off</button></div>`:'';
-}
-const FEED_HINT_PULSE_MS=2000;
-let feedHintTimer=null;
-function setToggleHighlight(on){
-  const t=$('feedSwipeToggle'); if(t) t.classList.toggle('toggle-highlight',!!on);
-}
-function pulseToggleHighlight(){
-  setToggleHighlight(true);
-  if(feedHintTimer) clearTimeout(feedHintTimer);
-  feedHintTimer=setTimeout(()=>{ feedHintTimer=null; setToggleHighlight(false); },FEED_HINT_PULSE_MS);
-}
-function wireFeedHint(){
-  const el=$('feedHintOff'); if(!el) return;
-  el.addEventListener('mouseenter',()=>{ if(feedHintTimer){ clearTimeout(feedHintTimer); feedHintTimer=null; } setToggleHighlight(true); });
-  el.addEventListener('mouseleave',()=>setToggleHighlight(false));
 }
 /* Feed undo (Hayden, 2026-11-25): a floating control at the
    top-left of the feed screens (bare shows it, panel clears it,
@@ -989,9 +931,11 @@ function closeUndoPanel(){
   state.undoOpen=false;
   if(state.screen==='feed') renderFeedUndo(true);
 }
-/* Feed corners: Help only. The feed's Back is the bottom-left
-   float above, so the feed renders no top-left corner back. */
-function cornersFeed(){ return `<button class="helpbtn" data-nav="help" aria-label="Help">?</button>`; }
+/* Feed corners: the feed renders no corner element at all (its
+   Back is the bottom-left float above, and the old corner ?
+   Help badge is gone: cut pass, 2026-12-03). The function stays
+   so the feed's render calls keep their shape. */
+function cornersFeed(){ return ''; }
 /* Concierge entry (Hayden, 2026-11-23, synonymous with ClientHub):
    a floating button fixed to the bottom-right of the viewport,
    labelled with the chat-bubble glyph, on signed-in views only.
@@ -1225,14 +1169,21 @@ function vChoose(){
 }
 function vHome(){
   const v=info();
-  /* PartnerHQ home (Phase 2; Control Console, Phase A 2026-12-03):
-     the home IS the partner's Notion control console — partner name,
-     the console intro, the four template buttons wired to that
-     partner's own pages, the full Operating navigation list, and
-     the status text from the synced record. The branch keys off the
-     /api/me entry's type. A partner with no synced record yet (no
-     Notion console exists for him) gets the honest empty state on
-     the home itself; nothing is invented to fill it. */
+  /* PartnerHQ home (Phase 2; Control Console, Phase A 2026-12-03;
+     cut pass, 2026-12-03): the home IS the partner's console:
+     partner name, the console intro, and the partner's record as
+     one set of rows (the profile that used to live on its own
+     My PartnerHQ screen, folded in so every field renders
+     exactly once). The Notion console's template buttons and
+     Operating navigation linked out to Notion pages; under
+     Hayden's ruling the webapp replaces Notion visually and no
+     button ever redirects to Notion, so they do not render here
+     (the console nav data stays in config and the API, back-end
+     only). The AI Engine entry opens the in-app engine screen
+     when an engine is connected. A partner with no synced
+     record yet (no Notion console exists for him) gets the
+     honest empty state on the home itself; nothing is invented
+     to fill it. */
   if(tenantEntry(state.tenant)?.type==='partner'){
     const p=v.partner;
     if(!p){
@@ -1244,36 +1195,22 @@ function vHome(){
       <button class="quiet" data-nav="choose">Switch HQ</button>`, null, true);
       return;
     }
-    const c=v.console;
-    const tints=['cbtn-blue','cbtn-green','cbtn-purple','cbtn-grey'];
-    /* A wired button opens the partner's own Notion page in a new
-       tab (that is what the Notion console's buttons do). A button
-       with no URL was never wired in Notion either: it renders
-       disabled and labelled, never as a dead click. */
-    const btnHtml=(b,i)=>b.url
-      ? `<a class="bigbtn ${tints[i]||''}" href="${esc(b.url)}" target="_blank" rel="noopener">${esc(b.label)}</a>`
-      : `<button class="bigbtn hqbtn ${tints[i]||''} unwired" disabled><span class="hqname">${esc(b.label)}</span><span class="hqmeta"><span class="hqstatus">Not set up yet</span></span></button>`;
-    /* The AI Engine & Coordination link opens the in-app engine
-       screen when this HQ has an engine connected (the same probe
-       result the AI Engine button below gates on); until then it
-       opens the partner's own coordination page in Notion, which
-       is where that link points today. */
-    const linkHtml=(l)=>{
-      if(l.kind==='engine'&&state.engineFor) return `<button class="bigbtn" data-nav="engine">${esc(l.label)}</button>`;
-      if(!l.url) return '';
-      return `<a class="bigbtn" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`;
-    };
     const row=(label,val)=>val?`<div class="row"><span>${esc(label)}</span><b>${esc(val)}</b></div>`:'';
-    const statusRows=[row('Status',p.status),row('Currently',p.currently),
+    const dateText=d=>{
+      if(!d) return '';
+      const dt=new Date(String(d).length===10?d+'T00:00:00':d);
+      return Number.isNaN(dt.getTime())?'':dt.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+    };
+    const lanes=(p.revenueLanes||[]).length?`<div class="row"><span>Revenue lanes</span><b>${esc(p.revenueLanes.join(', '))}</b></div>`:'';
+    const profileRows=[row('Partner ID', p.partnerId),row('Status', p.status),row('Currently', p.currently),
+      row('AI coordination', p.aiCoordStatus),row('AI scanner', p.aiScannerStatus),
+      row('Last AI model', p.lastAiModel),row('Last AI task', p.lastAiTask),lanes,
+      row('Onboarded', dateText(p.onboarded)),row('Last meeting', dateText(p.lastMeeting)),
       p.liveNotes?`<div class="row"><span>Live notes</span><b>${esc(p.liveNotes)}</b></div>`:''].join('');
-    const firstName=esc(String(p.name||v.name||'').split(' ')[0]);
     panel(`<h1 class="title">${esc(p.name||v.name)}</h1>
     <p class="consoleintro">This is your PartnerHQ Control Console. It’s your headquarters for all partner activities.</p>
-    ${c&&c.buttons&&c.buttons.length?`<div class="stack">${c.buttons.map(btnHtml).join('')}</div>`:''}
-    ${c&&c.links&&c.links.length?`<h2 class="sect">Operating navigation — ${firstName}</h2><div class="stack">${c.links.map(linkHtml).join('')}</div>`:''}
-    ${statusRows?`<h2 class="sect">Status</h2><div class="rows">${statusRows}</div>`:''}
+    ${profileRows?`<h2 class="sect">Status</h2><div class="rows">${profileRows}</div>`:''}
     <div class="stack" style="margin-top:22px">
-      <button class="bigbtn primary" data-nav="partner">My PartnerHQ</button>
       ${state.engineFor?`<button class="bigbtn" data-nav="engine">AI Engine</button>`:''}
       <button class="bigbtn" data-nav="help">Help</button>
     </div>
@@ -1288,7 +1225,6 @@ function vHome(){
     ${state.engineFor?`<button class="bigbtn" data-nav="engine">AI Engine</button>`:''}
     ${listsOnFor(state.tenant)?`<button class="bigbtn" data-nav="lists">Saved Lists${listsPendingTotal()>0?` <span class="count">(${listsPendingTotal()})</span>`:''}</button>`:''}
     <button class="bigbtn" data-nav="insights">Insights</button>
-    <button class="bigbtn" data-nav="status">Status</button>
     <button class="bigbtn" data-nav="help">Help</button>
     <button class="bigbtn" data-nav="search">Search</button>
   </div>
@@ -1350,12 +1286,11 @@ function vList(){
    arrow keys, no demo. The card then carries the actions
    as buttons (Previous, Next, Approve, Archive, More info) through
    the same feedAction dispatcher.
-   Directional edge glow and a footer instruction hint (Hayden,
-   2026-11-24): the screen edge toward the active direction glows
-   in that direction's color, with intensity following the card's
-   rendered distance toward the edge (see the glow engine below),
-   and a floating footer sentence teaches the gesture while its
-   "turn off" subtext spotlights the Swipe mode toggle. */
+   Directional edge glow (Hayden, 2026-11-24): the screen edge
+   toward the active direction glows in that direction's color,
+   with intensity following the card's rendered distance toward
+   the edge (see the glow engine below). (The footer instruction
+   hint that shipped with it is gone: cut pass, 2026-12-03.) */
 /* Card-pull demo (Hayden, 2026-11-23, replacing the emoji arrow
    labels shipped earlier the same day): instead of static labels,
    the card itself is pulled toward one direction at a time, in a
@@ -1966,8 +1901,8 @@ function vFeed(){
   const title=state.feedStatus==='hot'?'Hot Opportunities':'All Opportunities';
   const areas=[...new Set(leads().map(l=>l.area))];
   if(state.feedArea!=='all'&&!areas.includes(state.feedArea)) state.feedArea='all';
-  const chips=[['all','All'],['direct','Direct leads'],['trigger','Project triggers']]
-    .map(([v,n])=>`<button class="chip${state.feedType===v?' on':''}" data-feedtype="${v}">${n}</button>`).join('');
+  const typeOpts=[['all','All'],['direct','Direct leads'],['trigger','Project triggers']]
+    .map(([v,n])=>`<option value="${v}"${state.feedType===v?' selected':''}>${n}</option>`).join('');
   const statusOpts=[['all','All'],['hot','Hot'],['new','New']]
     .map(([v,n])=>`<option value="${v}"${state.feedStatus===v?' selected':''}>${n}</option>`).join('');
   const strengthOpts=[['all','All'],['Strong','Strong'],['Solid','Solid'],['Fair','Fair'],['Light','Light']]
@@ -1977,7 +1912,7 @@ function vFeed(){
     .map(([v,n])=>`<option value="${v}"${state.feedSort===v?' selected':''}>${n}</option>`).join('');
   const listCtl=state.feedView==='list'?`<select class="field feedselect" id="feedSortSel" aria-label="Sort by">${sortOpts}</select>
   <button class="chip${state.feedAdvanced?' on':''}" id="feedAdvancedToggle" aria-pressed="${state.feedAdvanced}">Advanced: ${state.feedAdvanced?'On':'Off'}</button>`:'';
-  const filters=`<div class="feedfilters" data-nogesture>${chips}
+  const filters=`<div class="feedfilters" data-nogesture><select class="field feedselect" id="feedTypeSel" aria-label="Type filter">${typeOpts}</select>
   <select class="field feedselect" id="feedStatusSel" aria-label="Status filter">${statusOpts}</select>
   <select class="field feedselect" id="feedStrengthSel" aria-label="Strength filter">${strengthOpts}</select>
   <select class="field feedselect" id="feedAreaSel" aria-label="Area filter"><option value="all">All areas</option>${areas.map(a=>`<option value="${esc(a)}"${state.feedArea===a?' selected':''}>${esc(a)}</option>`).join('')}</select>
@@ -1987,9 +1922,8 @@ function vFeed(){
   if(state.feedView==='list'){
     /* List view (Hayden, 2026-11-25): the same filtered queue
        as one scrollable list instead of cards. No swipe chrome
-       at all: no drag wiring, no tap zones, no demo, no glow,
-       and no footer hint (renderFeedHint hides it in this
-       mode). The Undo cluster, the filters, and the Back float
+       at all: no drag wiring, no tap zones, no demo, no glow.
+       The Undo cluster, the filters, and the Back float
        stay available, and the caught-up state keeps the filter
        row, so the view toggle stays reachable. */
     clearFeedIdle();
@@ -1997,8 +1931,7 @@ function vFeed(){
     feedGlowClear();
     if(!q.length){
       bare(`<h1 class="title">${title}</h1>${filters}
-    <div class="empty">You are all caught up.</div>
-    <div class="stack"><button class="bigbtn" id="feedBackBtn">Back to Opportunities</button></div>`, cornersFeed(), true);
+    <div class="empty">You are all caught up.</div>`, cornersFeed(), true);
       return;
     }
     const items=feedListQueue(q).map(l=>feedListRow(l)).join('');
@@ -2010,8 +1943,7 @@ function vFeed(){
   const l=q[state.feedIndex]||null;
   if(!l){
     bare(`<h1 class="title">${title}</h1>${filters}
-    <div class="empty">You are all caught up.</div>
-    <div class="stack"><button class="bigbtn" id="feedBackBtn">Back to Opportunities</button></div>`, cornersFeed(), true);
+    <div class="empty">You are all caught up.</div>`, cornersFeed(), true);
     return;
   }
   const sw=strengthWord(l);
@@ -2059,7 +1991,6 @@ function vFeed(){
     buildFeedZones();
     armFeedIdle();
     startFeedDemo();
-    wireFeedHint();
   }else{
     clearFeedIdle();
     stopFeedDemo();
@@ -2108,49 +2039,22 @@ function insightRows(view){
 function vInsights(){
   const views=[['relevant','Most relevant'],['county','By county'],['direct','Direct leads'],['triggers','Project triggers'],['newest','Newest first']];
   const cur=state.lastInsightsView||'relevant';
+  /* Status folds in as the last section (cut pass, 2026-12-03):
+     the separate Status screen repeated counts this screen
+     already gives, so its four rows live here now and there is
+     no Status view or Home button anymore. */
+  const ls=leads();
+  const newest=ls.map(l=>l.updatedAt).filter(Boolean).sort().at(-1);
   panel(`<h1 class="title">Insights</h1>
   <div class="rows" style="margin-bottom:16px">${insightRows(cur)}</div>
-  <div class="stack">${views.filter(([v])=>v!==cur).map(([v,n])=>`<button class="bigbtn" data-insight="${v}">${n}</button>`).join('')}</div>`, corners('home'), true);
-}
-/* PartnerHQ console (Phase 2, read-only): the partner's own synced
-   Partner Data record as plain rows — exactly the fields the API
-   whitelists, and no edit controls anywhere in this phase. A null
-   profile is the honest empty state: the partner's record has not
-   been connected yet, and nothing is invented to fill the screen. */
-function vPartner(){
-  const p=info().partner;
-  if(!p){
-    panel(`<h1 class="title">My PartnerHQ</h1>
-    <div class="empty">Your PartnerHQ is being set up. Your record will appear here once it is connected.</div>`, corners('home'), true);
-    return;
-  }
-  const row=(label,val)=>val?`<div class="row"><span>${esc(label)}</span><b>${esc(val)}</b></div>`:'';
-  const dateText=d=>{
-    if(!d) return '';
-    const dt=new Date(String(d).length===10?d+'T00:00:00':d);
-    return Number.isNaN(dt.getTime())?'':dt.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
-  };
-  const lanes=(p.revenueLanes||[]).length?`<div class="row"><span>Revenue lanes</span><b>${esc(p.revenueLanes.join(', '))}</b></div>`:'';
-  const links=[
-    p.hqLink?`<a class="bigbtn" href="${esc(p.hqLink)}" target="_blank" rel="noopener" style="display:block;text-decoration:none">Open my HQ</a>`:'',
-    p.coordHubLink?`<a class="bigbtn" href="${esc(p.coordHubLink)}" target="_blank" rel="noopener" style="display:block;text-decoration:none">Coordination hub</a>`:'',
-  ].filter(Boolean).join('');
-  panel(`<h1 class="title">My PartnerHQ</h1>
+  <div class="stack">${views.filter(([v])=>v!==cur).map(([v,n])=>`<button class="bigbtn" data-insight="${v}">${n}</button>`).join('')}</div>
+  <h2 class="sect">Status</h2>
   <div class="rows">
-    ${row('Partner', p.name)}
-    ${row('Partner ID', p.partnerId)}
-    ${row('Status', p.status)}
-    ${row('Currently', p.currently)}
-    ${row('AI coordination', p.aiCoordStatus)}
-    ${row('AI scanner', p.aiScannerStatus)}
-    ${row('Last AI model', p.lastAiModel)}
-    ${row('Last AI task', p.lastAiTask)}
-    ${lanes}
-    ${row('Onboarded', dateText(p.onboarded))}
-    ${row('Last meeting', dateText(p.lastMeeting))}
-    ${p.liveNotes?`<div class="row"><span>Live notes</span><b>${esc(p.liveNotes)}</b></div>`:''}
-  </div>
-  ${links?`<div class="stack" style="margin-top:16px">${links}</div>`:''}`, corners('home'), true);
+    <div class="row"><span>Scan</span><b>Active</b></div>
+    <div class="row"><span>Last update</span><b>${newest?esc(new Date(newest).toLocaleDateString(undefined,{month:'short',day:'numeric'})):'No leads yet'}</b></div>
+    <div class="row"><span>Service</span><b>Active</b></div>
+    <div class="row"><span>Opportunities</span><b>${ls.length}</b></div>
+  </div>`, corners('home'), true);
 }
 /* AI Engine screen (Phase 2B, read-only): the HQ's engine as a
    compact leg map. The legs render in the map's own order with
@@ -2209,27 +2113,16 @@ function vEngine(){
   }
   panel(body, corners('home'), true);
 }
-function vStatus(){
-  const ls=leads();
-  const newest=ls.map(l=>l.updatedAt).filter(Boolean).sort().at(-1);
-  panel(`<h1 class="title">Status</h1>
-  <div class="rows">
-    <div class="row"><span>Scan</span><b>Active</b></div>
-    <div class="row"><span>Last update</span><b>${newest?esc(new Date(newest).toLocaleDateString(undefined,{month:'short',day:'numeric'})):'No leads yet'}</b></div>
-    <div class="row"><span>Service</span><b>Active</b></div>
-    <div class="row"><span>Opportunities</span><b>${ls.length}</b></div>
-  </div>`, corners('home'), true);
-}
 function vHelp(){
   const booking=CONFIG?.helpDeskBookingUrl
     ? `<a class="bigbtn" href="${esc(CONFIG.helpDeskBookingUrl)}" target="_blank" rel="noopener" style="display:block;text-decoration:none;margin-top:14px">Book a Help Desk call</a>`:'';
+  /* Help carries no ticket form (cut pass, 2026-12-03): the
+     Concierge popup is the one intake. Help keeps the Help Desk
+     booking door and owns the Past requests list, which
+     loadPastRequests fills in below. */
   panel(`<h1 class="title">Help</h1>
-  ${state.savedMsg?`<div class="saved">Saved. We will take it from here.${state.ticketId?`<span class="sub" style="display:block;font-size:14px;color:var(--muted);font-weight:500;margin-top:4px">Ticket ${esc(state.ticketId)}</span>`:''}</div>`:''}
-  <form id="helpForm">
-    <textarea class="field" id="helpText" placeholder="What do you need?" aria-label="What do you need?"></textarea>
-    <button class="bigbtn primary" type="button" id="helpSend">Send</button>
-  </form>
   ${booking}
+  <div id="helpPast"></div>
   ${state.loginErr?`<p class="msg" style="color:#ff9d9d">${esc(state.loginErr)}</p>`:''}`, corners('home'), true);
 }
 function vSearch(){
@@ -2246,7 +2139,7 @@ function vSearch(){
 function render(){
   if(state.screen!=='feed') stopFeedChrome();
   if(state.screen!=='engine') stopEnginePoll();
-  ({login:vLogin,create:vCreate,forgot:vForgot,setpassword:vSetPassword,choose:vChoose,home:vHome,opps:vOpps,feed:vFeed,list:vList,detail:vDetail,insights:vInsights,status:vStatus,help:vHelp,search:vSearch,lists:vLists,listrun:vListRun,notifs:vNotifs,partner:vPartner,engine:vEngine,loading:vLoading,error:vError}[state.screen]||vLogin)();
+  ({login:vLogin,create:vCreate,forgot:vForgot,setpassword:vSetPassword,choose:vChoose,home:vHome,opps:vOpps,feed:vFeed,list:vList,detail:vDetail,insights:vInsights,help:vHelp,search:vSearch,lists:vLists,listrun:vListRun,notifs:vNotifs,engine:vEngine,loading:vLoading,error:vError}[state.screen]||vLogin)();
 }
 
 /* Reveal password toggle (Hayden, 2026-11-25): flips the paired
@@ -2338,31 +2231,20 @@ async function attemptSetPassword(){
     render();
   }
 }
-/* The ONE ticket submit path. The Help view and the Concierge popup
-   both call this, so endpoint, payload, tenant scoping, and ticket-id
-   handling can never diverge between them. Throws on API failure; the
-   callers own their surface's error display. */
+/* The ONE ticket submit path, called by the Concierge popup (the
+   one intake; the Help view carries no form since the cut pass,
+   2026-12-03). Throws on API failure; the caller owns its error
+   display. */
 async function submitTicket(description){
   const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/tickets',{method:'POST', body:JSON.stringify({tenant:state.tenant, category:'other', description})});
   state.ticketId=r.ticket?.id||null;
   return r;
 }
-async function sendHelp(){
-  const text=($('helpText')?.value||'').trim();
-  if(!text){$('helpText')?.focus(); return}
-  state.loginErr='';
-  try{
-    await submitTicket(text);
-    state.savedMsg=true; render();
-  }catch(e){
-    state.loginErr='We could not save that. Please try again.';
-    render();
-  }
-}
-/* Concierge popup: the same ticket intake as the Help view, presented
-   as a chat box. There is deliberately no live-chat backend: the
-   operating concierge is draft-first and human-backed, so a sent
-   message is a ticket the team picks up, exactly like Help. */
+/* Concierge popup: the one ticket intake, presented as a chat
+   box. There is deliberately no live-chat backend: the operating
+   concierge is draft-first and human-backed, so a sent message
+   is a ticket the team picks up; the resulting requests are
+   listed on the Help view, which owns the Past requests list. */
 async function sendConcierge(){
   const field=$('conciergeText');
   const text=(field?.value||'').trim();
@@ -2372,7 +2254,6 @@ async function sendConcierge(){
     await submitTicket(text);
     if(field) field.value='';
     if(msg) msg.innerHTML=`<div class="saved">Saved. We will take it from here.${state.ticketId?`<span class="sub" style="display:block;font-size:14px;color:var(--muted);font-weight:500;margin-top:4px">Ticket ${esc(state.ticketId)}</span>`:''}</div>`;
-    loadPastRequests();
   }catch(e){
     if(msg) msg.innerHTML=`<p class="demo" style="color:#ff9d9d">We could not save that. Please try again.</p>`;
   }
@@ -2392,25 +2273,25 @@ async function openConcierge(){
       <textarea class="field" id="conciergeText" placeholder="What do you need?" aria-label="What do you need?"></textarea>
       <button class="bigbtn primary" type="button" id="conciergeSend">Send</button>
     </form>
-    <div id="conciergeMsg"></div>
-    <div id="conciergePast"></div></div></div>`;
+    <div id="conciergeMsg"></div></div></div>`;
   $('conciergeText')?.focus();
-  if(state.tenant) loadPastRequests();
 }
 /* Past requests: the client's OWN tickets for the current HQ, newest
-   first, via the existing GET /api/tickets read path. The API scopes
-   it to the signed-in submitter and checks HQ membership (403 for any
-   other HQ), so this list can never show another client's requests.
-   Without a chosen HQ there is nothing to scope to, so the section
-   stays empty. A load failure degrades to a quiet note, never an
-   error that blocks the popup. */
+   first, via the existing GET /api/tickets read path, rendered on
+   the Help view (which owns this list since the cut pass,
+   2026-12-03; the Concierge popup is the intake only). The API
+   scopes it to the signed-in submitter and checks HQ membership
+   (403 for any other HQ), so this list can never show another
+   client's requests. Without a chosen HQ there is nothing to scope
+   to, so the section stays empty. A load failure degrades to a
+   quiet note, never an error that blocks the view. */
 const ticketStatusLabel=s=>({pending:'Pending',assigned:'Assigned',in_progress:'In progress',resolved:'Resolved'})[s]||s;
 async function loadPastRequests(){
-  const box=$('conciergePast'); if(!box||!state.tenant) return;
+  const box=$('helpPast'); if(!box||!state.tenant) return;
   box.innerHTML=`<div class="empty" style="padding:14px 6px">Loading past requests.</div>`;
   try{
     const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/tickets?tenant='+encodeURIComponent(state.tenant));
-    if(!$('conciergePast')) return;
+    if(!$('helpPast')) return;
     const ts=r.tickets||[];
     const items=ts.map(t=>{
       const d=String(t.description||'');
@@ -2420,7 +2301,7 @@ async function loadPastRequests(){
     }).join('');
     box.innerHTML=`<h2 style="font-size:20px;margin-top:22px">Past requests</h2>`+(ts.length?`<div class="rows">${items}</div>`:`<div class="empty">No past requests yet.</div>`);
   }catch(e){
-    if($('conciergePast')) box.innerHTML=`<div class="empty" style="padding:14px 6px">Past requests are not available right now.</div>`;
+    if($('helpPast')) box.innerHTML=`<div class="empty" style="padding:14px 6px">Past requests are not available right now.</div>`;
   }
 }
 async function attemptLogout(){
@@ -2439,7 +2320,6 @@ document.addEventListener('submit',e=>{
   if(e.target.id==='createForm'){ e.preventDefault(); attemptCreate(); }
   if(e.target.id==='forgotForm'){ e.preventDefault(); attemptForgot(); }
   if(e.target.id==='setPasswordForm'){ e.preventDefault(); attemptSetPassword(); }
-  if(e.target.id==='helpForm'){ e.preventDefault(); sendHelp(); }
   if(e.target.id==='conciergeForm'){ e.preventDefault(); sendConcierge(); }
 });
 document.addEventListener('click',e=>{
@@ -2462,7 +2342,6 @@ document.addEventListener('click',e=>{
   if(b.id==='createBtn'){attemptCreate(); return}
   if(b.id==='forgotBtn'){attemptForgot(); return}
   if(b.id==='setPasswordBtn'){attemptSetPassword(); return}
-  if(b.id==='helpSend'){sendHelp(); return}
   if(b.id==='conciergeBtn'){openConcierge(); return}
   if(b.id==='conciergeSend'){sendConcierge(); return}
   if(b.id==='bellBtn'){openNotifs(state.screen); return}
@@ -2475,14 +2354,13 @@ document.addEventListener('click',e=>{
     if(b.dataset.nav==='choose'){ showChoose(); return }
     if(b.dataset.nav==='engine'){ openEngine(); return }
     if(b.dataset.nav==='lists'){ state.editListId=null; state.confirmDeleteListId=null; loadLists().then(()=>{ if(state.screen==='lists') render(); }); return go('lists'); }
-    const map={opps:'opps',insights:'insights',status:'status',help:'help',search:'search',create:'create',forgot:'forgot',partner:'partner'};
-    if(map[b.dataset.nav]==='help'){ state.ticketId=null; state.loginErr=''; loadConfig().catch(()=>{}); }
+    const map={opps:'opps',insights:'insights',help:'help',search:'search',create:'create',forgot:'forgot'};
+    if(map[b.dataset.nav]==='help'){ state.ticketId=null; state.loginErr=''; loadConfig().catch(()=>{}); go('help'); loadPastRequests(); return; }
     return go(map[b.dataset.nav]||'home');
   }
   if(b.dataset.view){state.oppView=b.dataset.view; state.lastOppView=b.dataset.view; return go('list')}
   if(b.dataset.feed){openFeed(b.dataset.feed); return}
   if(b.dataset.list){state.oppView=b.dataset.list; return go('list')}
-  if(b.dataset.feedtype){closeUndoPanel(); state.feedType=b.dataset.feedtype; state.feedIndex=0; state.feedExpanded=false; state.feedErr=''; render(); return}
   if(b.id==='feedSwipeToggle'){closeUndoPanel(); state.feedSwipe=!state.feedSwipe; if(state.feedSwipe){state.feedDemo=true; state.feedDemoActions=0;} render(); return}
   if(b.id==='feedViewToggle'){closeUndoPanel(); state.feedView=state.feedView==='list'?'cards':'list'; state.feedExpanded=false; state.feedErr=''; render(); return}
   if(b.id==='feedAdvancedToggle'){closeUndoPanel(); state.feedAdvanced=!state.feedAdvanced; render(); return}
@@ -2490,9 +2368,7 @@ document.addEventListener('click',e=>{
   if(b.id==='undoMenuBtn'){toggleUndoPanel(); return}
   if(b.dataset.undo){const a=(state.undoActions||[]).find(x=>x.id===b.dataset.undo); if(a) runUndoRedo(a,'undo'); return}
   if(b.dataset.redo){const a=(state.undoActions||[]).find(x=>x.id===b.dataset.redo); if(a) runUndoRedo(a,'redo'); return}
-  if(b.id==='feedHintOff'){pulseToggleHighlight(); return}
   if(b.dataset.feedbtn){feedAction(b.dataset.feedbtn==='collapse'?'up':b.dataset.feedbtn); return}
-  if(b.id==='feedBackBtn'){return go('opps')}
   if(b.id==='feedBackFloatBtn'){return go('opps')}
   if(b.id==='feedCollapseBtn'){state.feedExpanded=false; render(); return}
   if(b.id==='feedContactBtn'){const fl=feedCurrent(); if(fl){state.selected=fl.id; openContact();} return}
@@ -2518,9 +2394,7 @@ document.addEventListener('click',e=>{
   if(b.id==='runActionBtn'){runFire(); return}
   if(b.id==='runDoneBtn'){runMark('done'); return}
   if(b.id==='runSkipBtn'){runMark('skipped'); return}
-  if(b.dataset.notifTenant){state.notifTenant=b.dataset.notifTenant; loadNotifs(false); return}
-  if(b.dataset.notifType){state.notifType=b.dataset.notifType; loadNotifs(false); return}
-  if(b.dataset.notifView){state.notifView=b.dataset.notifView; loadNotifs(false); return}
+
   if(b.dataset.notifArchive){setNotifState(b.dataset.notifArchive,'archived'); return}
   if(b.dataset.notifIgnore){setNotifState(b.dataset.notifIgnore,'ignored'); return}
   if(b.dataset.notifReport){state.confirmReportId=b.dataset.notifReport; render(); return}
@@ -2724,8 +2598,7 @@ function vListRun(){
   const it=runCurrent();
   if(!it){
     panel(`<h1 class="title">List complete.</h1>
-    <div class="empty">${state.runDoneCount} done · ${state.runSkipCount} skipped</div>
-    <div class="stack"><button class="bigbtn primary" data-back="lists">Back to lists</button></div>`, corners('lists'), true);
+    <div class="empty">${state.runDoneCount} done · ${state.runSkipCount} skipped</div>`, corners('lists'), true);
     return;
   }
   const actionLabel=it.contactKind==='call'?'Call':it.contactKind==='email'?'Email':'Open';
@@ -2790,9 +2663,15 @@ async function loadNotifs(markRead){
   if(state.screen==='notifs') render();
 }
 function vNotifs(){
-  const hqChips=[['all','All HQs'],...(state.tenants||[]).map(t=>[t.tenant, t.name||tenantMeta(t.tenant).name])];
-  const row1=hqChips.map(([v,l])=>`<button class="chip${state.notifTenant===v?' on':''}" data-notif-tenant="${esc(v)}">${esc(l)}</button>`).join('');
-  const row2=NOTIF_TYPE_FILTERS.map(([v,l])=>`<button class="chip${state.notifType===v?' on':''}" data-notif-type="${esc(v)}">${esc(l)}</button>`).join('');
+  /* Filter dropdowns (cut pass, 2026-12-03): the canonical filter
+     standard makes every multi-option filter a select, so the HQ,
+     type, and Active/Archived filters are selects now; Archive,
+     Ignore, and Report stay buttons, because they are actions. */
+  const tenantOpts=[['all','All HQs'],...(state.tenants||[]).map(t=>[t.tenant, t.name||tenantMeta(t.tenant).name])]
+    .map(([v,l])=>`<option value="${esc(v)}"${state.notifTenant===v?' selected':''}>${esc(l)}</option>`).join('');
+  const typeOpts=NOTIF_TYPE_FILTERS.map(([v,l])=>`<option value="${esc(v)}"${state.notifType===v?' selected':''}>${esc(l)}</option>`).join('');
+  const viewOpts=[['active','Active'],['archived','Archived']]
+    .map(([v,l])=>`<option value="${v}"${state.notifView===v?' selected':''}>${l}</option>`).join('');
   const items=state.notifItems;
   let body;
   if(items===null){ body='<div class="empty">Loading.</div>'; }
@@ -2813,9 +2692,11 @@ function vNotifs(){
     }).join('');
   }
   panel(`<h1 class="title">Notifications</h1>
-  <div class="chips">${row1}</div>
-  <div class="chips">${row2}</div>
-  <div class="chips"><button class="chip${state.notifView==='active'?' on':''}" data-notif-view="active">Active</button><button class="chip${state.notifView==='archived'?' on':''}" data-notif-view="archived">Archived</button></div>
+  <div class="notiffilters">
+    <select class="field notifselect" id="notifTenantSel" aria-label="HQ filter">${tenantOpts}</select>
+    <select class="field notifselect" id="notifTypeSel" aria-label="Type filter">${typeOpts}</select>
+    <select class="field notifselect" id="notifViewSel" aria-label="View filter">${viewOpts}</select>
+  </div>
   <div class="rows">${body}</div>`, cornersLite(state.notifFrom==='home'?'home':'choose'), true);
 }
 async function setNotifState(id,nextState){
@@ -2842,7 +2723,7 @@ async function openNotification(id){
     if(parts[0]==='feed'){ openFeed('all'); return; }
     if(parts[0]==='list'){ await loadLists(); go('lists'); return; }
   }
-  if(parts[0]==='tickets'){ go('help'); return; }
+  if(parts[0]==='tickets'){ go('help'); loadPastRequests(); return; }
 }
 function closePopup(){ $('popupRoot').innerHTML=''; }
 function closeContact(){ closePopup(); }
@@ -2888,6 +2769,10 @@ document.addEventListener('input',e=>{
   if(e.target.id==='searchInput'){state.lastSearch=e.target.value; render(); const si=$('searchInput'); if(si){si.focus(); si.setSelectionRange(si.value.length,si.value.length)}}
 });
 document.addEventListener('change',e=>{
+  if(e.target.id==='notifTenantSel'){state.notifTenant=e.target.value; loadNotifs(false);}
+  if(e.target.id==='notifTypeSel'){state.notifType=e.target.value; loadNotifs(false);}
+  if(e.target.id==='notifViewSel'){state.notifView=e.target.value; loadNotifs(false);}
+  if(e.target.id==='feedTypeSel'){closeUndoPanel(); state.feedType=e.target.value; state.feedIndex=0; state.feedExpanded=false; state.feedErr=''; render();}
   if(e.target.id==='feedAreaSel'){closeUndoPanel(); state.feedArea=e.target.value; state.feedIndex=0; state.feedExpanded=false; state.feedErr=''; render();}
   if(e.target.id==='feedStatusSel'){closeUndoPanel(); state.feedStatus=e.target.value; state.feedIndex=0; state.feedExpanded=false; state.feedErr=''; render();}
   if(e.target.id==='feedStrengthSel'){closeUndoPanel(); state.feedStrength=e.target.value; state.feedIndex=0; state.feedExpanded=false; state.feedErr=''; render();}
