@@ -107,6 +107,14 @@ a.bigbtn{display:block;text-decoration:none}
    console nav data stays in config and the API, back-end only). */
 .consoleintro{text-align:center; color:var(--muted); font-size:17px; line-height:1.5; margin:-6px 0 24px}
 .sect{margin:28px 0 14px; font-size:20px; font-weight:720; text-align:center}
+/* TerritoryHQ pipeline strip (Phase B, 2026-12-04): the seven
+   stages of the territory pipeline as an ordered strip of chips.
+   Per-stage counts are NOT record data (they live in the
+   TerritoryHQ page's status text in Notion, maintained from scan
+   receipts), so the strip carries the stage order only; every
+   number on the territory screens comes from the synced records. */
+.pipestrip{display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin:4px 0 6px}
+.pipestep{padding:8px 13px; border:1px solid var(--line); border-radius:999px; background:#0c1626; color:var(--ink); font-size:15px; font-weight:650}
 .hqbtn{display:flex; flex-direction:column; align-items:center; gap:6px}
 .hqbtn .hqname{font-size:20px; font-weight:750; line-height:1.2}
 .hqbtn .hqmeta{display:flex; align-items:center; gap:10px}
@@ -578,7 +586,18 @@ async function loadTenantData(slug){
   if(tenantEntry(slug)?.type==='partner'){
     const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner?tenant='+encodeURIComponent(slug));
     const entry=tenantEntry(slug);
-    DATA[slug]={name:(entry&&entry.name)||meta.name, version:meta.version, leads:[], partner:r.profile||null, console:r.console||null};
+    /* TerritoryHQ probe (Phase B, 2026-12-04): the territory read
+       model exists for a partner only when his territory databases
+       are wired and synced (today: Tyler). Any failure, including
+       the endpoint's 501 not-configured state, leaves territory
+       null and the console renders exactly as before: no entry
+       point, no placeholder. */
+    let territory=null;
+    try{
+      const tr=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/territories?tenant='+encodeURIComponent(slug));
+      if(tr&&tr.counts) territory=tr;
+    }catch(e){ territory=null; }
+    DATA[slug]={name:(entry&&entry.name)||meta.name, version:meta.version, leads:[], partner:r.profile||null, console:r.console||null, territory};
     return;
   }
   const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/leads?tenant='+encodeURIComponent(slug));
@@ -1180,7 +1199,10 @@ function vHome(){
      button ever redirects to Notion, so they do not render here
      (the console nav data stays in config and the API, back-end
      only). The AI Engine entry opens the in-app engine screen
-     when an engine is connected. A partner with no synced
+     when an engine is connected. Phase B (2026-12-04) adds the
+     TerritoryHQ / Insights / Affiliates entries, rendered only
+     when the loader's territory probe returned data for this
+     tenant (today: Tyler alone). A partner with no synced
      record yet (no Notion console exists for him) gets the
      honest empty state on the home itself; nothing is invented
      to fill it. */
@@ -1211,6 +1233,9 @@ function vHome(){
     <p class="consoleintro">This is your PartnerHQ Control Console. It’s your headquarters for all partner activities.</p>
     ${profileRows?`<h2 class="sect">Status</h2><div class="rows">${profileRows}</div>`:''}
     <div class="stack" style="margin-top:22px">
+      ${v.territory?`<button class="bigbtn" data-nav="territory">TerritoryHQ</button>
+      <button class="bigbtn" data-nav="pinsights">Insights</button>
+      <button class="bigbtn" data-nav="affiliates">Affiliates</button>`:''}
       ${state.engineFor?`<button class="bigbtn" data-nav="engine">AI Engine</button>`:''}
       <button class="bigbtn" data-nav="help">Help</button>
     </div>
@@ -1229,6 +1254,75 @@ function vHome(){
     <button class="bigbtn" data-nav="search">Search</button>
   </div>
   <button class="quiet" data-nav="choose">Switch HQ</button>`, null, true);
+}
+/* TerritoryHQ, Insights, and Affiliates (Phase B, 2026-12-04):
+   Tyler's territory surfaces, native in the app over the synced
+   read model behind GET /api/partner/territories. The console
+   buttons and these screens exist only when the loader's probe
+   returned territory data for this tenant, so every other
+   partner's console is exactly as it was. Read-only throughout:
+   no write affordance exists on any of the three screens, and no
+   URL field of the source databases is ever in the payload, so
+   no Notion link can appear here. The pipeline strip carries the
+   seven stage names in order and NO counts: per-stage counts are
+   not record data (they live in the TerritoryHQ page's status
+   text in Notion), and this app never invents a number. Every
+   count on these screens comes from the synced records. */
+const TERRITORY_STAGES=['Scanned','Ranked','Locked','Candidates Built','Demo Building','Demo Live','Bids Open'];
+const territoryInfo=()=>{ const v=info(); return v&&v.territory?v.territory:null; };
+const moneyText=n=>n==null?'':'$'+Number(n).toLocaleString('en-US');
+function territoryRowHtml(t){
+  const place=t.place?(t.place.name||t.place.address):'';
+  const area=[t.county,t.state].filter(Boolean).join(', ')||place;
+  const meta=[t.territoryId,area,t.strength?('Strength: '+t.strength):'',t.seatStatus?('Seat: '+t.seatStatus):'',t.partnerSelection||''].filter(Boolean).join(' · ');
+  return `<div class="row leadbtn"><span class="lt">${esc(t.name)}</span>${meta?`<span class="lm">${esc(meta)}</span>`:''}</div>`;
+}
+function auctionRowHtml(a){
+  const bid=a.bidCurrent!=null?('Current bid '+moneyText(a.bidCurrent)):a.bidStart!=null?('Opening bid '+moneyText(a.bidStart)):'';
+  const meta=[a.auctionId,a.status||'',(a.market||[]).join(', '),bid].filter(Boolean).join(' · ');
+  return `<div class="row leadbtn"><span class="lt">${esc(a.name)}</span>${meta?`<span class="lm">${esc(meta)}</span>`:''}</div>`;
+}
+function affiliateRowHtml(a){
+  const meta=[a.affiliateId!=null?('Affiliate '+a.affiliateId):'',(a.market||[]).join(', '),a.place?(a.place.name||a.place.address):''].filter(Boolean).join(' · ');
+  return `<div class="row leadbtn"><span class="lt">${esc(a.name)}</span>${meta?`<span class="lm">${esc(meta)}</span>`:''}</div>`;
+}
+function vTerritory(){
+  const td=territoryInfo();
+  if(!td){
+    panel(`<h1 class="title">TerritoryHQ</h1><div class="empty">TerritoryHQ is not connected yet.</div>`, corners('home'), true);
+    return;
+  }
+  const strip=TERRITORY_STAGES.map(s=>`<span class="pipestep">${esc(s)}</span>`).join('');
+  const groups=Object.entries(td.territoriesByStatus||{});
+  const terrHtml=groups.length? groups.map(([status,rows])=>`<h2 class="sect">${esc(status)} (${rows.length})</h2><div class="rows">${rows.map(territoryRowHtml).join('')}</div>`).join('') : '<div class="empty">No territories yet.</div>';
+  const auctions=(td.auctions||[]).length? `<h2 class="sect">Auctions</h2><div class="rows">${td.auctions.map(auctionRowHtml).join('')}</div>` : '';
+  panel(`<h1 class="title">TerritoryHQ</h1>
+  <div class="pipestrip">${strip}</div>
+  ${terrHtml}${auctions}`, corners('home'), true);
+}
+function vPartnerInsights(){
+  const td=territoryInfo();
+  if(!td){
+    panel(`<h1 class="title">Insights</h1><div class="empty">Insights are not connected yet.</div>`, corners('home'), true);
+    return;
+  }
+  const c=td.counts||{};
+  const crow=(label,val)=>`<div class="row"><span>${esc(label)}</span><b>${esc(String(val??0))}</b></div>`;
+  const terrRows=(td.territories||[]).map(t=>{
+    const meta=[t.status||'',t.strength||'',t.seatValueCurrent!=null?('Seat value '+moneyText(t.seatValueCurrent)):''].filter(Boolean).join(' · ');
+    return `<div class="row leadbtn"><span class="lt">${esc(t.name)}</span>${meta?`<span class="lm">${esc(meta)}</span>`:''}</div>`;
+  }).join('');
+  panel(`<h1 class="title">Insights</h1>
+  <div class="rows">${crow('Territories',c.territories)}${crow('Auctions',c.auctions)}${crow('Active territories',c.activeTerritories)}${crow('Affiliates',c.affiliates)}</div>
+  <h2 class="sect">Territories</h2><div class="rows">${terrRows||'<div class="empty">No territories yet.</div>'}</div>
+  <h2 class="sect">Auctions</h2><div class="rows">${(td.auctions||[]).map(auctionRowHtml).join('')||'<div class="empty">No auctions yet.</div>'}</div>
+  <h2 class="sect">Affiliates</h2><div class="rows">${(td.affiliates||[]).map(affiliateRowHtml).join('')||'<div class="empty">No affiliates yet.</div>'}</div>`, corners('home'), true);
+}
+function vAffiliates(){
+  const td=territoryInfo();
+  const affs=td?(td.affiliates||[]):[];
+  panel(`<h1 class="title">Affiliates</h1>
+  <div class="rows">${affs.map(affiliateRowHtml).join('')||'<div class="empty">No affiliates yet.</div>'}</div>`, corners('home'), true);
 }
 function viewName(v){return {new:'View new opportunities',all:'View all opportunities',strong:'View strongest opportunities',county:'By county',approved:'Approved Opportunities',archives:'Archives'}[v]||'View all opportunities'}
 function oppViewList(view){
@@ -2139,7 +2233,7 @@ function vSearch(){
 function render(){
   if(state.screen!=='feed') stopFeedChrome();
   if(state.screen!=='engine') stopEnginePoll();
-  ({login:vLogin,create:vCreate,forgot:vForgot,setpassword:vSetPassword,choose:vChoose,home:vHome,opps:vOpps,feed:vFeed,list:vList,detail:vDetail,insights:vInsights,help:vHelp,search:vSearch,lists:vLists,listrun:vListRun,notifs:vNotifs,engine:vEngine,loading:vLoading,error:vError}[state.screen]||vLogin)();
+  ({login:vLogin,create:vCreate,forgot:vForgot,setpassword:vSetPassword,choose:vChoose,home:vHome,opps:vOpps,feed:vFeed,list:vList,detail:vDetail,insights:vInsights,help:vHelp,search:vSearch,lists:vLists,listrun:vListRun,notifs:vNotifs,engine:vEngine,territory:vTerritory,pinsights:vPartnerInsights,affiliates:vAffiliates,loading:vLoading,error:vError}[state.screen]||vLogin)();
 }
 
 /* Reveal password toggle (Hayden, 2026-11-25): flips the paired
@@ -2354,7 +2448,7 @@ document.addEventListener('click',e=>{
     if(b.dataset.nav==='choose'){ showChoose(); return }
     if(b.dataset.nav==='engine'){ openEngine(); return }
     if(b.dataset.nav==='lists'){ state.editListId=null; state.confirmDeleteListId=null; loadLists().then(()=>{ if(state.screen==='lists') render(); }); return go('lists'); }
-    const map={opps:'opps',insights:'insights',help:'help',search:'search',create:'create',forgot:'forgot'};
+    const map={opps:'opps',insights:'insights',help:'help',search:'search',create:'create',forgot:'forgot',territory:'territory',pinsights:'pinsights',affiliates:'affiliates'};
     if(map[b.dataset.nav]==='help'){ state.ticketId=null; state.loginErr=''; loadConfig().catch(()=>{}); go('help'); loadPastRequests(); return; }
     return go(map[b.dataset.nav]||'home');
   }
