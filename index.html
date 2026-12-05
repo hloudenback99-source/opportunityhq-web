@@ -569,6 +569,7 @@ function toLead(row){
     area: row.area||'Market not set',
     intent: row.summary||'',
     route, tier: row.contact_tier||null,
+    providerFit: row.providerFit||null,
     status: row.operator_status||'new',
     amount: row.amount||null,
     age, contacts,
@@ -1472,14 +1473,16 @@ function feedListQueue(q){
   return q;
 }
 /* The full field set for one lead, with the same labels the
-   expanded card renders: County, Type, Amount (only when the
-   lead carries one), Contact, Status, Posted, Updated (only
-   when present). Advanced list rows show these under the basic
-   row; absent values are skipped, never filled in. */
+   expanded card renders: County, Type, Provider Fit (only when
+   the lead carries one), Amount (only when the lead carries
+   one), Contact, Status, Posted, Updated (only when present).
+   Advanced list rows show these under the basic row; absent
+   values are skipped, never filled in. */
 function leadFieldRows(l){
   const amt=amountText(l.amount);
   return `<div class="row"><span>County</span><b>${esc(l.area)}</b></div>
         <div class="row"><span>Type</span><b>${typeLabel(l)}</b></div>
+        ${l.providerFit?`<div class="row"><span>Provider Fit</span><b>${esc(l.providerFit)}</b></div>`:''}
         ${amt?`<div class="row"><span>Amount</span><b>${esc(amt)}</b></div>`:''}
         <div class="row"><span>Contact</span><b>${esc(l.route)}</b></div>
         <div class="row"><span>Status</span><b>${esc(statusLabel(l.status))}${l.pendingSync?' · Saving':''}</b></div>
@@ -2051,6 +2054,7 @@ function vFeed(){
       <div class="rows" style="margin-top:14px">
         <div class="row"><span>County</span><b>${esc(l.area)}</b></div>
         <div class="row"><span>Type</span><b>${typeLabel(l)}</b></div>
+        ${l.providerFit?`<div class="row"><span>Provider Fit</span><b>${esc(l.providerFit)}</b></div>`:''}
         ${amt?`<div class="row"><span>Amount</span><b>${esc(amt)}</b></div>`:''}
         <div class="row"><span>Contact</span><b>${esc(l.route)}</b></div>
         <div class="row"><span>Status</span><b>${esc(statusLabel(l.status))}${l.pendingSync?' · Saving':''}</b></div>
@@ -2108,6 +2112,7 @@ function vDetail(){
   <div class="rows">
     <div class="row"><span>County</span><b>${esc(l.area)}</b></div>
     <div class="row"><span>Type</span><b>${typeLabel(l)}</b></div>
+    ${l.providerFit?`<div class="row"><span>Provider Fit</span><b>${esc(l.providerFit)}</b></div>`:''}
     <div class="row"><span>Contact</span><b>${esc(l.route)}</b></div>
     <div class="row"><span>Status</span><b>${esc(statusLabel(l.status))}${l.pendingSync?' · Saving':''}</b></div>
   </div>
