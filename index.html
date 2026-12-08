@@ -231,6 +231,21 @@ button.row:hover{border-color:rgba(31,226,255,.55)}
 @media (prefers-reduced-motion: reduce){
   .apppanel{animation:none}
 }
+/* Login-screen demo (Hayden, 2026-12-08): the slim banner on the
+   demo home naming the mode for what it is, with its own Exit
+   demo button; the demo HQ name carries the gold Demo pill (the
+   .tag style on the title) wherever it shows. */
+.demobanner{
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  border:1px solid rgba(215,179,106,.55); border-radius:14px;
+  padding:12px 14px; margin:0 0 20px;
+  font-size:15px; line-height:1.45; text-align:left;
+}
+.demobtn{
+  flex:none; min-height:40px; padding:8px 14px; border-radius:999px;
+  background:rgba(18,28,46,.94); border:1px solid var(--line); color:var(--ink);
+  font-size:14px; font-weight:700; cursor:pointer;
+}
 /* Notifications bell (Hayden, 2026-12-01): a fixed top-right
    float on the signed-in home screens (Choose HQ and HQ Home),
    in the same idiom as the other floats, with the unread count
@@ -536,9 +551,14 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
 <script>
 (()=>{'use strict';
 /* OpportunityHQ Next — PRODUCTION web build (PRODUCTION-PLAN P0-9).
-   Same approved floating UI as the staging prototype, with the demo core
-   removed:
-   - No fixture tenants or leads anywhere. Every record comes from the API.
+   Same approved floating UI as the staging prototype, with the staging
+   demo core removed:
+   - No fixture tenants or leads in any real flow. Every real record
+     comes from the API. The one deliberate exception is the
+     login-screen demo (Hayden, 2026-12-08): a labeled sample dataset
+     that lives only inside demo mode (see the demo block below), is
+     never mixed with a real tenant's data, makes no authenticated
+     API call, and leaves no residue behind on exit.
    - No persistence: the access token and all tenant data live in memory
      only. Nothing is written to web storage; a reload means a fresh login.
    - Session bootstrap via /api/me. No session = Login only, fail closed:
@@ -574,6 +594,7 @@ const state={
   notifFrom:'choose', notifFetchedUnread:null, confirmReportId:null,
   engineFor:undefined, engineMap:null,
   appStatus:null, appStatusOpen:false,
+  demoMode:false, demoNotifs:null,
   loginErr:'', createMsg:'', ticketId:null, busy:false, fatalErr:''
 };
 const $=id=>document.getElementById(id);
@@ -930,7 +951,11 @@ function applyFeedGlowRest(){
    from the server surface in the feed's own inline error line. */
 function renderFeedUndo(show){
   const root=$('undoRoot'); if(!root) return;
-  if(!show){ root.innerHTML=''; state.undoOpen=false; return; }
+  /* Demo mode (2026-12-08): no Undo control at all. Undo history
+     is server-backed (GET /api/actions, compensating commands),
+     and the demo makes no authenticated calls, so the control is
+     absent rather than faked locally. */
+  if(!show||state.demoMode){ root.innerHTML=''; state.undoOpen=false; return; }
   const actions=state.undoActions||[];
   const hasActive=actions.some(a=>a.state==='active');
   root.innerHTML=`<div class="feedundo">
@@ -973,6 +998,7 @@ function relTime(ts){
    blocking the feed: the server re-checks ownership and currency
    on every undo/redo, so a stale list can never act wrongly. */
 async function loadUndoActions(){
+  if(state.demoMode){ state.undoActions=[]; return; }
   if(!state.tenant) return;
   try{
     const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/actions?tenant='+encodeURIComponent(state.tenant));
@@ -1045,7 +1071,11 @@ function cornersFeed(){ return ''; }
    loading, error) never do, so the button clears there. */
 function renderConcierge(show){
   const root=$('conciergeRoot'); if(!root) return;
-  root.innerHTML=show?`<button class="concierge-float" id="conciergeBtn" aria-label="Concierge">💬 <span class="concierge-label">Concierge</span></button>`:'';
+  /* Demo mode (2026-12-08): the float never appears in the demo.
+     A demo visitor has no account, so a Concierge ticket from the
+     demo would be orphaned; the Report button in the App Status
+     cluster is the demo's live contact path instead. */
+  root.innerHTML=show&&!state.demoMode?`<button class="concierge-float" id="conciergeBtn" aria-label="Concierge">💬 <span class="concierge-label">Concierge</span></button>`:'';
 }
 /* App Status + Report cluster (Hayden, 2026-12-08): rendered by
    panel()/bare() on EVERY render, signed in or out, so the two
@@ -1279,6 +1309,7 @@ function vLogin(){
     <div class="pwfield"><input class="field" id="p" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password"><button class="pwreveal" type="button" data-reveal="p" aria-pressed="false">Show</button></div>
     <button class="bigbtn primary" type="button" id="loginBtn">Log in</button>
   </form>
+  <div class="stack" style="margin-top:14px"><button class="bigbtn" type="button" id="demoBtn">View the demo</button></div>
   <button class="quiet" data-nav="create">Create an account</button>
   <button class="quiet" data-nav="forgot">Forgot password</button>
   ${state.createMsg?`<div class="saved">${esc(state.createMsg)}</div>`:''}
@@ -1453,18 +1484,25 @@ function vHome(){
     <button class="quiet" data-nav="choose">Switch HQ</button>`, null, true);
     return;
   }
-  const tagName=v.version&&v.version!=='full'?v.version.charAt(0).toUpperCase()+v.version.slice(1):'';
+  /* Demo home (2026-12-08): in demo mode the Demo pill replaces
+     the version tag, the slim banner names the mode and carries
+     an Exit demo button, the console is the demo set (the
+     opportunity, list, insight, and help entries; the bell
+     carries the demo's notices, as live), and Exit demo
+     replaces Switch HQ. */
+  const tagName=state.demoMode?'Demo':(v.version&&v.version!=='full'?v.version.charAt(0).toUpperCase()+v.version.slice(1):'');
   const tag=tagName?`<span class="tag">${esc(tagName)}</span>`:'';
   panel(`<h1 class="title">${esc(v.name)} OpportunityHQ${tag}</h1>
+  ${state.demoMode?`<div class="demobanner"><span>You are viewing a demo with sample data. Nothing here is a real lead.</span><button class="demobtn" data-demo-exit="1">Exit demo</button></div>`:''}
   <div class="stack">
     <button class="bigbtn primary" data-nav="opps">Opportunities</button>
     ${state.engineFor?`<button class="bigbtn" data-nav="engine">AI Engine</button>`:''}
     ${listsOnFor(state.tenant)?`<button class="bigbtn" data-nav="lists">Saved Lists${listsPendingTotal()>0?` <span class="count">(${listsPendingTotal()})</span>`:''}</button>`:''}
     <button class="bigbtn" data-nav="insights">Insights</button>
     <button class="bigbtn" data-nav="help">Help</button>
-    <button class="bigbtn" data-nav="search">Search</button>
+    ${state.demoMode?'':`<button class="bigbtn" data-nav="search">Search</button>`}
   </div>
-  <button class="quiet" data-nav="choose">Switch HQ</button>`, null, true);
+  ${state.demoMode?`<button class="quiet" data-demo-exit="1">Exit demo</button>`:`<button class="quiet" data-nav="choose">Switch HQ</button>`}`, null, true);
 }
 /* TerritoryHQ, Insights, and Affiliates (Phase B, 2026-12-04):
    Tyler's territory surfaces, native in the app over the synced
@@ -1995,6 +2033,16 @@ function feedAction(name){
 async function feedDecide(target){
   if(state.feedBusy) return;
   const l=feedCurrent(); if(!l) return;
+  /* Demo mode (2026-12-08): the decision lands on the in-memory
+     sample store only. No status command is posted, nothing is
+     flagged as saving (nothing is being saved anywhere), and the
+     feed advances exactly as the live one does. */
+  if(state.demoMode){
+    l.status=target;
+    state.feedExpanded=false;
+    render();
+    return;
+  }
   state.feedBusy=true; state.feedErr='';
   try{
     await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/leads/'+encodeURIComponent(l.id)+'/status',{
@@ -2708,6 +2756,13 @@ async function openConcierge(){
 const ticketStatusLabel=s=>({pending:'Pending',assigned:'Assigned',in_progress:'In progress',resolved:'Resolved'})[s]||s;
 async function loadPastRequests(){
   const box=$('helpPast'); if(!box||!state.tenant) return;
+  /* Demo mode (2026-12-08): a demo visitor has no account and no
+     requests; the section reads as the honest empty state and
+     the tickets endpoint is never called. */
+  if(state.demoMode){
+    box.innerHTML=`<h2 style="font-size:20px;margin-top:22px">Past requests</h2><div class="empty">No past requests yet.</div>`;
+    return;
+  }
   box.innerHTML=`<div class="empty" style="padding:14px 6px">Loading past requests.</div>`;
   try{
     const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/tickets?tenant='+encodeURIComponent(state.tenant));
@@ -2763,6 +2818,8 @@ document.addEventListener('click',e=>{
   if(b.dataset.reveal){togglePwReveal(b); return}
   if(state.screen==='feed'&&state.feedSwipeAt&&Date.now()-state.feedSwipeAt<250) return;
   if(b.id==='loginBtn'){attemptLogin(); return}
+  if(b.id==='demoBtn'){enterDemo(); return}
+  if(b.dataset.demoExit){exitDemo(); return}
   if(b.id==='createBtn'){attemptCreate(); return}
   if(b.id==='forgotBtn'){attemptForgot(); return}
   if(b.id==='setPasswordBtn'){attemptSetPassword(); return}
@@ -2785,7 +2842,7 @@ document.addEventListener('click',e=>{
     if(b.dataset.nav==='engine'){ openEngine(); return }
     if(b.dataset.nav==='lists'){ state.editListId=null; state.editItems=null; state.moveForItem=null; state.confirmDeleteListId=null; loadLists().then(()=>{ if(state.screen==='lists') render(); }); return go('lists'); }
     const map={opps:'opps',insights:'insights',help:'help',search:'search',create:'create',forgot:'forgot',territory:'territory',pinsights:'pinsights',affiliates:'affiliates'};
-    if(map[b.dataset.nav]==='help'){ state.ticketId=null; state.loginErr=''; loadConfig().catch(()=>{}); go('help'); loadPastRequests(); return; }
+    if(map[b.dataset.nav]==='help'){ state.ticketId=null; state.loginErr=''; if(!state.demoMode) loadConfig().catch(()=>{}); go('help'); loadPastRequests(); return; }
     return go(map[b.dataset.nav]||'home');
   }
   if(b.dataset.view){state.oppView=b.dataset.view; state.lastOppView=b.dataset.view; return go('list')}
@@ -2899,6 +2956,10 @@ function renderContactPopup(){
    runner walks pending items one tap per lead, because tel: and
    mailto: can only ever fire from a real user tap. */
 async function loadLists(){
+  /* Demo mode (2026-12-08): the sample list is already in state;
+     the lists endpoint is an authenticated API and is never
+     called from the demo. */
+  if(state.demoMode) return;
   if(!state.tenant||!listsOnFor(state.tenant)){ if(state.lists===null) state.lists=[]; return; }
   try{
     const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists?tenant='+encodeURIComponent(state.tenant));
@@ -2912,6 +2973,10 @@ function suggestedListName(kind){
   return now.toLocaleDateString(undefined,{month:'short'})+' '+now.getDate()+' · '+(kind==='call'?'Call list':'Email list');
 }
 async function openListPicker(contactIdx){
+  /* Demo mode (2026-12-08): lists are read only in the demo, so
+     Add to list answers with the demo notice instead of opening
+     the picker. */
+  if(state.demoMode){ demoNotice(DEMO_LIST_NOTICE); return; }
   const l=leads().find(x=>x.id===state.selected); if(!l) return;
   const c=(l.contacts||[])[contactIdx]; if(!c) return;
   state.picker={leadId:l.id, contactIdx, kind:c.kind==='phone'?'call':'email'};
@@ -3056,6 +3121,8 @@ function vLists(){
 }
 function contactKindLabel(kind){ return {call:'Call',email:'Email',link:'Link',platform:'Platform'}[kind]||'Contact'; }
 async function openListEdit(id){
+  /* Demo mode (2026-12-08): lists are read only in the demo. */
+  if(state.demoMode){ demoNotice(DEMO_LIST_NOTICE); return; }
   state.editListId=id; state.moveForItem=null; state.confirmDeleteListId=null;
   state.editItems=null;
   if(state.screen!=='lists'){ go('lists'); } else { render(); }
@@ -3113,6 +3180,16 @@ async function saveListEdit(id){
 /* List detail (2026-12-04): every lead in the list with the way
    to reach them on the row, the tag and description up top. */
 async function openListDetail(id){
+  /* Demo mode (2026-12-08): the sample list's detail is built
+     from the sample store; no lists fetch happens. */
+  if(state.demoMode){
+    const l=(state.lists||[]).find(x=>x.id===id);
+    if(!l){ demoNotice(DEMO_LIST_NOTICE); return; }
+    state.detailList=l;
+    state.detailItems=demoListItems(id);
+    go('listdetail');
+    return;
+  }
   try{
     const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists/'+encodeURIComponent(id));
     state.detailList=r.list; state.detailItems=r.items||[];
@@ -3133,6 +3210,8 @@ function vListDetail(){
   <div class="rows">${rows}</div>`, corners('lists'), true);
 }
 async function deleteList(id){
+  /* Demo mode (2026-12-08): lists are read only in the demo. */
+  if(state.demoMode){ demoNotice(DEMO_LIST_NOTICE); return; }
   try{
     await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists/'+encodeURIComponent(id),{method:'DELETE'});
     state.confirmDeleteListId=null;
@@ -3144,6 +3223,10 @@ async function deleteList(id){
    card does; Done and Skip record the item's state and advance;
    Stop keeps everything already recorded. */
 async function openListRun(id){
+  /* Demo mode (2026-12-08): working a list means contacting real
+     people one tap at a time; in the demo the runner stays shut
+     and the tap answers with the demo notice. */
+  if(state.demoMode){ demoNotice(DEMO_LIST_NOTICE); return; }
   try{
     const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists/'+encodeURIComponent(id));
     state.runList=r.list;
@@ -3322,6 +3405,17 @@ async function openNotifs(from){
   await loadNotifs(true);
 }
 async function loadNotifs(markRead){
+  /* Demo mode (2026-12-08): the center reads the sample items
+     from the in-memory store; the notifications endpoint is an
+     authenticated API and is never called from the demo. */
+  if(state.demoMode){
+    state.notifItems=state.demoNotifs||[];
+    state.notifFetchedUnread=new Set(state.notifItems.filter(n=>n.state==='unread').map(n=>n.id));
+    if(markRead){ state.notifUnread=0; } else { state.notifUnread=state.notifItems.filter(n=>n.state==='unread').length; }
+    renderBell();
+    if(state.screen==='notifs') render();
+    return;
+  }
   try{
     const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/notifications?tenant='+encodeURIComponent(state.notifTenant)+'&type='+encodeURIComponent(state.notifType)+'&view='+encodeURIComponent(state.notifView));
     state.notifItems=r.notifications||[];
@@ -3373,6 +3467,16 @@ function vNotifs(){
   <div class="rows">${body}</div>`, cornersLite(state.notifFrom==='home'?'home':'choose'), true);
 }
 async function setNotifState(id,nextState){
+  /* Demo mode (2026-12-08): Archive, Ignore, and Report act on
+     the sample store only (the row leaves the center, exactly
+     as the live flow presents it); nothing is posted. */
+  if(state.demoMode){
+    state.demoNotifs=(state.demoNotifs||[]).filter(x=>x.id!==id);
+    state.notifItems=(state.notifItems||[]).filter(x=>x.id!==id);
+    if(state.confirmReportId===id) state.confirmReportId=null;
+    render();
+    return;
+  }
   try{
     await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/notifications/'+encodeURIComponent(id)+'/state',{method:'POST', body:JSON.stringify({state:nextState})});
     state.notifItems=(state.notifItems||[]).filter(x=>x.id!==id);
@@ -3387,6 +3491,9 @@ async function setNotifState(id,nextState){
    center. */
 async function openNotification(id){
   const n=(state.notifItems||[]).find(x=>x.id===id); if(!n) return;
+  /* Demo mode (2026-12-08): sample notifications carry no deep
+     link; opening one just marks it read in the sample store. */
+  if(state.demoMode){ n.state='read'; return; }
   try{ await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/notifications/'+encodeURIComponent(id)+'/state',{method:'POST', body:JSON.stringify({state:'read'})}); }catch(e){}
   const parts=String(n.ref||'').split(':');
   const slug=parts[1];
@@ -3403,6 +3510,11 @@ function closeContact(){ closePopup(); }
 function runContact(i){
   const l=leads().find(x=>x.id===state.selected); if(!l) return;
   const c=(l.contacts||[])[i]; if(!c) return;
+  /* Demo mode (2026-12-08): the contact actions are present but
+     inert. The sample values are fictional (example.com, 555
+     numbers), and dialing or mailing from the demo is off; the
+     tap answers with the demo notice instead. */
+  if(state.demoMode){ demoNotice(DEMO_CONTACT_NOTICE); return; }
   if(c.kind==='email'){ window.location.href='mailto:'+c.value; return; }
   if(c.kind==='phone'){
     try{ navigator.clipboard?.writeText(c.value); }catch{}
@@ -3419,6 +3531,16 @@ const STATUS_ERRORS={
   role_cannot_write:'Your role can view but not update leads.'
 };
 async function setStatus(target){
+  /* Demo mode (2026-12-08): status picks on the lead detail apply
+     to the in-memory sample store only. The confirmation gates
+     are skipped: they attest real-world acts (a conversation
+     held, outreach sent), and in the demo nothing leaves the app. */
+  if(state.demoMode){
+    const l=leads().find(x=>x.id===state.selected);
+    if(l) l.status=target;
+    go('detail');
+    return;
+  }
   let confirmConversation=false, confirmSent=false;
   if(target==='engaged'){ if(!confirm('Was there a real two-way conversation?')) return; confirmConversation=true; }
   if(target==='outreach_sent'){ if(!confirm('Was outreach actually sent outside this app?')) return; confirmSent=true; }
@@ -3437,6 +3559,132 @@ async function setStatus(target){
   }catch(e){
     alert(STATUS_ERRORS[e.code]||'We could not save that change. Please try again.');
   }
+}
+/* ---- Login-screen demo (Hayden, 2026-12-08) ----
+   A visitor with no account opens a working OpportunityHQ demo
+   from the login screen. The demo is a shell-level mode over a
+   sample dataset bundled below, and it is fenced off from every
+   real tenant by construction:
+   - No account, no token, and NO authenticated API call while
+     the mode is on: no leads, lists, notifications, tickets,
+     actions, or /api/me fetch or write. Every loader and command
+     path the demo screens share with the live app checks the
+     mode first (feedDecide, setStatus, loadLists, loadNotifs,
+     loadUndoActions, loadPastRequests, the list openers). The
+     only network calls the demo makes are the two anonymous-safe
+     ones the login screen itself makes: GET /api/app-status and
+     POST /api/app-reports (the Report form stays live in demo).
+   - The Concierge float never renders in demo (renderConcierge
+     checks the mode): a demo visitor has no account, so a ticket
+     would be orphaned.
+   - The sample data is invented end to end: every email is at
+     example.com, every phone is a 555 number, the providers are
+     invented names, and the HQ is Demo Funding Co. Rows are in
+     the API's own shape and pass through toLead, so the demo
+     renders through the exact live render paths.
+   - Decisions (feed approve/archive, detail status picks,
+     notification archive/ignore) act on the in-memory sample
+     store only. Contact actions are inert and answer with the
+     demo notice; lists are read only.
+   - Exit demo clears the whole mode (dataset, lists,
+     notifications, selection) and returns to the login screen,
+     so a later real sign-in sees zero demo residue. */
+const DEMO_SLUG='demo';
+const DEMO_NAME='Demo Funding Co';
+const DEMO_HOUR=3600000;
+const DEMO_CONTACT_NOTICE='Demo mode: contact actions are off. Sign in to work real leads.';
+const DEMO_LIST_NOTICE='Demo mode: lists are read only in the demo. Sign in to work real leads.';
+function demoRows(){
+  const ago=h=>new Date(Date.now()-h*DEMO_HOUR).toISOString();
+  const c=(kind,value,extra)=>Object.assign({kind,value},extra||{});
+  return [
+    {source_record_id:'demo-lead-01', title:'Marla Quimby (Travis County DSCR refinance)', lead_type:'direct', area:'Travis County, TX', summary:'Owns four long-term rentals outside Austin and wants to refinance them into one DSCR loan with a lower combined payment.', contacts:[c('email','marla.quimby@example.com'), c('phone','(555) 0101')], contact_tier:'A', providerFit:'NorthPeak Funding', operator_status:'new', amount:412000, source_posted_at:ago(3), source_updated_at:ago(1)},
+    {source_record_id:'demo-lead-02', title:'Deshawn Pruitt (Cook County fix and flip)', lead_type:'direct', area:'Cook County, IL', summary:'Under contract on a two-flat in Chicago. Needs purchase and rehab funds, with two completed flips in the last three years.', contacts:[c('phone','(555) 0102'), c('email','deshawn.pruitt@example.com')], contact_tier:'B', providerFit:'BlueDoor Capital', operator_status:'new', amount:268500, source_posted_at:ago(6), source_updated_at:ago(2)},
+    {source_record_id:'demo-lead-03', title:'Tallyho Construction (Maricopa County ground-up build)', lead_type:'trigger', area:'Maricopa County, AZ', summary:'A building permit was just filed for a four-home infill project in Phoenix. The builder is lining up construction financing before the lots close.', contacts:[c('email','tallyho.builds@example.com'), c('phone','(555) 0103')], contact_tier:'B', providerFit:null, operator_status:'new', amount:890000, source_posted_at:ago(9), source_updated_at:ago(4)},
+    {source_record_id:'demo-lead-04', title:'Ingrid Voss (King County rental portfolio)', lead_type:'direct', area:'King County, WA', summary:'Selling one property and rolling the proceeds into a six-unit rental portfolio near Seattle. Looking for a portfolio loan with a single closing.', contacts:[c('email','ingrid.voss@example.com'), c('phone','(555) 0104')], contact_tier:'A', providerFit:'NorthPeak Funding', operator_status:'new', amount:1240000, source_posted_at:ago(2), source_updated_at:ago(1)},
+    {source_record_id:'demo-lead-05', title:'Rocco Fennimore (Miami-Dade bridge loan)', lead_type:'direct', area:'Miami-Dade County, FL', summary:'Needs a short bridge loan to close on a duplex before his current property sells. Both properties are in Miami-Dade County.', contacts:[c('phone','(555) 0105'), c('email','rocco.fennimore@example.com')], contact_tier:'C', providerFit:null, operator_status:'new', amount:535000, source_posted_at:ago(5), source_updated_at:ago(3)},
+    {source_record_id:'demo-lead-06', title:'Beatrice Larkspur (Davidson County fix and flip)', lead_type:'trigger', area:'Davidson County, TN', summary:'A dated listing just dropped in price for the third time. A local flipper profile matches the buyer pattern on the last two sales on the street.', contacts:[c('email','beatrice.larkspur@example.com'), c('platform','', {label:'Facebook profile', url:'https://example.com/beatrice-larkspur'})], contact_tier:'D', providerFit:'BlueDoor Capital', operator_status:'new', amount:187000, source_posted_at:ago(30), source_updated_at:ago(20)},
+    {source_record_id:'demo-lead-07', title:'Owen Tarkington (Fulton County bridge loan)', lead_type:'direct', area:'Fulton County, GA', summary:'Bridge financing for a small office condo conversion in Atlanta while a long-term tenant lease is finalized.', contacts:[c('email','owen.tarkington@example.com'), c('phone','(555) 0107')], contact_tier:'B', providerFit:'NorthPeak Funding', operator_status:'new', amount:640000, source_posted_at:ago(50), source_updated_at:ago(30)},
+    {source_record_id:'demo-lead-08', title:'Priya Nandakumar (Santa Clara rental portfolio)', lead_type:'direct', area:'Santa Clara County, CA', summary:'Portfolio of three rentals held for six years. Wants to pull equity out for the next purchase without selling anything.', contacts:[c('email','priya.nandakumar@example.com'), c('phone','(555) 0108')], contact_tier:'A', providerFit:'NorthPeak Funding', operator_status:'reviewing', amount:975000, source_posted_at:ago(28), source_updated_at:ago(4)},
+    {source_record_id:'demo-lead-09', title:'Gus Halloway (Clark County DSCR refinance)', lead_type:'trigger', area:'Clark County, NV', summary:'A rental listing mentions a motivated landlord with three doors in Las Vegas. The numbers point to a DSCR refinance conversation.', contacts:[c('email','gus.halloway@example.com'), c('phone','(555) 0109')], contact_tier:'C', providerFit:'BlueDoor Capital', operator_status:'reviewing', amount:358000, source_posted_at:ago(74), source_updated_at:ago(26)},
+    {source_record_id:'demo-lead-10', title:'Fern Delgado-Ruiz (Harris County ground-up build)', lead_type:'direct', area:'Harris County, TX', summary:'Owns two adjacent lots in Houston and has plans drawn for a pair of duplexes. Comparing construction lenders before breaking ground.', contacts:[c('email','fern.delgadoruiz@example.com'), c('phone','(555) 0110')], contact_tier:'B', providerFit:null, operator_status:'reviewing', amount:722500, source_posted_at:ago(96), source_updated_at:ago(30)},
+    {source_record_id:'demo-lead-11', title:'Walt Pemberton (Wake County rental portfolio)', lead_type:'direct', area:'Wake County, NC', summary:'Retiring landlord with five rentals near Raleigh. Talking through a portfolio sale and a loan for the buyer he already has in mind.', contacts:[c('email','walt.pemberton@example.com'), c('phone','(555) 0111')], contact_tier:'A', providerFit:'NorthPeak Funding', operator_status:'engaged', amount:508000, source_posted_at:ago(120), source_updated_at:ago(8)},
+    {source_record_id:'demo-lead-12', title:'Sadie Kowalski (Milwaukee County fix and flip)', lead_type:'trigger', area:'Milwaukee County, WI', summary:'A probate listing hit the market priced under the neighborhood median. Her rehab crew is already working two streets over.', contacts:[c('email','sadie.kowalski@example.com'), c('phone','(555) 0112')], contact_tier:'C', providerFit:'BlueDoor Capital', operator_status:'qualified', amount:229000, source_posted_at:ago(140), source_updated_at:ago(12)},
+    {source_record_id:'demo-lead-13', title:'Hollis Granger (Jefferson County bridge loan)', lead_type:'direct', area:'Jefferson County, CO', summary:'Asked about a bridge loan for a mountain rental, then went quiet after the first exchange. Kept on file as a passed sample lead.', contacts:[c('email','hollis.granger@example.com'), c('phone','(555) 0113')], contact_tier:'D', providerFit:null, operator_status:'passed', amount:445000, source_posted_at:ago(170), source_updated_at:ago(50)},
+    {source_record_id:'demo-lead-14', title:'Mina Okafor (Franklin County DSCR refinance)', lead_type:'trigger', area:'Franklin County, OH', summary:'Refinance inquiry on a Columbus fourplex that did not fit the current programs. Passed, with the reason noted for the sample archive.', contacts:[c('email','mina.okafor@example.com'), c('phone','(555) 0114')], contact_tier:'B', providerFit:'NorthPeak Funding', operator_status:'passed', amount:296000, source_posted_at:ago(200), source_updated_at:ago(90)}
+  ];
+}
+const DEMO_LIST_ID='demo-list-1';
+function demoListsSeed(){
+  return [{id:DEMO_LIST_ID, name:'Sample call list', tag:'Call', description:'A sample list, so you can see how saved lists look and read.', deadlineAt:null, deadlineKind:'complete', kinds:['call'], counts:{pending:2, done:1, total:3}}];
+}
+function demoListItems(id){
+  if(id!==DEMO_LIST_ID) return [];
+  return [
+    {id:'demo-item-1', leadId:'demo-lead-01', leadTitle:'Marla Quimby (Travis County DSCR refinance)', contactKind:'call', contactLabel:'Marla Quimby', contactValue:'(555) 0101', notes:'', state:'pending'},
+    {id:'demo-item-2', leadId:'demo-lead-05', leadTitle:'Rocco Fennimore (Miami-Dade bridge loan)', contactKind:'call', contactLabel:'Rocco Fennimore', contactValue:'(555) 0105', notes:'Prefers a morning call.', state:'pending'},
+    {id:'demo-item-3', leadId:'demo-lead-08', leadTitle:'Priya Nandakumar (Santa Clara rental portfolio)', contactKind:'call', contactLabel:'Priya Nandakumar', contactValue:'(555) 0108', notes:'', state:'done'}
+  ];
+}
+function demoNotifsSeed(){
+  const ago=h=>new Date(Date.now()-h*DEMO_HOUR).toISOString();
+  return [
+    {id:'demo-notif-1', type:'new_leads', tenantName:DEMO_NAME, title:'3 new sample leads', body:'Sample data: three new demo leads arrived for Demo Funding Co.', createdAt:ago(2), state:'unread', ref:''},
+    {id:'demo-notif-2', type:'system_update', tenantName:DEMO_NAME, title:'Welcome to the demo', body:'Everything in this demo is sample data. Nothing here is a real lead.', createdAt:ago(5), state:'unread', ref:''},
+    {id:'demo-notif-3', type:'list_deadline', tenantName:DEMO_NAME, title:'Sample call list', body:'Two sample leads are still waiting on the sample call list.', createdAt:ago(26), state:'read', ref:''}
+  ];
+}
+/* The one notice the demo's inert controls answer with: a shared
+   popup in the Contact popup's shape, closed by its Back button
+   or the ✕, like every other popup in the shell. */
+function demoNotice(text){
+  $('popupRoot').innerHTML=`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Demo">
+    <button class="xbtn" id="popupX" aria-label="Close">✕</button>
+    <h2>Demo</h2>
+    <div class="empty" style="padding:10px 4px">${esc(text)}</div>
+    <button class="bigbtn" id="popupBack" style="margin-top:14px">← Back</button></div></div>`;
+}
+/* Enter the demo from the login screen: no account, no token, no
+   fetch of any tenant data. The sample dataset is built fresh
+   (timestamps relative to now, so the feed's Hot and age labels
+   read the way a live board reads), browse state resets to the
+   defaults, and the demo home opens. */
+function enterDemo(){
+  state.demoMode=true;
+  state.tenant=DEMO_SLUG;
+  state.user=null;
+  state.tenants=[{tenant:DEMO_SLUG, name:DEMO_NAME, type:'opportunity'}];
+  DATA={};
+  DATA[DEMO_SLUG]={name:DEMO_NAME, version:'full', leads:demoRows().map(toLead)};
+  state.lists=demoListsSeed();
+  state.listsTenant=DEMO_SLUG;
+  state.demoNotifs=demoNotifsSeed();
+  state.notifItems=null;
+  state.notifUnread=state.demoNotifs.filter(n=>n.state==='unread').length;
+  state.notifTenant='all'; state.notifType='all'; state.notifView='active'; state.confirmReportId=null;
+  state.selected=null; state.oppView=null; state.county=null; state.lastSearch='';
+  state.feedStatus='all'; state.feedStrength='all'; state.feedType='all'; state.feedArea='all';
+  state.feedIndex=0; state.feedExpanded=false; state.feedErr=''; state.feedView='cards';
+  state.editListId=null; state.editItems=null; state.detailList=null; state.detailItems=[];
+  state.undoActions=[]; state.undoOpen=false;
+  go('home');
+}
+/* Exit demo: the whole mode is cleared (dataset, lists,
+   notifications, selection, browse state) and the login screen
+   returns, so a real sign-in afterwards starts from the same
+   clean state a cold load has. */
+function exitDemo(){
+  state.demoMode=false;
+  state.demoNotifs=null;
+  DATA=null;
+  state.tenant=null; state.tenants=[]; state.user=null;
+  state.selected=null; state.oppView=null; state.county=null; state.lastSearch='';
+  state.lists=null; state.listsTenant=null; state.editListId=null; state.editItems=null;
+  state.detailList=null; state.detailItems=[];
+  state.notifItems=null; state.notifUnread=0; state.notifFetchedUnread=null; state.confirmReportId=null;
+  state.undoActions=null; state.undoOpen=false;
+  closePopup();
+  go('login');
 }
 document.addEventListener('input',e=>{
   if(e.target.id==='searchInput'){state.lastSearch=e.target.value; render(); const si=$('searchInput'); if(si){si.focus(); si.setSelectionRange(si.value.length,si.value.length)}}
