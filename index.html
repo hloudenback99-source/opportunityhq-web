@@ -687,7 +687,34 @@ async function loadTenantData(slug){
       const sr=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/surface?tenant='+encodeURIComponent(slug));
       if(sr&&Array.isArray(sr.nav)) surface=sr;
     }catch(e){ surface=null; }
-    DATA[slug]={name:(entry&&entry.name)||meta.name, version:meta.version, leads:[], partner:r.profile||null, console:r.console||null, territory, surface};
+    /* Trucker queue probe (Mirror Increment 5, 2026-12-08): the
+       partner's trucker_lead pipeline items and his calibration
+       ratings. Only Regene's tenant carries queue items; for the
+       others the probe answers empty and nothing renders. Any
+       failure leaves both null: his Today screen then carries the
+       surface state line alone, never invented counts. */
+    let queue=null;
+    try{
+      const qr=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/pipeline?tenant='+encodeURIComponent(slug)+'&kind=trucker_lead');
+      if(qr&&Array.isArray(qr.items)&&qr.items.length) queue=qr;
+    }catch(e){ queue=null; }
+    let ratings=null;
+    try{
+      const rr=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/ratings?tenant='+encodeURIComponent(slug));
+      if(rr&&Array.isArray(rr.ratings)) ratings=rr.ratings;
+    }catch(e){ ratings=null; }
+    /* Help Desk probe (Mirror Increment 7, 2026-12-08): the
+       shared person-level journal has no partner reader wired
+       today, so this answers 501 and helpDesk stays null. Support
+       then renders booking and rules only, never an invented
+       balance. A future reader fills this object without a shell
+       change. */
+    let helpDesk=null;
+    try{
+      const hr=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/help-desk?tenant='+encodeURIComponent(slug));
+      if(hr&&typeof hr.balanceCredits==='number') helpDesk=hr;
+    }catch(e){ helpDesk=null; }
+    DATA[slug]={name:(entry&&entry.name)||meta.name, version:meta.version, leads:[], partner:r.profile||null, console:r.console||null, territory, surface, queue, ratings, helpDesk};
     return;
   }
   const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/leads?tenant='+encodeURIComponent(slug));
@@ -1453,9 +1480,11 @@ function vHome(){
     ${w.onHaydenWorks.length?`<h2 class="sect">Waiting on HaydenWorks (${w.onHaydenWorks.length})</h2><div class="rows">${w.onHaydenWorks.map(it=>waitRow(it,true)).join('')}</div>`:''}`:'';
     /* Onboarding card (spec §2.6): the packet steps with their
        states and blockers; the progress line is computed from
-       the steps themselves. The pilot line states the DEC-0086
-       rule until training is verified: the 30-day counter is
-       zero, and the card says why instead of implying a start. */
+       the steps themselves. The pilot line states the standing
+       rule (Hayden, Dec 8, 2026): the 30-day counter is zero
+       until the partner's engine is confirmed operational end
+       to end for their use, and the card says so instead of
+       implying a start. */
     const ob=s.onboarding||{steps:[],done:0,total:0};
     const stepWord={done:'Done',current:'Current',blocked:'Blocked',not_started:'Not started'};
     const stepRows=(ob.steps||[]).map(st=>{
@@ -1463,7 +1492,7 @@ function vHome(){
       return `<div class="row"><span>${esc(st.label)}${sub?`<br><span style="color:var(--muted);font-size:15px">${esc(sub)}</span>`:''}</span><b>${esc(stepWord[st.state]||'')}</b></div>`;
     }).join('');
     const training=(ob.steps||[]).find(st=>st.key==='training');
-    const pilotHtml=training&&training.state!=='done'?`<p class="consoleintro" style="margin:14px 0 0">30-day pilot: not started. The counter starts when Hayden verifies your training on the live HQ.</p>`:'';
+    const pilotHtml=!(training&&training.state==='done')?`<p class="consoleintro" style="margin:14px 0 0">30-day pilot: not started. The counter starts when your engine is confirmed operational end to end for your use.</p>`:'';
     const onboardHtml=ob.total?`<h2 class="sect">Onboarding</h2><p class="consoleintro">${ob.done} of ${ob.total} steps done</p><div class="rows">${stepRows}</div>${pilotHtml}`:'';
     /* Navigation (spec §2.1): exactly this tenant's map items, in
        map order, with building and gated items carrying their
@@ -1476,8 +1505,19 @@ function vHome(){
        console pattern: the day leads, the calibration state is
        the banner, and his name and lane sit under the title. */
     const titleHtml=s.homeScreen==='today'?`<h1 class="title">Today</h1><p class="consoleintro">${esc(name)}${laneLine?' · '+esc(laneLine):''}</p>`:`<h1 class="title">${esc(name)}</h1>${laneLine?`<p class="consoleintro">${esc(laneLine)}</p>`:''}`;
+    /* Today queue counts (Mirror Increment 5): computed from the
+       queue read model itself, never from a seeded line. The
+       calibration banner states the eligible total and how much
+       of it he has rated; Watch is never inside the total. */
+    let todayHtml='';
+    if(s.homeScreen==='today'&&v.queue&&v.queue.calibration){
+      const cal=v.queue.calibration;
+      const ratedSources=new Set((v.ratings||[]).map(r=>r.itemSourceId).filter(Boolean));
+      const rated=(v.queue.items||[]).filter(i=>i.evidence&&i.evidence.tierV3!=='watch'&&ratedSources.has(i.sourceId)).length;
+      todayHtml=`<div class="pstateline">Trucker Lead Queue: ${cal.total} captured · Calibration: ${rated} of ${cal.eligible} eligible rated · ${cal.eligible-rated} awaiting your rating · Watch: ${cal.watch} (counted separately)</div>`;
+    }
     panel(`${titleHtml}
-    ${stateHtml}${waitHtml}${onboardHtml}
+    ${stateHtml}${todayHtml}${waitHtml}${onboardHtml}
     <div class="stack" style="margin-top:22px">
       ${navHtml}
     </div>
@@ -1523,8 +1563,9 @@ const moneyText=n=>n==null?'':'$'+Number(n).toLocaleString('en-US');
 function territoryRowHtml(t){
   const place=t.place?(t.place.name||t.place.address):'';
   const area=[t.county,t.state].filter(Boolean).join(', ')||place;
-  const meta=[t.territoryId,area,t.strength?('Strength: '+t.strength):'',t.seatStatus?('Seat: '+t.seatStatus):'',t.partnerSelection||''].filter(Boolean).join(' · ');
-  return `<div class="row leadbtn"><span class="lt">${esc(t.name)}</span>${meta?`<span class="lm">${esc(meta)}</span>`:''}</div>`;
+  const meta=[t.territoryId,area,t.exception?'Pre-model record':(t.stage?('Stage: '+t.stage):''),t.strength?('Strength: '+t.strength):'',t.seatStatus?('Seat: '+t.seatStatus):'',t.partnerSelection||''].filter(Boolean).join(' · ');
+  const key=t.sourceId||t.territoryId||t.name;
+  return `<button class="row leadbtn" data-terr="${esc(key)}"><span class="lt">${esc(t.name)}</span>${meta?`<span class="lm">${esc(meta)}</span>`:''}</button>`;
 }
 function auctionRowHtml(a){
   const bid=a.bidCurrent!=null?('Current bid '+moneyText(a.bidCurrent)):a.bidStart!=null?('Opening bid '+moneyText(a.bidStart)):'';
@@ -1542,11 +1583,13 @@ function vTerritory(){
     return;
   }
   const strip=TERRITORY_STAGES.map(s=>`<span class="pipestep">${esc(s)}</span>`).join('');
+  const lockHtml=td.lockIn?`<div class="pstateline">Lock-in recorded: ${esc(td.lockIn.county||'')}${td.lockIn.industry?(' · '+esc(td.lockIn.industry)):''}${td.lockIn.recordedAt?(' · '+pDateText(td.lockIn.recordedAt)):''}</div>`:'';
   const groups=Object.entries(td.territoriesByStatus||{});
   const terrHtml=groups.length? groups.map(([status,rows])=>`<h2 class="sect">${esc(status)} (${rows.length})</h2><div class="rows">${rows.map(territoryRowHtml).join('')}</div>`).join('') : '<div class="empty">No territories yet.</div>';
   const auctions=(td.auctions||[]).length? `<h2 class="sect">Auctions</h2><div class="rows">${td.auctions.map(auctionRowHtml).join('')}</div>` : '';
   panel(`<h1 class="title">TerritoryHQ</h1>
   <div class="pipestrip">${strip}</div>
+  ${lockHtml}
   ${terrHtml}${auctions}`, corners('home'), true);
 }
 function vPartnerInsights(){
@@ -1557,12 +1600,17 @@ function vPartnerInsights(){
   }
   const c=td.counts||{};
   const crow=(label,val)=>`<div class="row"><span>${esc(label)}</span><b>${esc(String(val??0))}</b></div>`;
+  const sc2=td.stageCounts||{};
+  const entryN=(td.territories||[]).filter(t=>!t.exception&&(t.entryOfferFreshLeads!=null||t.entryOfferDemand)).length;
+  const stratN=(td.territories||[]).filter(t=>!t.exception&&(t.strategicFreshLeads!=null||t.strategicOpportunityDemand)).length;
+  const stageRows=TERRITORY_STAGES.filter(st=>(sc2[st]||0)>0).map(st=>crow('Stage: '+st, sc2[st])).join('');
+  const coverageRows=`${crow('Counties with Entry Offer evidence', entryN)}${crow('Counties with Strategic / Dual-Fit evidence', stratN)}`;
   const terrRows=(td.territories||[]).map(t=>{
     const meta=[t.status||'',t.strength||'',t.seatValueCurrent!=null?('Seat value '+moneyText(t.seatValueCurrent)):''].filter(Boolean).join(' · ');
     return `<div class="row leadbtn"><span class="lt">${esc(t.name)}</span>${meta?`<span class="lm">${esc(meta)}</span>`:''}</div>`;
   }).join('');
   panel(`<h1 class="title">Insights</h1>
-  <div class="rows">${crow('Territories',c.territories)}${crow('Auctions',c.auctions)}${crow('Active territories',c.activeTerritories)}${crow('Affiliates',c.affiliates)}</div>
+  <div class="rows">${crow('Territories',c.territories)}${crow('Auctions',c.auctions)}${crow('Active territories',c.activeTerritories)}${crow('Affiliates',c.affiliates)}${stageRows}${coverageRows}</div>
   <h2 class="sect">Territories</h2><div class="rows">${terrRows||'<div class="empty">No territories yet.</div>'}</div>
   <h2 class="sect">Auctions</h2><div class="rows">${(td.auctions||[]).map(auctionRowHtml).join('')||'<div class="empty">No auctions yet.</div>'}</div>
   <h2 class="sect">Affiliates</h2><div class="rows">${(td.affiliates||[]).map(affiliateRowHtml).join('')||'<div class="empty">No affiliates yet.</div>'}</div>`, corners('home'), true);
@@ -1572,6 +1620,578 @@ function vAffiliates(){
   const affs=td?(td.affiliates||[]):[];
   panel(`<h1 class="title">Affiliates</h1>
   <div class="rows">${affs.map(affiliateRowHtml).join('')||'<div class="empty">No affiliates yet.</div>'}</div>`, corners('home'), true);
+}
+/* County detail + lock-in (Mirror Increment 2, spec §3.1): the
+   full evidence set the kit requires, rendered from the synced
+   record alone. Demand counts that a source has not carried as
+   fields (Direct Requests and Property Triggers ride in the Lead
+   Mix Evidence text today) render from that text; separate count
+   rows appear only when the record carries the counts. The
+   lock-in is the partner's scope approval: it is offered on every
+   unlocked, non-exception county, states what it is before he
+   confirms, and records through POST /api/partner/actions, the
+   one audited write path. Once a lock-in is recorded it renders
+   as the record and no second lock-in is offered. The Escambia
+   exception record (R-3) renders flagged and carries no lock-in
+   control: it predates the territory model. */
+function territorySel(){
+  const td=territoryInfo();
+  if(!td||!state.tsel) return null;
+  return (td.territories||[]).find(t=>(t.sourceId||t.territoryId||t.name)===state.tsel)||null;
+}
+function evRow(label,val){
+  return val!=null&&val!==''?`<div class="row"><span>${esc(label)}</span><b>${esc(String(val))}</b></div>`:'';
+}
+function vTerritoryDetail(){
+  const td=territoryInfo();
+  const t=territorySel();
+  if(!td||!t){
+    panel(`<h1 class="title">County</h1><div class="empty">That county is not in your scanned set.</div>`, corners('territory'), true);
+    return;
+  }
+  const area=[t.county,t.state].filter(Boolean).join(', ');
+  const stageHtml=t.exception
+    ? `<div class="pstateline">Pre-model record. This seat predates the current territory model (Nov 23) and is flagged until Hayden rules on it. It counts in your scanned set and in no stage or coverage totals.</div>`
+    : (t.stage?`<p class="consoleintro">Stage: ${esc(t.stage)}</p>`:'');
+  const counts=(t.directRequests!=null||t.propertyTriggers!=null||t.totalScore!=null||t.confidence)
+    ? `${evRow('Direct Requests', t.directRequests)}${evRow('Property Triggers', t.propertyTriggers)}${evRow('Total score', t.totalScore)}${evRow('Confidence', t.confidence)}` : '';
+  const sources=(t.demandSources||[]).length?evRow('Demand sources', t.demandSources.join(', ')):'';
+  const evRows=[
+    evRow('County', area||t.name), evRow('Strength', t.strength), evRow('Added', pDateText(t.added)),
+    evRow('Seat status', t.seatStatus), evRow('Approval', t.approval),
+    evRow('Seat value start', t.seatValueStart!=null?moneyText(t.seatValueStart):null),
+    evRow('Seat value current', t.seatValueCurrent!=null?moneyText(t.seatValueCurrent):null),
+    evRow('Partner selection', t.partnerSelection), evRow('Partner decision date', pDateText(t.partnerDecisionDate)),
+    evRow('Entry Offer audience / need', t.entryOfferAudienceNeed), evRow('Entry Offer demand', t.entryOfferDemand),
+    evRow('Entry Offer fresh leads', t.entryOfferFreshLeads),
+    evRow('Strategic audience / need', t.strategicAudienceNeed), evRow('Strategic demand', t.strategicOpportunityDemand),
+    evRow('Strategic fresh leads', t.strategicFreshLeads),
+    counts, sources,
+    evRow('Strongest audience / buyer', t.strongestAudienceBuyer), evRow('Strongest product / service', t.strongestProductService),
+    evRow('Record updated', pDateText(t.updatedAt)),
+  ].join('');
+  const textRows=[
+    t.leadMixEvidence?`<h2 class="sect">Lead mix evidence</h2><p class="consoleintro">${esc(t.leadMixEvidence)}</p>`:'',
+    t.fitNotes?`<h2 class="sect">Fit notes</h2><p class="consoleintro">${esc(t.fitNotes)}</p>`:'',
+  ].join('');
+  let lockHtml='';
+  if(td.lockIn){
+    lockHtml=`<h2 class="sect">Lock-in</h2><div class="rows"><div class="row"><span>${esc(td.lockIn.county||'')}${td.lockIn.industry?(' · '+esc(td.lockIn.industry)):''}</span><b>${esc(td.lockIn.recordedAt?pDateText(td.lockIn.recordedAt):'Recorded')}</b></div></div>`;
+  } else if(!t.exception){
+    lockHtml=state.lockConfirm
+      ? `<h2 class="sect">Lock in ${esc(t.county||t.name)}</h2>
+         <p class="consoleintro">This is your scope approval. Locking in records ${esc(t.county||t.name)}${state.lockIndustry?(' for '+esc(state.lockIndustry)):''} as your one territory, dated today. Candidates and the demo build start from this record.</p>
+         ${state.lockErr?`<div class="err">${esc(state.lockErr)}</div>`:''}
+         <div class="stack"><button class="bigbtn primary" id="lockConfirmBtn">Confirm lock-in</button><button class="bigbtn" id="lockBackBtn">Back</button></div>`
+      : `<h2 class="sect">Lock in this county</h2>
+         <p class="consoleintro">One county, one industry. The lock-in is your scope approval and the trigger for candidates and the demo build.</p>
+         ${state.lockErr?`<div class="err">${esc(state.lockErr)}</div>`:''}
+         <input class="field" id="lockIndustry" type="text" placeholder="Industry (for example, Roofing)" aria-label="Industry" value="${esc(state.lockIndustry||'')}">
+         <div class="stack" style="margin-top:12px"><button class="bigbtn" id="lockStartBtn">Lock in ${esc(t.county||t.name)}</button></div>`;
+  }
+  panel(`<h1 class="title">${esc(t.name)}</h1>
+  ${stageHtml}
+  <div class="rows">${evRows}</div>
+  ${textRows}
+  ${lockHtml}`, corners('territory'), true);
+}
+async function submitLockIn(){
+  const t=territorySel();
+  const td=territoryInfo();
+  if(!t||!td) return;
+  const industry=(state.lockIndustry||'').trim();
+  state.lockErr='';
+  try{
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/actions',{method:'POST',headers:{'Idempotency-Key':crypto.randomUUID()},body:JSON.stringify({
+      tenant:state.tenant, kind:'lock_in', confirmed:true,
+      payload:{territorySourceId:t.sourceId||null, county:t.county||t.name, industry},
+    })});
+    if(r&&r.action){
+      td.lockIn={county:r.action.county, industry:r.action.industry, recordedAt:r.action.recordedAt};
+      state.lockConfirm=false;
+    }
+    render();
+  }catch(e){
+    state.lockErr=(e&&e.message&&/lock_in_exists/.test(e.message))?'A lock-in is already recorded for your HQ.':'The lock-in could not be recorded. Try again.';
+    render();
+  }
+}
+/* Candidates (Mirror Increment 2, spec §3.1, P-1): Tyler's
+   post-lock pipeline board. Until a lock-in is recorded the
+   screen renders the gate, never an empty board; after it, the
+   staged candidates grouped by stage, each card naming its next
+   action and owner. Residential service requests are demand
+   evidence only and never stage here (the sync leg enforces it). */
+async function loadCandidates(){
+  state.candidates=null; state.candidatesErr='';
+  try{
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/pipeline?tenant='+encodeURIComponent(state.tenant)+'&kind=sales_candidate');
+    state.candidates=r;
+  }catch(e){ state.candidatesErr='Candidates are not connected yet.'; }
+  if(state.screen==='candidates') render();
+}
+function vCandidates(){
+  const td=territoryInfo();
+  const lock=td?td.lockIn:null;
+  if(!lock){
+    panel(`<h1 class="title">Candidates</h1><div class="empty">Candidates are built after your lock-in. Record the lock-in from a county in TerritoryHQ; it is the trigger.</div>`, corners('home'), true);
+    return;
+  }
+  if(state.candidatesErr){
+    panel(`<h1 class="title">Candidates</h1><div class="empty">${esc(state.candidatesErr)}</div>`, corners('home'), true);
+    return;
+  }
+  const data=state.candidates;
+  if(!data){
+    panel(`<h1 class="title">Candidates</h1><div class="empty">Loading.</div>`, corners('home'), true);
+    return;
+  }
+  const groups=Object.entries(data.itemsByStage||{});
+  const html=groups.length?groups.map(([stage,rows])=>`<h2 class="sect">${esc(stage)} (${rows.length})</h2><div class="rows">${rows.map(candidateRowHtml).join('')}</div>`).join('')
+    : '<div class="empty">Your lock-in is recorded. Candidates are built from it; none are staged yet.</div>';
+  panel(`<h1 class="title">Candidates</h1>
+  <p class="consoleintro">Lock-in: ${esc(lock.county||'')}${lock.industry?(' · '+esc(lock.industry)):''}</p>
+  ${html}`, corners('home'), true);
+}
+/* Territory Map (Mirror Increment 3, spec §3.1, T-1/T-2/T-3):
+   the coverage map over the partner's scanned county set. The
+   denominator is the scanned set itself; each county renders its
+   derived coverage state, the coverage line names the basis in
+   plain language, and the Escambia exception is named in the
+   summary, never counted as covered. The watchlist is the one
+   control set: add from a dropdown of the unwatched counties in
+   the set, remove per row, both through the audited actions path.
+   A watched county's first demand signal lands in the alerts list
+   (recorded by the territory sync, one per county per scan
+   episode). No external map service is loaded: counties render as
+   a grid from the read model alone. */
+async function loadTerritoryMap(){
+  state.tmap=null; state.tmapErr='';
+  try{
+    state.tmap=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/territory-map?tenant='+encodeURIComponent(state.tenant));
+  }catch(e){ state.tmapErr='The territory map is not connected yet.'; }
+  if(state.screen==='territorymap') render();
+}
+async function watchlistAction(op, county, st){
+  try{
+    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/actions',{method:'POST',headers:{'Idempotency-Key':crypto.randomUUID()},body:JSON.stringify({
+      tenant:state.tenant, kind:'watchlist', payload:{op, county, state:st||''},
+    })});
+  }catch(e){ /* the reload below shows the recorded state either way */ }
+  loadTerritoryMap();
+}
+function vTerritoryMap(){
+  if(state.tmapErr){
+    panel(`<h1 class="title">Territory Map</h1><div class="empty">${esc(state.tmapErr)}</div>`, corners('home'), true);
+    return;
+  }
+  const m=state.tmap;
+  if(!m){
+    panel(`<h1 class="title">Territory Map</h1><div class="empty">Loading.</div>`, corners('home'), true);
+    return;
+  }
+  const stateWord={covered:'Covered',in_progress:'In progress',untouched:'Untouched',exception:'Pre-model record'};
+  const grid=(m.counties||[]).map(c=>{
+    const meta=[stateWord[c.countyState]||'', c.stage?('Stage: '+c.stage):'', c.heat!=null?('Signals: '+c.heat):''].filter(Boolean).join(' · ');
+    return `<button class="row leadbtn" data-terr="${esc(c.sourceId||c.name)}"><span class="lt">${esc(c.name)}</span>${meta?`<span class="lm">${esc(meta)}</span>`:''}</button>`;
+  }).join('');
+  const watched=new Set((m.watchlist||[]).map(w=>(w.county||'')+'|'+(w.state||'')));
+  const watchRows=(m.watchlist||[]).map(w=>`<div class="row"><span>${esc(w.county)}${w.state?(', '+esc(w.state)):''}</span><button class="feedbtn" data-watchremove="${esc(w.county)}" data-watchstate="${esc(w.state||'')}">Remove</button></div>`).join('');
+  const addable=(m.counties||[]).filter(c=>c.county&&!watched.has((c.county||'')+'|'+(c.state||'')));
+  const addHtml=addable.length?`<div class="stack" style="margin-top:12px"><select class="field" id="watchAddSel" aria-label="County to watch">${addable.map(c=>`<option value="${esc((c.county||'')+'|'+(c.state||''))}">${esc(c.county)}${c.state?(', '+esc(c.state)):''}</option>`).join('')}</select><button class="bigbtn" id="watchAddBtn">Watch this county</button></div>`:'';
+  const alerts=(m.alerts||[]).length?`<h2 class="sect">First signals</h2><div class="rows">${m.alerts.map(a=>`<div class="row"><span>${esc(a.county)}${a.state?(', '+esc(a.state)):''}</span><b>${esc(a.at?pDateText(a.at):'')}</b></div>`).join('')}</div>`:'';
+  panel(`<h1 class="title">Territory Map</h1>
+  <p class="consoleintro">${esc(m.summary||'')}</p>
+  <div class="rows">${grid||'<div class="empty">No counties in your scanned set yet.</div>'}</div>
+  ${alerts}
+  <h2 class="sect">Watchlist</h2>
+  <p class="consoleintro">A watched county alerts on its first demand signal, once per scan episode. Removing a watch stops later alerts.</p>
+  <div class="rows">${watchRows||'<div class="empty">No counties watched yet.</div>'}</div>
+  ${addHtml}`, corners('home'), true);
+}
+/* Austin surfaces (Mirror Increment 4, spec §3.2). His staging
+   sources are specifications, not databases, so the read model is
+   empty today and every screen renders its honest state: the
+   Discovery gate and empty list, the Demo Leads proposal mode,
+   the Handoffs empty stages. The county pick is real: it records
+   through the audited actions path with the same confirmation
+   discipline as Tyler's lock-in, because the pick IS his scope
+   approval. The recorded pick is read back from his own action
+   records, never from a synced field. */
+async function loadPartnerActions(){
+  state.pactions=null;
+  try{
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/actions?tenant='+encodeURIComponent(state.tenant));
+    state.pactions=r.actions||[];
+  }catch(e){ state.pactions=null; }
+}
+async function loadPipelineKind(kind){
+  state.pipe=state.pipe||{};
+  try{
+    state.pipe[kind]=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/pipeline?tenant='+encodeURIComponent(state.tenant)+'&kind='+encodeURIComponent(kind));
+  }catch(e){ state.pipe[kind]=null; }
+}
+function countyPick(){
+  return (state.pactions||[]).find(a=>a.kind==='county_pick')||null;
+}
+function pickBannerHtml(){
+  const pick=countyPick();
+  return pick?`<div class="pstateline">County pick recorded: ${esc(pick.county||'')}${pick.state?(', '+esc(pick.state)):''}${pick.recordedAt?(' · '+pDateText(pick.recordedAt)):''}. This is your scope approval of record.</div>`:'';
+}
+function vDiscovery(){
+  const pick=countyPick();
+  const data=state.pipe?state.pipe.county_candidate:undefined;
+  let body='';
+  if(data===undefined||data===null&&state.pactions===null){
+    body='<div class="empty">Loading.</div>';
+  } else if(!data){
+    body='<div class="empty">Territory Discovery is not connected yet.</div>';
+  } else {
+    const items=data.items||[];
+    const confirmHtml=state.pickConfirm?`<div class="pstateline">This is your scope approval. Picking ${esc(state.pickConfirm.county)}${state.pickConfirm.state?(', '+esc(state.pickConfirm.state)):''} records it as your one county, dated today. Demo Leads opens on this pick.</div>
+      ${state.pickErr?`<div class="err">${esc(state.pickErr)}</div>`:''}
+      <div class="stack"><button class="bigbtn primary" id="pickConfirmBtn">Confirm county pick</button><button class="bigbtn" id="pickBackBtn">Back</button></div>`:'';
+    const rows=items.map(it=>{
+      const ev=it.evidence||{};
+      const meta=[ev.evidenceDate?('Evidence '+pDateText(ev.evidenceDate)):'', ev.evidence||''].filter(Boolean).join(' · ');
+      const pickBtn=!pick?`<button class="feedbtn" data-pick="${esc((ev.county||it.title))}" data-pickstate="${esc(ev.state||'')}">Pick this county</button>`:'';
+      return `<div class="row leadbtn"><span class="lt">${esc(it.title)}</span>${meta?`<span class="lm">${esc(meta)}</span>`:''}${pickBtn}</div>`;
+    }).join('');
+    body=`${confirmHtml}<div class="rows">${rows||'<div class="empty">No county candidates have landed yet. Discovery proposals appear here, ranked with dated evidence.</div>'}</div>`;
+  }
+  panel(`<h1 class="title">Territory Discovery</h1>
+  ${pick?pickBannerHtml():'<p class="consoleintro">Proposal mode: no county selected yet. Your county pick is your scope approval, and it is yours to make.</p>'}
+  ${body}`, corners('home'), true);
+}
+async function submitCountyPick(){
+  const pc=state.pickConfirm;
+  if(!pc) return;
+  state.pickErr='';
+  try{
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/actions',{method:'POST',headers:{'Idempotency-Key':crypto.randomUUID()},body:JSON.stringify({
+      tenant:state.tenant, kind:'county_pick', confirmed:true,
+      payload:{county:pc.county, state:pc.state},
+    })});
+    if(r&&r.action){
+      state.pactions=[r.action, ...(state.pactions||[])];
+      state.pickConfirm=null;
+    }
+    render();
+  }catch(e){
+    state.pickErr=(e&&e.message&&/county_pick_exists/.test(e.message))?'A county pick is already recorded for your HQ.':'The pick could not be recorded. Try again.';
+    render();
+  }
+}
+function leadCardHtml(it){
+  const owner=it.nextActionOwner==='partner'?'You':it.nextActionOwner==='haydenworks'?'HaydenWorks':'';
+  const meta=[it.nextAction?('Next: '+it.nextAction):'', owner].filter(Boolean).join(' · ');
+  return `<div class="row leadbtn"><span class="lt">${esc(it.title)}</span>${meta?`<span class="lm">${esc(meta)}</span>`:''}<button class="feedbtn" data-materials="${esc(it.stage||'')}">Materials</button></div>`;
+}
+function vDemoLeads(){
+  const pick=countyPick();
+  const data=state.pipe?state.pipe.operator_lead:undefined;
+  let body='';
+  if(data===undefined){
+    body='<div class="empty">Loading.</div>';
+  } else if(!data){
+    body='<div class="empty">Demo Leads is not connected yet.</div>';
+  } else {
+    const items=data.items||[];
+    const ops=items.filter(i=>i.classification==='operator');
+    const house=items.filter(i=>i.classification==='household');
+    const uncl=items.filter(i=>i.classification!=='operator'&&i.classification!=='household'&&i.classification!=='borrower');
+    body=`<h2 class="sect">Operator opportunities</h2><div class="rows">${ops.map(leadCardHtml).join('')||'<div class="empty">No operator opportunities staged yet.</div>'}</div>
+    <h2 class="sect">Household records</h2><p class="consoleintro">Household records are people, not prospects: they carry no sales track and no outreach actions, and they never mix with the operator board.</p><div class="rows">${house.map(leadCardHtml).join('')||'<div class="empty">No household records staged yet.</div>'}</div>
+    ${uncl.length?`<h2 class="sect">Not yet classified</h2><div class="rows">${uncl.map(leadCardHtml).join('')}</div>`:''}`;
+  }
+  panel(`<h1 class="title">Demo Leads &amp; Opportunities</h1>
+  ${pick?pickBannerHtml():'<p class="consoleintro">Proposal mode: this board works in proposal mode until your county pick lands in Territory Discovery. The pick is your scope approval.</p>'}
+  ${body}`, corners('home'), true);
+}
+const HANDOFF_STAGES=['Discovery Brief','Founder Consultation','Founder-Approved Proposal','Client Transfer'];
+function vHandoffs(){
+  const data=state.pipe?state.pipe.handoff:undefined;
+  let body='';
+  if(data===undefined){
+    body='<div class="empty">Loading.</div>';
+  } else if(!data){
+    body='<div class="empty">Handoffs are not connected yet.</div>';
+  } else {
+    const items=data.items||[];
+    body=items.length?HANDOFF_STAGES.map(st=>{
+      const rows=items.filter(i=>i.stage===st);
+      return rows.length?`<h2 class="sect">${esc(st)}</h2><div class="rows">${rows.map(leadCardHtml).join('')}</div>`:'';
+    }).join(''):'<div class="empty">Handoffs start with a qualified operator from Demo Leads. None are in motion yet.</div>';
+  }
+  panel(`<h1 class="title">Clients &amp; Operator Handoffs</h1>
+  <p class="consoleintro">Four stages: discovery brief, founder consultation, founder-approved proposal, client transfer. Nothing here prices, promises, or books: the founder approves every proposal.</p>
+  ${body}`, corners('home'), true);
+}
+/* Regene's queue surfaces (Mirror Increment 5, spec §3.4).
+   CAPTURE-ONLY, enforced by construction: no control on any of
+   these screens sends, messages, books, or promises anything.
+   The queue is the scanner's capture; Regene's one write is his
+   calibration rating, through the audited actions path. First
+   touch has not opened (register R-4): there is no first-touch
+   control anywhere in his tenant, and these views render none. */
+const TIER_LABELS={core:'Core',expanded:'Expanded',watch:'Watch',untagged:'Tier not recorded'};
+const RATING_LABELS={strong_fit:'Strong fit',fit:'Fit',not_fit:'Not fit',unsure:'Unsure'};
+function queueInfo(){ const v=info(); return v&&v.queue?v.queue:null; }
+function ratingOf(item){
+  const v=info();
+  return ((v&&v.ratings)||[]).find(r=>r.itemSourceId===item.sourceId)||null;
+}
+function queueCardHtml(it){
+  const ev=it.evidence||{};
+  const meta=[TIER_LABELS[ev.tierV3]||'Tier not recorded', ev.location||'', it.nextAction?('Next: '+it.nextAction):''].filter(Boolean).join(' · ');
+  return `<button class="row leadbtn" data-qlead="${esc(it.sourceId||it.id)}"><span class="lt">${esc(it.title)}</span>${meta?`<span class="lm">${esc(meta)}</span>`:''}</button>`;
+}
+function vQueue(){
+  const q=queueInfo();
+  if(!q){
+    panel(`<h1 class="title">Trucker Lead Queue</h1><div class="empty">Your queue is not connected yet. The scanner's captured leads will appear here.</div>`, corners('home'), true);
+    return;
+  }
+  const groups=Object.entries(q.itemsByStage||{});
+  const html=groups.length?groups.map(([stage,rows])=>`<h2 class="sect">${esc(stage)} (${rows.length})</h2><div class="rows">${rows.map(queueCardHtml).join('')}</div>`).join('')
+    : '<div class="empty">No leads captured yet.</div>';
+  panel(`<h1 class="title">Trucker Lead Queue</h1>
+  <p class="consoleintro">Captured by your scanner. Nothing sends from here: first touch has not opened, and your ratings in Calibration are the next step.</p>
+  ${html}`, corners('home'), true);
+}
+function queueSel(){
+  const q=queueInfo();
+  if(!q||!state.qsel) return null;
+  return (q.items||[]).find(i=>(i.sourceId||i.id)===state.qsel)||null;
+}
+function vQueueDetail(){
+  const it=queueSel();
+  if(!it){
+    panel(`<h1 class="title">Lead</h1><div class="empty">That lead is not in your queue.</div>`, corners('queue'), true);
+    return;
+  }
+  const ev=it.evidence||{};
+  const ct=it.contact||{};
+  const rating=ratingOf(it);
+  const rows=[
+    evRow('Tier (Scanner Spec v3)', TIER_LABELS[ev.tierV3]||'Tier not recorded'),
+    evRow('Status', it.stage), evRow('Location', ev.location), evRow('Group', ev.groupName),
+    evRow('Signal', ev.exactSignal), evRow('Signal 2 type', ev.signal2Type),
+    evRow('Capital clues', ev.capitalClues), evRow('Timeline clues', ev.timelineClues),
+    evRow('Route guess', ev.routeGuess), evRow('Your rating', rating?(RATING_LABELS[rating.rating]||rating.rating):null),
+  ].join('');
+  panel(`<h1 class="title">${esc(it.title)}</h1>
+  ${it.nextAction?`<p class="consoleintro">Next: ${esc(it.nextAction)}</p>`:''}
+  <div class="rows">${rows}</div>
+  <h2 class="sect">Contact</h2>
+  <div class="rows">${evRow('Profile', ct.profileUrl)}${evRow('Post', ct.postUrl)||'<div class="empty">No contact route captured for this lead yet.</div>'}</div>
+  <div class="stack" style="margin-top:16px"><button class="bigbtn" data-pnav="calibration">Rate this lead in Calibration</button><button class="bigbtn" data-materials="${esc(it.stage||'')}">Materials</button></div>`, corners('queue'), true);
+}
+function vCalibration(){
+  const q=queueInfo();
+  if(!q||!q.calibration){
+    panel(`<h1 class="title">Calibration</h1><div class="empty">Calibration opens when your queue is connected.</div>`, corners('home'), true);
+    return;
+  }
+  const cal=q.calibration;
+  const items=q.items||[];
+  const eligible=items.filter(i=>(i.evidence||{}).tierV3!=='watch');
+  const watch=items.filter(i=>(i.evidence||{}).tierV3==='watch');
+  const ratedCount=eligible.filter(i=>ratingOf(i)).length;
+  const crow=(label,val)=>`<div class="row"><span>${esc(label)}</span><b>${esc(String(val))}</b></div>`;
+  const rateRow=(it)=>{
+    const ev=it.evidence||{};
+    const rating=ratingOf(it);
+    const selId='rate-'+(it.sourceId||it.id);
+    const opts=['', 'strong_fit','fit','not_fit','unsure'].map(v=>`<option value="${v}"${rating&&rating.rating===v?' selected':''}>${v?(RATING_LABELS[v]):'Choose a rating'}</option>`).join('');
+    return `<div class="row"><span>${esc(it.title)} · ${esc(TIER_LABELS[ev.tierV3]||'Tier not recorded')}${rating?(' · Rated: '+esc(RATING_LABELS[rating.rating]||rating.rating)):''}</span><span><select class="field" id="${esc(selId)}" aria-label="Rating for ${esc(it.title)}">${opts}</select> <button class="feedbtn" data-rate="${esc(it.sourceId||it.id)}">Save rating</button></span></div>`;
+  };
+  panel(`<h1 class="title">Calibration</h1>
+  <p class="consoleintro">The gate is reached. Rating the qualifying set is the next step, and it is yours: your ratings decide what the lane works first. Nothing sends from here.</p>
+  <div class="rows">${crow('Eligible for calibration', cal.eligible)}${crow('Core', cal.core)}${crow('Expanded', cal.expanded)}${crow('Tier not recorded (pre-v3 captures)', cal.untagged)}${crow('Rated', ratedCount)}${crow('Awaiting your rating', cal.eligible-ratedCount)}</div>
+  <h2 class="sect">Rate the qualifying set</h2>
+  <div class="rows">${eligible.map(rateRow).join('')||'<div class="empty">No eligible leads yet.</div>'}</div>
+  <h2 class="sect">Watch (${cal.watch})</h2>
+  <p class="consoleintro">Watch records are strain only, with no exit stated. They never count toward the calibration total and carry no rating.</p>
+  <div class="rows">${watch.map(it=>`<div class="row"><span>${esc(it.title)}</span><b>Watch</b></div>`).join('')||'<div class="empty">No Watch records.</div>'}</div>`, corners('home'), true);
+}
+async function submitRating(sourceId){
+  const sel=$('rate-'+sourceId);
+  const rating=sel?sel.value:'';
+  if(!rating) return;
+  try{
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/actions',{method:'POST',headers:{'Idempotency-Key':crypto.randomUUID()},body:JSON.stringify({
+      tenant:state.tenant, kind:'rating', payload:{itemSourceId:sourceId, rating},
+    })});
+    if(r&&r.action){
+      const v=info();
+      if(v){ v.ratings=[{itemId:null, itemSourceId:sourceId, rating, note:null, ratedAt:r.action.recordedAt}, ...((v.ratings||[]).filter(x=>x.itemSourceId!==sourceId))]; }
+    }
+  }catch(e){ /* the re-render shows the recorded state either way */ }
+  render();
+}
+/* Asset Bank + materials drawer (Mirror Increment 7, 2026-12-08,
+   P-3): the partner's curated delivered assets, grouped by the
+   manifest itself and filtered by two dropdowns (stage and type).
+   A pipeline card's Materials button opens this same screen with
+   the stage filter preset to the card's stage: the drawer is this
+   screen, not a second store. Preview text renders in place; no
+   asset carries an external destination. */
+const ASSET_KIND_LABELS={kit:'Kit',sales:'Sales',lane_reference:'Lane reference',brand:'Brand',outreach:'Outreach'};
+async function loadPartnerAssets(){
+  state.assets=null; state.assetsErr='';
+  try{
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/assets?tenant='+encodeURIComponent(state.tenant));
+    state.assets=r.assets||[];
+  }catch(e){ state.assetsErr='Asset Bank is not connected yet.'; }
+  if(state.screen==='assets') render();
+}
+function openMaterials(stage){
+  state.assetStage=stage||'all'; state.assetType='all';
+  loadPartnerAssets(); go('assets');
+}
+function vAssets(){
+  let body='';
+  if(state.assetsErr){
+    body=`<div class="empty">${esc(state.assetsErr)}</div>`;
+  } else if(!state.assets){
+    body='<div class="empty">Loading.</div>';
+  } else if(!state.assets.length){
+    body='<div class="empty">No delivered assets are in your Asset Bank yet. Only assets actually delivered to you are listed here.</div>';
+  } else {
+    const stages=[...new Set(state.assets.map(a=>a.stage).filter(Boolean))];
+    const kinds=[...new Set(state.assets.map(a=>a.kind).filter(Boolean))];
+    const stageSel=state.assetStage||'all';
+    const typeSel=state.assetType||'all';
+    const stageOpts=[['all','All stages'],...stages.map(x=>[x,x])].map(([v,l])=>`<option value="${esc(v)}"${stageSel===v?' selected':''}>${esc(l)}</option>`).join('');
+    const typeOpts=[['all','All types'],...kinds.map(x=>[x,ASSET_KIND_LABELS[x]||x])].map(([v,l])=>`<option value="${esc(v)}"${typeSel===v?' selected':''}>${esc(l)}</option>`).join('');
+    const shown=state.assets.filter(a=>(stageSel==='all'||a.stage===stageSel)&&(typeSel==='all'||a.kind===typeSel));
+    const rows=shown.map(a=>{
+      const meta=[ASSET_KIND_LABELS[a.kind]||a.kind, a.stage||'', a.type||'', a.deliveredAt?('Delivered '+pDateText(a.deliveredAt)):''].filter(Boolean).join(' · ');
+      return `<div class="row" style="flex-direction:column;align-items:stretch;gap:6px"><span style="font-size:17px;font-weight:650">${esc(a.title)}</span><span style="font-size:14px;color:var(--muted)">${esc(meta)}</span>${a.preview?`<span style="font-size:15px">${esc(a.preview)}</span>`:''}</div>`;
+    }).join('');
+    body=`<div class="notiffilters"><select class="field notifselect" id="assetStageSel" aria-label="Stage filter">${stageOpts}</select><select class="field notifselect" id="assetTypeSel" aria-label="Type filter">${typeOpts}</select></div>
+    <div class="rows">${rows||'<div class="empty">No assets match that stage and type.</div>'}</div>`;
+  }
+  panel(`<h1 class="title">Asset Bank</h1>
+  <p class="consoleintro">Your delivered materials, in one place. Only assets actually delivered to you are listed.</p>
+  ${body}`, corners('home'), true);
+}
+/* Michael's structure screens + Regene's Ledger and Reference
+   (Mirror Increment 6, spec §3.3 and §3.4). Michael's engine is
+   not built and no mappers exist for his inventories, so his
+   screens render structure with honest not-built states from
+   empty read models. His two lead inventories are strictly
+   separate screens over separate filters: no combined view
+   exists anywhere. Asset Foundry renders only assets carrying a
+   recorded individual written clearance from Hayden; none
+   exist, and PMFI appears nowhere on that screen. His Territory
+   Selection control stays unrendered (his onboarding step stays
+   not started) and no territory control renders here. */
+function inventoryItems(lane){
+  const data=state.pipe?state.pipe.inventory_lead:undefined;
+  if(!data) return null;
+  return (data.items||[]).filter(i=>(i.evidence||{}).lane===lane);
+}
+function vGatorLeads(){
+  const items=inventoryItems('gator');
+  const body=items===null?'<div class="empty">Loading.</div>'
+    : items.length?`<div class="rows">${items.map(leadCardHtml).join('')}</div>`
+    : '<div class="empty">No Gator Community leads yet. This inventory fills when your engine is built: your Master Assistant and Discovery seats come first, then scanning starts.</div>';
+  panel(`<h1 class="title">Gator Community Leads</h1>
+  <p class="consoleintro">Borrower-side leads from the Gator community. This inventory is strictly separate from your Independent PML Leads.</p>
+  ${body}`, corners('home'), true);
+}
+function vPmlLeads(){
+  const items=inventoryItems('pml');
+  const body=items===null?'<div class="empty">Loading.</div>'
+    : items.length?`<div class="rows">${items.map(leadCardHtml).join('')}</div>`
+    : '<div class="empty">No Independent PML leads yet. This inventory fills when your engine is built, independently of the Gator Community inventory.</div>';
+  panel(`<h1 class="title">Independent PML Leads</h1>
+  <p class="consoleintro">Lender-side leads outside the Gator community. This inventory is strictly separate from your Gator Community Leads.</p>
+  ${body}`, corners('home'), true);
+}
+function vAssetFoundry(){
+  const data=state.pipe?state.pipe.inventory_lead:undefined;
+  const cleared=data?(data.items||[]).filter(i=>(i.evidence||{}).lane==='asset_foundry'&&(i.evidence||{}).clearance):null;
+  const body=cleared===null?'<div class="empty">Loading.</div>'
+    : cleared.length?`<div class="rows">${cleared.map(leadCardHtml).join('')}</div>`
+    : '<div class="empty">No assets cleared for display. An asset appears here only when Hayden clears it individually, in writing.</div>';
+  panel(`<h1 class="title">Asset Foundry</h1>
+  <p class="consoleintro">Cleared assets only. Nothing is listed here by default, and nothing is offered or priced here.</p>
+  ${body}`, corners('home'), true);
+}
+function vMichaelClients(){
+  const data=state.pipe?state.pipe.handoff:undefined;
+  const body=data===undefined?'<div class="empty">Loading.</div>'
+    : !data?'<div class="empty">Clients &amp; Consultations is not connected yet.</div>'
+    : (data.items||[]).length?`<div class="rows">${(data.items||[]).map(leadCardHtml).join('')}</div>`
+    : '<div class="empty">No client or consultation records yet. This surface fills when your engine is built and your first consultations land.</div>';
+  panel(`<h1 class="title">Clients &amp; Consultations</h1>
+  ${body}`, corners('home'), true);
+}
+/* Regene's Ledger: the touch store holds only events dated on
+   or after first-touch authorization; none exist, so the honest
+   state renders. Build-era scaffolding rows are never in this
+   store and never presented. */
+async function loadTouchEvents(){
+  state.touches=null; state.touchesErr='';
+  try{
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/touch-events?tenant='+encodeURIComponent(state.tenant));
+    state.touches=r.events||[];
+  }catch(e){ state.touchesErr='The ledger is not connected yet.'; }
+  if(state.screen==='ledger') render();
+}
+function vLedger(){
+  let body='';
+  if(state.touchesErr){
+    body=`<div class="empty">${esc(state.touchesErr)}</div>`;
+  } else if(!state.touches){
+    body='<div class="empty">Loading.</div>';
+  } else if(!state.touches.length){
+    body='<div class="empty">No touches yet. This ledger starts when first touch opens.</div>';
+  } else {
+    body=`<div class="rows">${state.touches.map(ev=>`<div class="row"><span>${esc(ev.driverName||'Driver')}${ev.summary?(' · '+esc(ev.summary)):''}</span><b>${esc(ev.occurredAt?pDateText(ev.occurredAt):'')}</b></div>`).join('')}</div>`;
+  }
+  panel(`<h1 class="title">Touch and Conversation Ledger</h1>
+  <p class="consoleintro">Every touch and conversation in this lane, once first touch opens. Read-only.</p>
+  ${body}`, corners('home'), true);
+}
+/* Regene's Reference: the filed Playbook and Lane Policy,
+   rendered in place with their dates, switched by a dropdown.
+   The banner carries the current standing state where the filed
+   rules and the standing model differ (R-4). */
+async function loadReference(){
+  state.refdocs=null; state.refErr='';
+  try{
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/reference?tenant='+encodeURIComponent(state.tenant));
+    state.refdocs=r.documents||[];
+    if(state.refdocs.length&&!state.refdocs.some(d=>d.key===state.refSel)) state.refSel=state.refdocs[0].key;
+  }catch(e){ state.refErr='Reference is not connected yet.'; }
+  if(state.screen==='reference') render();
+}
+function vReference(){
+  let body='';
+  if(state.refErr){
+    body=`<div class="empty">${esc(state.refErr)}</div>`;
+  } else if(!state.refdocs){
+    body='<div class="empty">Loading.</div>';
+  } else if(!state.refdocs.length){
+    body='<div class="empty">No reference documents filed yet.</div>';
+  } else {
+    const doc=state.refdocs.find(d=>d.key===state.refSel)||state.refdocs[0];
+    const sel=`<select class="field" id="refDocSel" aria-label="Reference document">${state.refdocs.map(d=>`<option value="${esc(d.key)}"${d.key===doc.key?' selected':''}>${esc(d.title)}</option>`).join('')}</select>`;
+    const sections=(doc.sections||[]).map(sec=>`<h2 class="sect">${esc(sec.heading||'')}</h2><p class="consoleintro" style="white-space:pre-line">${esc(sec.body||'')}</p>`).join('');
+    body=`${sel}<p class="consoleintro" style="margin-top:12px">${esc(doc.title)} · Filed ${esc(doc.filedAt?pDateText(doc.filedAt):'date not recorded')} · Read-only</p>${sections}`;
+  }
+  panel(`<h1 class="title">Reference</h1>
+  <div class="pstateline">Standing state today: capture-only. Nothing sends until Hayden rules on first touch. The filed documents below are reference, with their dates.</div>
+  ${body}`, corners('home'), true);
+}
+function candidateRowHtml(it){
+  const owner=it.nextActionOwner==='partner'?'You':it.nextActionOwner==='haydenworks'?'HaydenWorks':'';
+  const meta=[it.nextAction?('Next: '+it.nextAction):'', owner].filter(Boolean).join(' · ');
+  return `<div class="row leadbtn"><span class="lt">${esc(it.title)}</span>${meta?`<span class="lm">${esc(meta)}</span>`:''}<button class="feedbtn" data-materials="${esc(it.stage||'')}">Materials</button></div>`;
 }
 /* Partner surface screens (Mirror Increment 1, 2026-12-08).
    partnerItem resolves a surface item key against the SIGNED-IN
@@ -1600,6 +2220,18 @@ function openPartnerItem(key){
   if(item.screen==='profile') return go('pprofile');
   if(item.screen==='engine') return go('pengine');
   if(item.screen==='territory') return go('territory');
+  if(item.screen==='candidates'){ state.candidates=null; loadCandidates(); return go('candidates'); }
+  if(item.screen==='territorymap'){ loadTerritoryMap(); return go('territorymap'); }
+  if(item.screen==='discovery'){ state.pickConfirm=null; state.pickErr=''; loadPartnerActions(); loadPipelineKind('county_candidate').then(()=>{ if(state.screen==='discovery') render(); }); return go('discovery'); }
+  if(item.screen==='demoleads'){ loadPartnerActions(); loadPipelineKind('operator_lead').then(()=>{ if(state.screen==='demoleads') render(); }); return go('demoleads'); }
+  if(item.screen==='handoffs'){ loadPipelineKind('handoff').then(()=>{ if(state.screen==='handoffs') render(); }); return go('handoffs'); }
+  if(item.screen==='queue') return go('queue');
+  if(item.screen==='calibration') return go('calibration');
+  if(item.screen==='ledger'){ loadTouchEvents(); return go('ledger'); }
+  if(item.screen==='reference'){ loadReference(); return go('reference'); }
+  if(item.screen==='gatorleads'||item.screen==='pmlleads'||item.screen==='assetfoundry'){ loadPipelineKind('inventory_lead').then(()=>{ if(['gatorleads','pmlleads','assetfoundry'].includes(state.screen)) render(); }); return go(item.screen); }
+  if(item.screen==='clients'){ loadPipelineKind('handoff').then(()=>{ if(state.screen==='clients') render(); }); return go('clients'); }
+  if(item.screen==='assets'){ state.assetStage='all'; state.assetType='all'; loadPartnerAssets(); return go('assets'); }
   if(item.screen==='pinsights') return go('pinsights');
   if(item.screen==='affiliates') return go('affiliates');
   if(item.screen==='home'||item.screen==='today') return go('home');
@@ -1632,14 +2264,12 @@ function vPartnerProfile(){
 }
 /* Your Engine (spec §2.3): read-only leg status from the
    partner_engine_status read model — states from dated
-   operational sources, never the registry AI fields. The map
-   visualization is a later increment; until then the screen is
-   this status list under the surface item's own framing line,
-   with any blocked onboarding step named as the blocker. No
-   input exists on this screen: commands stay in the partner's
-   Master Assistant conversation. A tenant whose engine is not
-   built (Michael) renders exactly that: every leg at Not built
-   or Not started, and no map. */
+   operational sources, never the registry AI fields. Mirror
+   Increment 8 upgrades Tyler, Austin, and Regene to the
+   engine-map pattern; Michael keeps this status-list form
+   because his engine is not built and no engine events exist.
+   No input exists on this screen: commands stay in the partner's
+   Master Assistant conversation. */
 function vPartnerEngine(){
   const v=info();
   const s=v.surface;
@@ -1650,10 +2280,42 @@ function vPartnerEngine(){
     const sub=[l.lastReceiptSummary||'', l.source?('Source: '+l.source+(l.asOf?' · '+pDateText(l.asOf):'')):''].filter(Boolean).join(' — ');
     return `<div class="row"><span>${esc(l.label)}${sub?`<br><span style="color:var(--muted);font-size:15px">${esc(sub)}</span>`:''}</span><b>${esc(l.stateLabel)}</b></div>`;
   }).join('');
-  panel(`<h1 class="title">Your Engine</h1>
+  /* Michael keeps the status-list form (Mirror Increment 8): his
+     engine is not built and no engine events exist, so there is
+     no map to draw. The other three partners get the engine-map
+     pattern from the OpportunityHQ AI Engine screen: one card per
+     leg, state first, receipt freshness under it. The cards render
+     the partner_engine_status read model only: Tyler's Muse leg
+     reads in progress (account created, setup unconfirmed),
+     Austin's reads not started, and Regene's reads live with its
+     last receipt time and the capture-only rule stated on the
+     card. Nothing here fetches or shows another partner's engine. */
+  if(state.tenant==='michael'||!legs.length){
+    panel(`<h1 class="title">Your Engine</h1>
   ${item&&item.detail?`<p class="consoleintro">${esc(item.detail)}</p>`:''}
   ${blocked?`<div class="pstateline">Blocker: ${esc(blocked.blocker||blocked.label)}${blocked.blockerOwner==='haydenworks'?' — with HaydenWorks':''}</div>`:''}
   <div class="rows">${legRows||'<div class="empty">No engine status has been recorded yet.</div>'}</div>
+  <p class="consoleintro" style="margin:16px 0 0">Read-only. Commands stay in your Master Assistant conversation.</p>`, corners('home'), true);
+    return;
+  }
+  const snapshotAt=s&&s.engine?s.engine.snapshotAt:null;
+  const fresh=snapshotAt?`Status snapshot ${pDateText(snapshotAt)}${engAge(snapshotAt)?' · '+engAge(snapshotAt):''}`:'';
+  const cards=legs.map(l=>{
+    const noteParts=[l.lastReceiptSummary||'', l.source?('Source: '+l.source+(l.asOf?' · '+pDateText(l.asOf):'')):''];
+    if(state.tenant==='regene'&&l.leg==='claude') noteParts.push('Capture-only: this leg captures and stages. Nothing sends.');
+    const note=noteParts.filter(Boolean).join(' — ');
+    const receiptAge=l.lastReceiptAt?engAge(l.lastReceiptAt):'';
+    return `<div class="engleg" data-leg="${esc(l.leg)}" data-state="${esc(l.state)}">
+      <div class="enghead"><span class="engname">${esc(l.label)}</span><span class="engstate">${esc(l.stateLabel)}</span></div>
+      ${note?`<div class="engnote">${esc(note)}</div>`:''}
+      ${receiptAge?`<div class="engage">Last receipt ${esc(receiptAge)}</div>`:''}
+    </div>`;
+  }).join('');
+  panel(`<h1 class="title">Your Engine</h1>
+  ${item&&item.detail?`<p class="consoleintro">${esc(item.detail)}</p>`:''}
+  ${blocked?`<div class="pstateline">Blocker: ${esc(blocked.blocker||blocked.label)}${blocked.blockerOwner==='haydenworks'?' — with HaydenWorks':''}</div>`:''}
+  ${fresh?`<p class="engfresh">${esc(fresh)}</p>`:''}
+  <div class="englegs">${cards}</div>
   <p class="consoleintro" style="margin:16px 0 0">Read-only. Commands stay in your Master Assistant conversation.</p>`, corners('home'), true);
 }
 /* Building / gated surface shell: a screen that exists in the
@@ -2587,8 +3249,17 @@ function vHelp(){
      loadPastRequests fills in below. The Report button beside the
      booking door (2026-12-08) opens the shared bug form, the same
      one the cluster's Report button opens next to the Concierge. */
+  const partnerHelpDesk=tenantEntry(state.tenant)?.type==='partner'?(()=>{
+    const hd=info()?info().helpDesk:null;
+    const balance=hd?`<div class="row"><span>Credit balance</span><b>${esc(String(hd.balanceCredits))} credits</b></div>`:'';
+    const history=hd&&(hd.history||[]).length?`<div class="rows">${hd.history.map(h=>`<div class="row"><span>${esc(h.summary||'')}</span><b>${h.credits!=null?esc(String(h.credits)):''}</b></div>`).join('')}</div>`:'';
+    return `<h2 class="sect">Help Desk</h2>
+  <p class="consoleintro">Your Help Desk balance is personal: one balance follows you across every HaydenWorks HQ. A standard 30-minute session reserves 1 credit when you book. An extended session reserves 2 credits, an emergency standard session reserves 2, and an emergency extended session reserves 3. Cancel or reschedule free up to 4 business hours before the session; a late cancel or no-show uses the reserved credits.</p>
+  ${balance}${history}`;
+  })():'';
   panel(`<h1 class="title">Help</h1>
   ${booking}
+  ${partnerHelpDesk}
   <button class="bigbtn" id="helpReportBtn" style="display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-top:14px">${BUG_ICON} Report a bug or suggestion</button>
   <div id="helpPast"></div>
   ${state.loginErr?`<p class="msg" style="color:#ff9d9d">${esc(state.loginErr)}</p>`:''}`, corners('home'), true);
@@ -2607,7 +3278,7 @@ function vSearch(){
 function render(){
   if(state.screen!=='feed') stopFeedChrome();
   if(state.screen!=='engine') stopEnginePoll();
-  ({login:vLogin,create:vCreate,forgot:vForgot,setpassword:vSetPassword,choose:vChoose,home:vHome,opps:vOpps,feed:vFeed,list:vList,detail:vDetail,insights:vInsights,help:vHelp,search:vSearch,lists:vLists,listdetail:vListDetail,listrun:vListRun,notifs:vNotifs,engine:vEngine,territory:vTerritory,pinsights:vPartnerInsights,affiliates:vAffiliates,pprofile:vPartnerProfile,pengine:vPartnerEngine,pshell:vPartnerShell,loading:vLoading,error:vError}[state.screen]||vLogin)();
+  ({login:vLogin,create:vCreate,forgot:vForgot,setpassword:vSetPassword,choose:vChoose,home:vHome,opps:vOpps,feed:vFeed,list:vList,detail:vDetail,insights:vInsights,help:vHelp,search:vSearch,lists:vLists,listdetail:vListDetail,listrun:vListRun,notifs:vNotifs,engine:vEngine,territory:vTerritory,tdetail:vTerritoryDetail,candidates:vCandidates,territorymap:vTerritoryMap,discovery:vDiscovery,demoleads:vDemoLeads,handoffs:vHandoffs,queue:vQueue,qdetail:vQueueDetail,calibration:vCalibration,ledger:vLedger,reference:vReference,assets:vAssets,gatorleads:vGatorLeads,pmlleads:vPmlLeads,assetfoundry:vAssetFoundry,clients:vMichaelClients,pinsights:vPartnerInsights,affiliates:vAffiliates,pprofile:vPartnerProfile,pengine:vPartnerEngine,pshell:vPartnerShell,loading:vLoading,error:vError}[state.screen]||vLogin)();
 }
 
 /* Reveal password toggle (Hayden, 2026-11-25): flips the paired
@@ -2837,6 +3508,18 @@ document.addEventListener('click',e=>{
   if(b.dataset.back) return go(b.dataset.back);
   if(b.dataset.hq){selectTenant(b.dataset.hq); return}
   if(b.dataset.pnav){ openPartnerItem(b.dataset.pnav); return }
+  if(b.dataset.terr){ state.tsel=b.dataset.terr; state.lockConfirm=false; state.lockErr=''; return go('tdetail'); }
+  if(b.id==='lockStartBtn'){ const inp=$('lockIndustry'); state.lockIndustry=inp?inp.value:''; if(!state.lockIndustry.trim()){ state.lockErr='Name the industry for this lock-in.'; render(); return } state.lockErr=''; state.lockConfirm=true; render(); return }
+  if(b.id==='lockBackBtn'){ state.lockConfirm=false; state.lockErr=''; render(); return }
+  if(b.id==='lockConfirmBtn'){ submitLockIn(); return }
+  if(b.dataset.watchremove){ watchlistAction('remove', b.dataset.watchremove, b.dataset.watchstate||''); return }
+  if(b.id==='watchAddBtn'){ const sel=$('watchAddSel'); if(sel&&sel.value){ const parts=sel.value.split('|'); watchlistAction('add', parts[0], parts[1]||''); } return }
+  if(b.dataset.pick){ state.pickConfirm={county:b.dataset.pick, state:b.dataset.pickstate||''}; state.pickErr=''; render(); return }
+  if(b.id==='pickBackBtn'){ state.pickConfirm=null; state.pickErr=''; render(); return }
+  if(b.id==='pickConfirmBtn'){ submitCountyPick(); return }
+  if(b.dataset.qlead){ state.qsel=b.dataset.qlead; return go('qdetail'); }
+  if(b.dataset.materials!==undefined){ openMaterials(b.dataset.materials||'all'); return }
+  if(b.dataset.rate){ submitRating(b.dataset.rate); return }
   if(b.dataset.nav){
     if(b.dataset.nav==='choose'){ showChoose(); return }
     if(b.dataset.nav==='engine'){ openEngine(); return }
@@ -3395,8 +4078,8 @@ async function runMark(nextState){
    type, with Active and Archived views. Opening the center marks
    the fetched unread as read (the badge clears); the items keep
    their unread dot from the fetched state for this view. */
-const NOTIF_TYPE_LABELS={system_update:'System update',new_leads:'New leads',list_deadline:'List deadline',help_desk_call:'Help Desk',concierge_response:'Concierge',payment_term:'Payments & terms',stale_lead:'Going stale'};
-const NOTIF_TYPE_FILTERS=[['all','All types'],['system_update','System updates'],['new_leads','New leads'],['list_deadline','List deadlines'],['help_desk_call','Help Desk'],['concierge_response','Concierge'],['payment_term','Payments & terms'],['stale_lead','Going stale']];
+const NOTIF_TYPE_LABELS={system_update:'System update',new_leads:'New leads',list_deadline:'List deadline',help_desk_call:'Help Desk',concierge_response:'Concierge',payment_term:'Payments & terms',stale_lead:'Going stale',partner_records:'New records',partner_receipt:'Receipt',partner_gate:'Gate',county_signal:'County signal',partner_onboarding:'Onboarding'};
+const NOTIF_TYPE_FILTERS=[['all','All types'],['system_update','System updates'],['new_leads','New leads'],['list_deadline','List deadlines'],['help_desk_call','Help Desk'],['concierge_response','Concierge'],['payment_term','Payments & terms'],['stale_lead','Going stale'],['partner_records','New records'],['partner_receipt','Receipts'],['partner_gate','Gates'],['county_signal','County signals'],['partner_onboarding','Onboarding']];
 async function openNotifs(from){
   state.notifFrom=from||'choose';
   state.notifTenant='all'; state.notifType='all'; state.notifView='active'; state.confirmReportId=null;
@@ -3699,6 +4382,9 @@ document.addEventListener('change',e=>{
   if(e.target.id==='feedStrengthSel'){closeUndoPanel(); state.feedStrength=e.target.value; state.feedIndex=0; state.feedExpanded=false; state.feedErr=''; render();}
   if(e.target.id==='feedSortSel'){closeUndoPanel(); state.feedSort=e.target.value; render();}
   if(e.target.id==='chooseTypeSel'){state.chooseType=e.target.value; render();}
+  if(e.target.id==='refDocSel'){state.refSel=e.target.value; render();}
+  if(e.target.id==='assetStageSel'){state.assetStage=e.target.value; render();}
+  if(e.target.id==='assetTypeSel'){state.assetType=e.target.value; render();}
   if(e.target.id==='runStatusSel'){runStatusPick(e.target.value);}
 });
 document.addEventListener('click',e=>{ if(e.target.id==='overlay') closePopup(); });
