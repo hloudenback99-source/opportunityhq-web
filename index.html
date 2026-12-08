@@ -192,6 +192,45 @@ button.row:hover{border-color:rgba(31,226,255,.55)}
   font-size:17px; font-weight:780;
   box-shadow:0 14px 34px rgba(0,0,0,.45);
 }
+/* App Status + Report cluster (Hayden, 2026-12-08): a small
+   fixed cluster at the bottom right of EVERY screen, the login
+   screen included: the App Status button (colored dot + label)
+   and the Report button (bug icon + label) side by side. Signed
+   out it sits at the corner; signed in it stacks directly above
+   the Concierge float, so the two never overlap. The status
+   panel opens above the buttons, in the undo panel's card idiom. */
+.appcluster{
+  position:fixed; right:16px; bottom:16px; z-index:41;
+  display:flex; flex-direction:column; align-items:flex-end; gap:8px;
+}
+.appcluster.above{bottom:84px}
+.appcluster-row{display:flex; gap:8px}
+.appbtn{
+  display:inline-flex; align-items:center; gap:8px;
+  min-height:44px; padding:10px 16px; border-radius:999px;
+  background:rgba(18,28,46,.94); border:1px solid var(--line); color:var(--ink);
+  font-size:15px; font-weight:700; cursor:pointer;
+  box-shadow:0 10px 26px rgba(0,0,0,.4);
+}
+.appbtn svg{width:18px; height:18px; flex:none}
+.appdot{width:11px; height:11px; border-radius:50%; background:#8fa3ba; flex:none}
+.appdot.operational{background:#2fbf71}
+.appdot.updating{background:#f2b13c}
+.appdot.issue{background:#e5484d}
+.apppanel{
+  position:relative; width:min(360px,calc(100vw - 32px));
+  background:rgb(18,28,46); border:1px solid var(--line); border-radius:22px;
+  padding:20px 18px 14px; box-shadow:0 30px 80px rgba(0,0,0,.55);
+  animation:rise .25s ease both;
+}
+.apppanel h2{margin:0 28px 12px 0; font-size:19px; text-align:left}
+.apppanel .xbtn{width:36px; height:36px; top:10px; right:10px; font-size:15px}
+.approw{padding:10px 0; border-top:1px solid var(--line)}
+.approw .ak{display:block; font-size:13px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.04em}
+.approw .av{display:block; font-size:16px; font-weight:600; margin-top:3px; line-height:1.35}
+@media (prefers-reduced-motion: reduce){
+  .apppanel{animation:none}
+}
 /* Notifications bell (Hayden, 2026-12-01): a fixed top-right
    float on the signed-in home screens (Choose HQ and HQ Home),
    in the same idiom as the other floats, with the unread count
@@ -466,6 +505,8 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
      rules above untouched. */
   .concierge-float{min-height:44px; padding:10px 14px; font-size:16px}
   .concierge-label{display:none}
+  .appbtn{min-height:40px; padding:8px 13px; font-size:14px}
+  .appcluster.above{bottom:68px}
   .feed-back-float{min-height:44px; padding:10px 16px; font-size:15px}
   .panel-back-float{min-height:44px; padding:10px 16px; font-size:15px}
   .bell-float{width:44px; height:44px; font-size:19px}
@@ -489,6 +530,7 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
 <div id="undoRoot"></div>
 <div id="conciergeRoot"></div>
 <div id="bellRoot"></div>
+<div id="appStatusRoot"></div>
 <div id="popupRoot"></div>
 
 <script>
@@ -531,6 +573,7 @@ const state={
   notifItems:null, notifUnread:0, notifTenant:'all', notifType:'all', notifView:'active',
   notifFrom:'choose', notifFetchedUnread:null, confirmReportId:null,
   engineFor:undefined, engineMap:null,
+  appStatus:null, appStatusOpen:false,
   loginErr:'', createMsg:'', ticketId:null, busy:false, fatalErr:''
 };
 const $=id=>document.getElementById(id);
@@ -746,6 +789,10 @@ function go(screen,fromPop){
      go() with a changed screen, so an open popup is never
      disturbed mid-flow. */
   if(screen!==prev) closePopup();
+  /* Same rule for the App Status panel (2026-12-08): it belongs
+     to the screen that opened it, so a screen change closes it
+     and it can never float over the new screen. */
+  if(screen!==prev) state.appStatusOpen=false;
   if(screen==='login') navStack=[];
   if(!fromPop&&screen!==prev&&!NAV_NO_HISTORY.has(screen)){
     if(navStack[navStack.length-1]!==screen){
@@ -798,6 +845,7 @@ function panel(html,cornersHtml,concierge){
   renderPanelBack();
   renderConcierge(concierge);
   renderBell();
+  renderAppCluster();
   renderFeedBack(false);
   renderFeedGlow(false);
   renderFeedUndo(false);
@@ -813,6 +861,7 @@ function bare(html,cornersHtml,concierge){
   renderPanelBack();
   renderConcierge(concierge);
   renderBell();
+  renderAppCluster();
   renderFeedBack(true);
   renderFeedGlow(true);
   renderFeedUndo(true);
@@ -997,6 +1046,98 @@ function cornersFeed(){ return ''; }
 function renderConcierge(show){
   const root=$('conciergeRoot'); if(!root) return;
   root.innerHTML=show?`<button class="concierge-float" id="conciergeBtn" aria-label="Concierge">💬 <span class="concierge-label">Concierge</span></button>`:'';
+}
+/* App Status + Report cluster (Hayden, 2026-12-08): rendered by
+   panel()/bare() on EVERY render, signed in or out, so the two
+   buttons sit on every screen including Login. The dot takes its
+   color from the last GET /api/app-status fetch (a light fetch on
+   load, a fresh one whenever the panel opens); until one lands,
+   or when the endpoint cannot answer, the dot stays gray and the
+   panel says so plainly. The Report button opens the bug form in
+   the shared popup; the Help screen carries the same form behind
+   its own Report button. Nothing here links out anywhere. */
+const BUG_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.2 3.5 11.4 6.6M14.8 3.5l-2.2 3.1"/><path d="M12 6.5a5.6 5.6 0 0 1 5.6 5.6v2.4a5.6 5.6 0 0 1-11.2 0v-2.4A5.6 5.6 0 0 1 12 6.5Z"/><path d="M12 6.5v14"/><path d="M6.6 11.5H3M6.9 15.8 3.6 17.6M17.4 11.5H21M17.1 15.8l3.3 1.8"/></svg>';
+const APP_STATUS_HEADLINES={
+  operational:'HWHQ is operational',
+  updating:'HWHQ is being updated',
+  issue:'HWHQ has an issue right now'
+};
+function appStatusWhen(iso){
+  if(!iso) return null;
+  const d=new Date(iso);
+  return Number.isNaN(d.getTime())?null:d.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+}
+function appStatusPanelHtml(){
+  const s=state.appStatus;
+  if(!s) return `<div class="apppanel" role="dialog" aria-label="App Status"><button class="xbtn" id="appStatusX" aria-label="Close">✕</button><h2>App Status</h2><div class="empty" style="padding:10px 4px">Loading.</div></div>`;
+  if(s.error) return `<div class="apppanel" role="dialog" aria-label="App Status"><button class="xbtn" id="appStatusX" aria-label="Close">✕</button><h2>App Status</h2><div class="empty" style="padding:10px 4px">Status unavailable right now.</div></div>`;
+  const headline=s.headline||APP_STATUS_HEADLINES[s.state]||'App Status';
+  const lastWhat=s.last_change_what||'No update recorded yet';
+  const lastWhen=appStatusWhen(s.last_change_at);
+  const nextWhat=s.next_change_what;
+  const nextWhen=appStatusWhen(s.next_change_at);
+  const nextLine=nextWhat?`${esc(nextWhat)} · ${nextWhen||'date to be announced'}`:'Nothing scheduled yet';
+  return `<div class="apppanel" role="dialog" aria-label="App Status"><button class="xbtn" id="appStatusX" aria-label="Close">✕</button><h2>${esc(headline)}</h2><div class="approw"><span class="ak">Last update</span><span class="av">${esc(lastWhat)}${lastWhen?` · ${esc(lastWhen)}`:''}</span></div><div class="approw"><span class="ak">Next update</span><span class="av">${nextLine}</span></div></div>`;
+}
+function renderAppCluster(){
+  const root=$('appStatusRoot'); if(!root) return;
+  const s=state.appStatus;
+  const dot=s&&!s.error&&APP_STATUS_HEADLINES[s.state]?s.state:'';
+  root.innerHTML=`<div class="appcluster${ACCESS_TOKEN?' above':''}">${state.appStatusOpen?appStatusPanelHtml():''}<div class="appcluster-row"><button class="appbtn" id="appStatusBtn" aria-label="App Status" aria-expanded="${state.appStatusOpen}"><span class="appdot ${dot}"></span>App Status</button><button class="appbtn" id="appReportBtn" aria-label="Report a bug or suggestion">${BUG_ICON}<span>Report</span></button></div></div>`;
+}
+async function loadAppStatus(){
+  try{
+    state.appStatus=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/app-status');
+  }catch(e){
+    state.appStatus={error:true};
+  }
+  renderAppCluster();
+}
+function toggleAppStatus(){
+  state.appStatusOpen=!state.appStatusOpen;
+  renderAppCluster();
+  if(state.appStatusOpen) loadAppStatus();
+}
+function closeAppStatus(){
+  if(!state.appStatusOpen) return;
+  state.appStatusOpen=false;
+  renderAppCluster();
+}
+/* The bug form: one shared popup (the Concierge popup's shape),
+   opened from the cluster's Report button and from the Help
+   screen's Report button alike. The kind is a dropdown, per the
+   canonical UI standard. The email field shows only when signed
+   out (a signed-in report already carries the account); the API
+   stamps the app itself and files the report for the HWHQ lane. */
+function openBugReport(){
+  closeAppStatus();
+  const signedOut=!ACCESS_TOKEN;
+  $('popupRoot').innerHTML=`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Report a bug or suggestion">
+    <button class="xbtn" id="popupX" aria-label="Close">✕</button>
+    <h2>Report</h2>
+    <form id="bugForm">
+      <select class="field" id="bugKind" aria-label="Type"><option value="issue">Issue</option><option value="suggestion">Suggestion</option></select>
+      <textarea class="field" id="bugBody" placeholder="What happened, or what would help?" aria-label="Details"></textarea>
+      ${signedOut?`<input class="field" id="bugEmail" type="email" placeholder="Your email, so we can follow up" aria-label="Your email">`:''}
+      <button class="bigbtn primary" type="button" id="bugSend">Send report</button>
+    </form>
+    <div id="bugMsg"></div></div></div>`;
+  $('bugBody')?.focus();
+}
+async function sendBugReport(){
+  const text=($('bugBody')?.value||'').trim();
+  const msg=$('bugMsg');
+  if(!text){ if(msg) msg.innerHTML=`<p class="demo" style="color:#ff9d9d">Please add a few details first.</p>`; $('bugBody')?.focus(); return; }
+  const payload={kind:$('bugKind')?.value||'issue', body:text};
+  const emailEl=$('bugEmail');
+  if(emailEl&&emailEl.value.trim()) payload.contact_email=emailEl.value.trim();
+  try{
+    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/app-reports',{method:'POST', body:JSON.stringify(payload)});
+    const form=$('bugForm'); if(form) form.style.display='none';
+    if(msg) msg.innerHTML=`<div class="saved">Thanks, this went straight to the HWHQ team.</div>`;
+  }catch(e){
+    if(msg) msg.innerHTML=`<p class="demo" style="color:#ff9d9d">We could not send that. Please try again.</p>`;
+  }
 }
 /* Feature availability per HQ (2026-12-01): /api/me entries carry
    lists / notifications booleans only when the API has a feature
@@ -2395,9 +2536,12 @@ function vHelp(){
   /* Help carries no ticket form (cut pass, 2026-12-03): the
      Concierge popup is the one intake. Help keeps the Help Desk
      booking door and owns the Past requests list, which
-     loadPastRequests fills in below. */
+     loadPastRequests fills in below. The Report button beside the
+     booking door (2026-12-08) opens the shared bug form, the same
+     one the cluster's Report button opens next to the Concierge. */
   panel(`<h1 class="title">Help</h1>
   ${booking}
+  <button class="bigbtn" id="helpReportBtn" style="display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-top:14px">${BUG_ICON} Report a bug or suggestion</button>
   <div id="helpPast"></div>
   ${state.loginErr?`<p class="msg" style="color:#ff9d9d">${esc(state.loginErr)}</p>`:''}`, corners('home'), true);
 }
@@ -2597,6 +2741,7 @@ document.addEventListener('submit',e=>{
   if(e.target.id==='forgotForm'){ e.preventDefault(); attemptForgot(); }
   if(e.target.id==='setPasswordForm'){ e.preventDefault(); attemptSetPassword(); }
   if(e.target.id==='conciergeForm'){ e.preventDefault(); sendConcierge(); }
+  if(e.target.id==='bugForm'){ e.preventDefault(); sendBugReport(); }
 });
 document.addEventListener('click',e=>{
   /* The undo history panel closes on any click outside it. This
@@ -2604,6 +2749,9 @@ document.addEventListener('click',e=>{
      cluster (either button, or a panel row) are exempt: they have
      their own branches below. */
   if(state.undoOpen&&!e.target.closest('#undoRoot')) closeUndoPanel();
+  /* The App Status panel closes on any click outside the cluster
+     (its backdrop equivalent), exactly like the undo panel. */
+  if(state.appStatusOpen&&!e.target.closest('#appStatusRoot')) closeAppStatus();
   const z=e.target.closest('[data-feedzone]');
   if(z){ if(state.screen==='feed'&&!feedSwipePaused()) feedAction(z.dataset.feedzone); return; }
   /* A notification row opens its deep link, but its Archive /
@@ -2620,6 +2768,11 @@ document.addEventListener('click',e=>{
   if(b.id==='setPasswordBtn'){attemptSetPassword(); return}
   if(b.id==='conciergeBtn'){openConcierge(); return}
   if(b.id==='conciergeSend'){sendConcierge(); return}
+  if(b.id==='appStatusBtn'){toggleAppStatus(); return}
+  if(b.id==='appStatusX'){closeAppStatus(); return}
+  if(b.id==='appReportBtn'){openBugReport(); return}
+  if(b.id==='helpReportBtn'){openBugReport(); return}
+  if(b.id==='bugSend'){sendBugReport(); return}
   if(b.id==='bellBtn'){openNotifs(state.screen); return}
   if(b.id==='retryBtn'){state.fatalErr=''; go('login'); return}
   if(b.id==='logoutBtn'){attemptLogout(); return}
@@ -3303,6 +3456,7 @@ document.addEventListener('change',e=>{
 document.addEventListener('click',e=>{ if(e.target.id==='overlay') closePopup(); });
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&state.undoOpen){closeUndoPanel(); return}
+  if(e.key==='Escape'&&state.appStatusOpen){closeAppStatus(); return}
   if(e.key==='Escape'&&$('popupRoot').innerHTML){closePopup(); return}
   /* Feed arrow keys (desktops): same four actions as swipe and tap.
      Only on the feed screen in swipe mode, never while a popup is
@@ -3365,6 +3519,10 @@ function adoptEmailLink(){
    an in-page sign-in, bootstrap() validates the session via /api/me
    before showing any HQ. */
 if(!adoptEmailLink()) render();
+/* The App Status dot colors from one light public fetch on load;
+   the panel refetches whenever it opens. A failure leaves the dot
+   gray and the panel on its honest fallback, never a stale state. */
+loadAppStatus();
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 </script>
