@@ -106,6 +106,14 @@ a.bigbtn{display:block;text-decoration:none}
    redirects to Notion, so they are gone from the shell (the
    console nav data stays in config and the API, back-end only). */
 .consoleintro{text-align:center; color:var(--muted); font-size:17px; line-height:1.5; margin:-6px 0 24px}
+/* PartnerHQ Mirror (Increment 1, 2026-12-08): the surface-driven
+   console. The state line carries the partner's operational state
+   from dated sources (never the registry Status field); building
+   and gated nav items carry a muted state tag on the button, so
+   an unbuilt surface reads as unbuilt before it is tapped. */
+.pstateline{border:1px solid rgba(148,184,255,.35); border-radius:14px; padding:14px 16px; font-size:17px; line-height:1.5; text-align:left; margin:0 0 8px}
+.pstateline .psrc{display:block; color:var(--muted); font-size:14px; margin-top:6px}
+.navstate{color:var(--muted); font-size:15px; font-weight:500}
 .sect{margin:28px 0 14px; font-size:20px; font-weight:720; text-align:center}
 /* TerritoryHQ pipeline strip (Phase B, 2026-12-04): the seven
    stages of the territory pipeline as an ordered strip of chips.
@@ -600,7 +608,22 @@ async function loadTenantData(slug){
       const tr=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/territories?tenant='+encodeURIComponent(slug));
       if(tr&&tr.counts) territory=tr;
     }catch(e){ territory=null; }
-    DATA[slug]={name:(entry&&entry.name)||meta.name, version:meta.version, leads:[], partner:r.profile||null, console:r.console||null, territory};
+    /* Partner surface probe (Mirror Increment 1, 2026-12-08): the
+       per-partner navigation map, console state line, waiting
+       summary, onboarding steps, and engine leg status behind
+       /api/partner/surface. The console renders FROM this map, so
+       each partner gets their own navigation set. Any failure,
+       including the endpoint's 501 before migration 026 is
+       applied, leaves surface null and the console renders its
+       honest fallback (header + Help, no invented navigation), so
+       code may deploy before the migration, never the other way
+       around in effect. */
+    let surface=null;
+    try{
+      const sr=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/surface?tenant='+encodeURIComponent(slug));
+      if(sr&&Array.isArray(sr.nav)) surface=sr;
+    }catch(e){ surface=null; }
+    DATA[slug]={name:(entry&&entry.name)||meta.name, version:meta.version, leads:[], partner:r.profile||null, console:r.console||null, territory, surface};
     return;
   }
   const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/leads?tenant='+encodeURIComponent(slug));
@@ -1198,24 +1221,25 @@ function vChoose(){
 }
 function vHome(){
   const v=info();
-  /* PartnerHQ home (Phase 2; Control Console, Phase A 2026-12-03;
-     cut pass, 2026-12-03): the home IS the partner's console:
-     partner name, the console intro, and the partner's record as
-     one set of rows (the profile that used to live on its own
-     My PartnerHQ screen, folded in so every field renders
-     exactly once). The Notion console's template buttons and
-     Operating navigation linked out to Notion pages; under
-     Hayden's ruling the webapp replaces Notion visually and no
-     button ever redirects to Notion, so they do not render here
-     (the console nav data stays in config and the API, back-end
-     only). The AI Engine entry opens the in-app engine screen
-     when an engine is connected. Phase B (2026-12-04) adds the
-     TerritoryHQ / Insights / Affiliates entries, rendered only
-     when the loader's territory probe returned data for this
-     tenant (today: Tyler alone). A partner with no synced
-     record yet (no Notion console exists for him) gets the
-     honest empty state on the home itself; nothing is invented
-     to fill it. */
+  /* PartnerHQ home (Mirror Increment 1, 2026-12-08): the home is
+     the partner's console, rendered FROM the tenant's surface map
+     (GET /api/partner/surface): header (name, lane, Partner ID),
+     the source-labeled operational state line, the waiting
+     summary, the onboarding card, and the navigation buttons in
+     the map's own labels and order. This replaces the Phase 2 /
+     Phase A console, which hard-coded one Tyler-shaped navigation
+     set (TerritoryHQ / Insights / Affiliates) for every partner;
+     those buttons now render only where the tenant's own map
+     carries them, from the map. The profile record that used to
+     render on the console lives on the Profile screen
+     (vPartnerProfile), so every field still renders exactly once.
+     The console state line never comes from the Partner Data
+     registry fields (stale by record): it is the surface map's
+     home-row text, sourced and dated. A partner with no synced
+     record yet gets the honest empty state on the home itself; a
+     synced partner whose surface is not answering yet gets the
+     fallback below (header + Help, no invented navigation);
+     nothing is invented to fill either. */
   if(tenantEntry(state.tenant)?.type==='partner'){
     const p=v.partner;
     if(!p){
@@ -1227,27 +1251,63 @@ function vHome(){
       <button class="quiet" data-nav="choose">Switch HQ</button>`, null, true);
       return;
     }
-    const row=(label,val)=>val?`<div class="row"><span>${esc(label)}</span><b>${esc(val)}</b></div>`:'';
-    const dateText=d=>{
-      if(!d) return '';
-      const dt=new Date(String(d).length===10?d+'T00:00:00':d);
-      return Number.isNaN(dt.getTime())?'':dt.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+    const s=v.surface;
+    if(!s){
+      panel(`<h1 class="title">${esc(p.name||v.name)}</h1>
+      <div class="empty">Your PartnerHQ console is being updated. Your full console will appear here shortly.</div>
+      <div class="stack">
+        <button class="bigbtn" data-nav="help">Help</button>
+      </div>
+      <button class="quiet" data-nav="choose">Switch HQ</button>`, null, true);
+      return;
+    }
+    const hdr=s.header||{};
+    const name=hdr.name||p.name||v.name;
+    const laneLine=[hdr.lane, hdr.partnerId?('Partner ID '+hdr.partnerId):''].filter(Boolean).join(' · ');
+    const stateHtml=s.stateLine?`<div class="pstateline">${esc(s.stateLine.text)}${s.stateLine.source?`<span class="psrc">${esc(s.stateLine.source)}</span>`:''}</div>`:'';
+    /* Waiting summary (spec §2.2): the partner's own waiting
+       items, derived server-side from their onboarding steps.
+       A row with a target deep-links to the surface item that
+       owns the step's action; the counts in the headings are
+       the row counts themselves, never a stored number. */
+    const w=s.waiting||{onYou:[],onHaydenWorks:[]};
+    const waitRow=(it,withOwner)=>{
+      const sub=[it.blocker?('Blocked: '+it.blocker):'', withOwner?'With HaydenWorks':''].filter(Boolean).join(' · ');
+      const inner=`<span class="lt">${esc(it.label)}</span>${sub?`<span class="lm">${esc(sub)}</span>`:''}`;
+      return it.target?`<button class="row leadbtn" data-pnav="${esc(it.target)}">${inner}</button>`:`<div class="row leadbtn">${inner}</div>`;
     };
-    const lanes=(p.revenueLanes||[]).length?`<div class="row"><span>Revenue lanes</span><b>${esc(p.revenueLanes.join(', '))}</b></div>`:'';
-    const profileRows=[row('Partner ID', p.partnerId),row('Status', p.status),row('Currently', p.currently),
-      row('AI coordination', p.aiCoordStatus),row('AI scanner', p.aiScannerStatus),
-      row('Last AI model', p.lastAiModel),row('Last AI task', p.lastAiTask),lanes,
-      row('Onboarded', dateText(p.onboarded)),row('Last meeting', dateText(p.lastMeeting)),
-      p.liveNotes?`<div class="row"><span>Live notes</span><b>${esc(p.liveNotes)}</b></div>`:''].join('');
-    panel(`<h1 class="title">${esc(p.name||v.name)}</h1>
-    <p class="consoleintro">This is your PartnerHQ Control Console. It’s your headquarters for all partner activities.</p>
-    ${profileRows?`<h2 class="sect">Status</h2><div class="rows">${profileRows}</div>`:''}
+    const waitHtml=(w.onYou.length||w.onHaydenWorks.length)?`
+    ${w.onYou.length?`<h2 class="sect">Waiting on you (${w.onYou.length})</h2><div class="rows">${w.onYou.map(it=>waitRow(it,false)).join('')}</div>`:''}
+    ${w.onHaydenWorks.length?`<h2 class="sect">Waiting on HaydenWorks (${w.onHaydenWorks.length})</h2><div class="rows">${w.onHaydenWorks.map(it=>waitRow(it,true)).join('')}</div>`:''}`:'';
+    /* Onboarding card (spec §2.6): the packet steps with their
+       states and blockers; the progress line is computed from
+       the steps themselves. The pilot line states the DEC-0086
+       rule until training is verified: the 30-day counter is
+       zero, and the card says why instead of implying a start. */
+    const ob=s.onboarding||{steps:[],done:0,total:0};
+    const stepWord={done:'Done',current:'Current',blocked:'Blocked',not_started:'Not started'};
+    const stepRows=(ob.steps||[]).map(st=>{
+      const sub=st.state==='blocked'&&st.blocker?('Blocked: '+st.blocker+(st.blockerOwner==='haydenworks'?' (HaydenWorks)':st.blockerOwner==='partner'?' (you)':'')):st.state==='done'&&st.completedAt?('Done '+pDateText(st.completedAt)):'';
+      return `<div class="row"><span>${esc(st.label)}${sub?`<br><span style="color:var(--muted);font-size:15px">${esc(sub)}</span>`:''}</span><b>${esc(stepWord[st.state]||'')}</b></div>`;
+    }).join('');
+    const training=(ob.steps||[]).find(st=>st.key==='training');
+    const pilotHtml=training&&training.state!=='done'?`<p class="consoleintro" style="margin:14px 0 0">30-day pilot: not started. The counter starts when Hayden verifies your training on the live HQ.</p>`:'';
+    const onboardHtml=ob.total?`<h2 class="sect">Onboarding</h2><p class="consoleintro">${ob.done} of ${ob.total} steps done</p><div class="rows">${stepRows}</div>${pilotHtml}`:'';
+    /* Navigation (spec §2.1): exactly this tenant's map items, in
+       map order, with building and gated items carrying their
+       state on the button so nothing unbuilt presents as a
+       working surface. No other tenant's label can appear here:
+       the items are the signed-in tenant's rows alone. */
+    const navBtn=it=>`<button class="bigbtn" data-pnav="${esc(it.key)}">${esc(it.label)}${it.state==='building'?' <span class="navstate">· Building</span>':it.state==='gated'?' <span class="navstate">· Gated</span>':''}</button>`;
+    const navHtml=(s.nav||[]).map(navBtn).join('\n      ');
+    /* Regene's home is the Today shape (spec §3.4), not the
+       console pattern: the day leads, the calibration state is
+       the banner, and his name and lane sit under the title. */
+    const titleHtml=s.homeScreen==='today'?`<h1 class="title">Today</h1><p class="consoleintro">${esc(name)}${laneLine?' · '+esc(laneLine):''}</p>`:`<h1 class="title">${esc(name)}</h1>${laneLine?`<p class="consoleintro">${esc(laneLine)}</p>`:''}`;
+    panel(`${titleHtml}
+    ${stateHtml}${waitHtml}${onboardHtml}
     <div class="stack" style="margin-top:22px">
-      ${v.territory?`<button class="bigbtn" data-nav="territory">TerritoryHQ</button>
-      <button class="bigbtn" data-nav="pinsights">Insights</button>
-      <button class="bigbtn" data-nav="affiliates">Affiliates</button>`:''}
-      ${state.engineFor?`<button class="bigbtn" data-nav="engine">AI Engine</button>`:''}
-      <button class="bigbtn" data-nav="help">Help</button>
+      ${navHtml}
     </div>
     <button class="quiet" data-nav="choose">Switch HQ</button>`, null, true);
     return;
@@ -1333,6 +1393,103 @@ function vAffiliates(){
   const affs=td?(td.affiliates||[]):[];
   panel(`<h1 class="title">Affiliates</h1>
   <div class="rows">${affs.map(affiliateRowHtml).join('')||'<div class="empty">No affiliates yet.</div>'}</div>`, corners('home'), true);
+}
+/* Partner surface screens (Mirror Increment 1, 2026-12-08).
+   partnerItem resolves a surface item key against the SIGNED-IN
+   tenant's map alone; an unknown key resolves null and the
+   navigation falls back Home rather than guessing a screen. */
+function partnerItem(key){
+  const v=info();
+  const nav=(v&&v.surface&&v.surface.nav)||[];
+  return nav.find(i=>i.key===key)||null;
+}
+function pDateText(d){
+  if(!d) return '';
+  const dt=new Date(String(d).length===10?d+'T00:00:00':d);
+  return Number.isNaN(dt.getTime())?'':dt.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+}
+/* Surface-map navigation: a console button names a surface item
+   key; the item's screen key decides the view. The live data
+   screens (TerritoryHQ, Insights, Affiliates) keep their own
+   views; Help runs the same flow as the data-nav Help entry;
+   everything else lands on its named view below. */
+function openPartnerItem(key){
+  const item=partnerItem(key);
+  if(!item) return go('home');
+  state.pitem=key;
+  if(item.screen==='help'){ state.ticketId=null; state.loginErr=''; loadConfig().catch(()=>{}); go('help'); loadPastRequests(); return; }
+  if(item.screen==='profile') return go('pprofile');
+  if(item.screen==='engine') return go('pengine');
+  if(item.screen==='territory') return go('territory');
+  if(item.screen==='pinsights') return go('pinsights');
+  if(item.screen==='affiliates') return go('affiliates');
+  if(item.screen==='home'||item.screen==='today') return go('home');
+  return go('pshell');
+}
+/* Partner Profile (spec §2.8): the partner's synced record on its
+   own screen, now that the console home is the surface-driven
+   start screen. The field set is the /api/partner whitelist,
+   rendered exactly once, plus the signed-in login email. This is
+   the record view; the console's operational state line lives on
+   the home and comes from the surface map, not from these fields.
+   Read-only: no edit affordance exists here (self-service contact
+   editing is a later, separately ruled increment). */
+function vPartnerProfile(){
+  const v=info();
+  const p=v.partner;
+  if(!p){
+    panel(`<h1 class="title">Profile</h1><div class="empty">Your record will appear here once it is connected.</div>`, corners('home'), true);
+    return;
+  }
+  const row=(label,val)=>val?`<div class="row"><span>${esc(label)}</span><b>${esc(val)}</b></div>`:'';
+  const lanes=(p.revenueLanes||[]).length?`<div class="row"><span>Revenue lanes</span><b>${esc(p.revenueLanes.join(', '))}</b></div>`:'';
+  const rows=[row('Name', p.name),row('Partner ID', p.partnerId),row('Login email', state.user),row('Status', p.status),row('Currently', p.currently),
+    row('AI coordination', p.aiCoordStatus),row('AI scanner', p.aiScannerStatus),
+    row('Last AI model', p.lastAiModel),row('Last AI task', p.lastAiTask),lanes,
+    row('Onboarded', pDateText(p.onboarded)),row('Last meeting', pDateText(p.lastMeeting)),
+    p.liveNotes?`<div class="row"><span>Live notes</span><b>${esc(p.liveNotes)}</b></div>`:''].join('');
+  panel(`<h1 class="title">Profile</h1>
+  <div class="rows">${rows}</div>`, corners('home'), true);
+}
+/* Your Engine (spec §2.3): read-only leg status from the
+   partner_engine_status read model — states from dated
+   operational sources, never the registry AI fields. The map
+   visualization is a later increment; until then the screen is
+   this status list under the surface item's own framing line,
+   with any blocked onboarding step named as the blocker. No
+   input exists on this screen: commands stay in the partner's
+   Master Assistant conversation. A tenant whose engine is not
+   built (Michael) renders exactly that: every leg at Not built
+   or Not started, and no map. */
+function vPartnerEngine(){
+  const v=info();
+  const s=v.surface;
+  const item=partnerItem(state.pitem);
+  const legs=(s&&s.engine&&s.engine.legs)||[];
+  const blocked=((s&&s.onboarding&&s.onboarding.steps)||[]).find(st=>st.state==='blocked');
+  const legRows=legs.map(l=>{
+    const sub=[l.lastReceiptSummary||'', l.source?('Source: '+l.source+(l.asOf?' · '+pDateText(l.asOf):'')):''].filter(Boolean).join(' — ');
+    return `<div class="row"><span>${esc(l.label)}${sub?`<br><span style="color:var(--muted);font-size:15px">${esc(sub)}</span>`:''}</span><b>${esc(l.stateLabel)}</b></div>`;
+  }).join('');
+  panel(`<h1 class="title">Your Engine</h1>
+  ${item&&item.detail?`<p class="consoleintro">${esc(item.detail)}</p>`:''}
+  ${blocked?`<div class="pstateline">Blocker: ${esc(blocked.blocker||blocked.label)}${blocked.blockerOwner==='haydenworks'?' — with HaydenWorks':''}</div>`:''}
+  <div class="rows">${legRows||'<div class="empty">No engine status has been recorded yet.</div>'}</div>
+  <p class="consoleintro" style="margin:16px 0 0">Read-only. Commands stay in your Master Assistant conversation.</p>`, corners('home'), true);
+}
+/* Building / gated surface shell: a screen that exists in the
+   partner's map before its working surface ships renders its
+   honest state in the map's own words — what it is and why it is
+   not live — never an empty working surface and never zeros. */
+function vPartnerShell(){
+  const item=partnerItem(state.pitem);
+  if(!item){
+    panel(`<h1 class="title">Not available</h1><div class="empty">This surface is not part of your HQ.</div>`, corners('home'), true);
+    return;
+  }
+  panel(`<h1 class="title">${esc(item.label)}</h1>
+  <div class="empty">${esc(item.detail||'This surface is being built.')}</div>
+  ${item.sourceNote?`<p class="consoleintro">${esc(item.sourceNote)}</p>`:''}`, corners('home'), true);
 }
 function viewName(v){return {new:'View new opportunities',all:'View all opportunities',strong:'View strongest opportunities',county:'By county',approved:'Approved Opportunities',archives:'Archives'}[v]||'View all opportunities'}
 function oppViewList(view){
@@ -2258,7 +2415,7 @@ function vSearch(){
 function render(){
   if(state.screen!=='feed') stopFeedChrome();
   if(state.screen!=='engine') stopEnginePoll();
-  ({login:vLogin,create:vCreate,forgot:vForgot,setpassword:vSetPassword,choose:vChoose,home:vHome,opps:vOpps,feed:vFeed,list:vList,detail:vDetail,insights:vInsights,help:vHelp,search:vSearch,lists:vLists,listdetail:vListDetail,listrun:vListRun,notifs:vNotifs,engine:vEngine,territory:vTerritory,pinsights:vPartnerInsights,affiliates:vAffiliates,loading:vLoading,error:vError}[state.screen]||vLogin)();
+  ({login:vLogin,create:vCreate,forgot:vForgot,setpassword:vSetPassword,choose:vChoose,home:vHome,opps:vOpps,feed:vFeed,list:vList,detail:vDetail,insights:vInsights,help:vHelp,search:vSearch,lists:vLists,listdetail:vListDetail,listrun:vListRun,notifs:vNotifs,engine:vEngine,territory:vTerritory,pinsights:vPartnerInsights,affiliates:vAffiliates,pprofile:vPartnerProfile,pengine:vPartnerEngine,pshell:vPartnerShell,loading:vLoading,error:vError}[state.screen]||vLogin)();
 }
 
 /* Reveal password toggle (Hayden, 2026-11-25): flips the paired
@@ -2469,6 +2626,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.panelback) return go(b.dataset.panelback);
   if(b.dataset.back) return go(b.dataset.back);
   if(b.dataset.hq){selectTenant(b.dataset.hq); return}
+  if(b.dataset.pnav){ openPartnerItem(b.dataset.pnav); return }
   if(b.dataset.nav){
     if(b.dataset.nav==='choose'){ showChoose(); return }
     if(b.dataset.nav==='engine'){ openEngine(); return }
