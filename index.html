@@ -465,6 +465,11 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
 .feedcard.expanded{display:flex; flex-direction:column; max-height:min(76vh,680px); touch-action:pan-y; margin-bottom:88px}
 .feedscroll{flex:1 1 auto; min-height:0; overflow-y:auto; touch-action:pan-y; -webkit-overflow-scrolling:touch}
 .feeddecide{display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-top:12px}
+/* Inventory browser (2026-12-08): the card's decision row
+   carries four buttons (Previous, Approve, Archive, Next), and
+   list rows carry their decision buttons in a trailing cluster. */
+.feeddecide.invdecide{grid-template-columns:1fr 1fr 1fr 1fr}
+.invacts{display:flex; gap:8px; flex:none; align-items:center}
 /* Feed undo (Hayden, 2026-11-25): a floating control at the
    top-left of the feed screens, clear of the bottom-left Back
    float, the bottom-right Concierge float, and the in-flow
@@ -607,6 +612,7 @@ const state={
   runList:null, runItems:[], runIndex:0, runDoneCount:0, runSkipCount:0, runBusy:false, runErr:'', runMsg:'',
   notifItems:null, notifUnread:0, notifTenant:'all', notifType:'all', notifView:'active',
   notifFrom:'choose', notifFetchedUnread:null, confirmReportId:null,
+  pfeedLane:null, pfeedGroup:'working', pfeedIndex:0, pfeedView:'cards', pfeedErr:'', pfeedBusy:false, pfeedSwipeAt:0,
   engineFor:undefined, engineMap:null,
   appStatus:null, appStatusOpen:false,
   demoMode:false, demoNotifs:null,
@@ -1485,6 +1491,13 @@ function vHome(){
       <button class="quiet" data-nav="choose">Switch HQ</button>`, null, true);
       return;
     }
+    /* The OppHQ-shaped Start (2026-12-08, migration 036): a
+       tenant whose home row's screen is 'ohq' lands on the
+       standard OppHQ home menu instead of the console pattern;
+       the view lives with the inventory browser views below.
+       Every other partner's homeScreen is 'home' or 'today'
+       and renders the console exactly as before. */
+    if(s.homeScreen==='ohq') return vPartnerOppHome(s,p,v);
     const hdr=s.header||{};
     const name=hdr.name||p.name||v.name;
     const laneLine=[hdr.lane, hdr.partnerId?('Partner ID '+hdr.partnerId):''].filter(Boolean).join(' · ');
@@ -1580,6 +1593,268 @@ function vHome(){
     ${state.demoMode?'':`<button class="bigbtn" data-nav="search">Search</button>`}
   </div>
   ${state.demoMode?`<button class="quiet" data-demo-exit="1">Exit demo</button>`:`<button class="quiet" data-nav="choose">Switch HQ</button>`}`, null, true);
+}
+/* Michael's OppHQ-shaped Start and inventory lead browser
+   (2026-12-08; Hayden's directive, migration 036). A partner
+   whose surface map's home row carries screen 'ohq' gets the
+   standard OppHQ home menu: his HQ title, then the option
+   stack with Opportunities first — the same menu shape an
+   OpportunityHQ user gets — followed by his own top-level map
+   items in map order (his Inventory hub, Insights, Help,
+   routed through the standard surface router), with the
+   Notifications entry ahead of Help. Saved Lists is an
+   opportunity-tenant feature backed by per-tenant stores this
+   HQ does not have, so no Lists button renders: a dead button
+   is worse than none. His partner home content is not lost:
+   the state line, the waiting summaries, the onboarding card,
+   and the pilot line render below the stack with their
+   console collapse behavior, so the menu stays the screen's
+   one focus. Opportunities opens the inventory chooser; each
+   inventory opens its own lead browser; the two inventories
+   are never merged anywhere in this flow. */
+function vPartnerOppHome(s,p,v){
+  const hdr=s.header||{};
+  const name=hdr.name||p.name||v.name;
+  const laneLine=[hdr.lane, hdr.partnerId?('Partner ID '+hdr.partnerId):''].filter(Boolean).join(' · ');
+  const stateHtml=s.stateLine?`<div class="pstateline">${esc(s.stateLine.text)}${s.stateLine.source?`<span class="psrc">${esc(s.stateLine.source)}</span>`:''}</div>`:'';
+  const w=s.waiting||{onYou:[],onHaydenWorks:[]};
+  const waitRow=(it,withOwner)=>{
+    const sub=[it.blocker?('Blocked: '+it.blocker):'', withOwner?'With HaydenWorks':''].filter(Boolean).join(' · ');
+    const inner=`<span class="lt">${esc(it.label)}</span>${sub?`<span class="lm">${esc(sub)}</span>`:''}`;
+    return it.target?`<button class="row leadbtn" data-pnav="${esc(it.target)}">${inner}</button>`:`<div class="row leadbtn">${inner}</div>`;
+  };
+  const waitHtml=(w.onYou.length||w.onHaydenWorks.length)?`
+    ${w.onYou.length?`<h2 class="sect"><button type="button" class="secttoggle" data-collapse aria-expanded="false" aria-controls="waitYouBody">Waiting on you (${w.onYou.length})<span class="chev" aria-hidden="true">▾</span></button></h2><div class="rows collbody" id="waitYouBody" hidden>${w.onYou.map(it=>waitRow(it,false)).join('')}</div>`:''}
+    ${w.onHaydenWorks.length?`<h2 class="sect"><button type="button" class="secttoggle" data-collapse aria-expanded="false" aria-controls="waitHwBody">Waiting on HaydenWorks (${w.onHaydenWorks.length})<span class="chev" aria-hidden="true">▾</span></button></h2><div class="rows collbody" id="waitHwBody" hidden>${w.onHaydenWorks.map(it=>waitRow(it,true)).join('')}</div>`:''}`:'';
+  const ob=s.onboarding||{steps:[],done:0,total:0};
+  const stepWord={done:'Done',current:'Current',blocked:'Blocked',not_started:'Not started'};
+  const stepRows=(ob.steps||[]).map(st=>{
+    const sub=st.state==='blocked'&&st.blocker?('Blocked: '+st.blocker+(st.blockerOwner==='haydenworks'?' (HaydenWorks)':st.blockerOwner==='partner'?' (you)':'')):st.state==='done'&&st.completedAt?('Done '+pDateText(st.completedAt)):'';
+    return `<div class="row"><span>${esc(st.label)}${sub?`<br><span style="color:var(--muted);font-size:15px">${esc(sub)}</span>`:''}</span><b>${esc(stepWord[st.state]||'')}</b></div>`;
+  }).join('');
+  const training=(ob.steps||[]).find(st=>st.key==='training');
+  const pilotHtml=!(training&&training.state==='done')?`<p class="consoleintro" style="margin:14px 0 0">30-day pilot: not started. The counter starts when your engine is confirmed operational end to end for your use.</p>`:'';
+  const onboardHtml=ob.total?`<h2 class="sect"><button type="button" class="secttoggle" data-collapse aria-expanded="false" aria-controls="onboardBody">Onboarding<span class="sectsum">${ob.done} of ${ob.total} steps done</span><span class="chev" aria-hidden="true">▾</span></button></h2><div class="collbody" id="onboardBody" hidden><div class="rows">${stepRows}</div></div>${pilotHtml}`:'';
+  /* The stack: Opportunities first (the OppHQ primary), then
+     this tenant's own unparented map items in map order — the
+     Start item itself routes home and is skipped — with the
+     Notifications entry ahead of Help, where the OppHQ stack
+     ends. Nothing here is hard-coded per tenant: the buttons
+     are the map's own, and Opportunities exists because this
+     home shape is the OppHQ shape. */
+  const navItems=(s.nav||[]).filter(it=>!it.parent&&it.screen!=='home'&&it.screen!=='today');
+  const navBtn=it=>`<button class="bigbtn" data-pnav="${esc(it.key)}">${esc(it.label)}${it.state==='building'?' <span class="navstate">· Building</span>':it.state==='gated'?' <span class="navstate">· Gated</span>':''}</button>`;
+  const notifBtn=`<button class="bigbtn" data-pnotifs="1">Notifications${state.notifUnread>0?` <span class="count">(${state.notifUnread})</span>`:''}</button>`;
+  let stackHtml=`<button class="bigbtn primary" data-invopen="1">Opportunities</button>`;
+  let notifPlaced=false;
+  for(const it of navItems){
+    if(it.screen==='help'&&!notifPlaced){ stackHtml+='\n      '+notifBtn; notifPlaced=true; }
+    stackHtml+='\n      '+navBtn(it);
+  }
+  if(!notifPlaced) stackHtml+='\n      '+notifBtn;
+  panel(`<h1 class="title">${esc(name)}</h1>${laneLine?`<p class="consoleintro">${esc(laneLine)}</p>`:''}
+  <div class="stack" style="margin-top:22px">
+      ${stackHtml}
+    </div>
+  ${stateHtml}${waitHtml}${onboardHtml}
+  <button class="quiet" data-nav="choose">Switch HQ</button>`, null, true);
+}
+/* The inventory chooser (Opportunities on the 'ohq' home):
+   the two lead inventories named separately, each with its
+   boarded-record count, each opening its own browser. The
+   entries resolve from the tenant's surface map: the children
+   of the tenant's Inventory hub item whose screens are the two
+   lead inventory screens. Asset Foundry and Clients &
+   Consultations stay under the Inventory hub and never appear
+   here. */
+const INV_LANE_BY_SCREEN={gatorleads:'gator', pmlleads:'pml'};
+const INV_NOUN={gator:'Gator Community leads', pml:'Independent PML leads'};
+function invHubItem(){
+  const v=info();
+  const nav=(v&&v.surface&&v.surface.nav)||[];
+  return nav.find(i=>i.screen==='inventory')||null;
+}
+function invChooserItems(){
+  const hub=invHubItem();
+  if(!hub) return [];
+  const v=info();
+  const nav=(v&&v.surface&&v.surface.nav)||[];
+  return nav.filter(i=>i.parent===hub.key&&INV_LANE_BY_SCREEN[i.screen])
+    .map(i=>({item:i, lane:INV_LANE_BY_SCREEN[i.screen]}));
+}
+function vInvChoose(){
+  const entries=invChooserItems();
+  if(!entries.length){
+    panel(`<h1 class="title">Opportunities</h1><div class="empty">This surface is not part of your HQ.</div>`, corners('home'), true);
+    return;
+  }
+  const btns=entries.map(({item,lane})=>{
+    const items=inventoryItems(lane);
+    const count=items?` <span class="count">(${items.length})</span>`:'';
+    return `<button class="bigbtn" data-invmenu="${esc(lane)}">${esc(item.label)}${count}</button>`;
+  }).join('\n      ');
+  panel(`<h1 class="title">Opportunities</h1>
+  <p class="consoleintro">Each inventory opens its own lead browser. The two lead inventories are never merged.</p>
+  <div class="stack" style="margin-top:22px">
+      ${btns}
+    </div>`, corners('home'), true);
+}
+/* One inventory's menu, mirroring the Opportunities menu
+   (vOpps): All opens the swipe feed over the working list,
+   Approved and Archives open their lists, Back returns to the
+   chooser. Counts are computed from the boarded records
+   themselves and ride only when nonzero, as on vOpps. */
+function invMenuItem(lane){
+  return invChooserItems().find(e=>e.lane===lane)||null;
+}
+function vInvMenu(){
+  const entry=invMenuItem(state.pfeedLane);
+  if(!entry){
+    panel(`<h1 class="title">Not available</h1><div class="empty">This surface is not part of your HQ.</div>`, corners('home'), true);
+    return;
+  }
+  const items=inventoryItems(state.pfeedLane)||[];
+  const counts={working:0,approved:0,archived:0};
+  for(const it of items) counts[invGroupOf(it)]+=1;
+  const cnt=n=>n?` <span class="count">(${n})</span>`:'';
+  panel(`<h1 class="title">${esc(entry.item.label)}</h1>
+  <div class="stack">
+    <button class="bigbtn primary" data-invfeed="working">All ${esc(INV_NOUN[state.pfeedLane]||'leads')}${cnt(counts.working)}</button>
+    <button class="bigbtn" data-invfeed="approved">Approved${cnt(counts.approved)}</button>
+    <button class="bigbtn" data-invfeed="archived">Archives${cnt(counts.archived)}</button>
+    <button class="bigbtn" data-back="invchoose">Back</button>
+  </div>`, corners('invchoose'), true);
+}
+/* The OppHQ lead browser for one inventory (2026-12-08): the
+   working list as a one-card swipe feed with the Opportunities
+   feed's gesture map (right approve, left archive, up next,
+   down previous) and its View toggle switching cards and list;
+   Approved and Archives as lists with their move-back actions.
+   Decisions record through POST /api/partner/actions as
+   pipeline_decide — never the lead pipeline — and a decided
+   card leaves its group on the next read, exactly as a decided
+   lead leaves the feed queue. Records are the boarded
+   partner_pipeline_items of this lane alone: staged scanner
+   batches never enter that table, so nothing unapproved can
+   appear here. */
+function invCurrent(){
+  const items=(inventoryItems(state.pfeedLane)||[]).filter(it=>invGroupOf(it)==='working');
+  return items[state.pfeedIndex]||null;
+}
+function invRowHtml(it){
+  const owner=it.nextActionOwner==='partner'?'You':it.nextActionOwner==='haydenworks'?'HaydenWorks':'';
+  const meta=[it.nextAction?('Next: '+it.nextAction):'', owner].filter(Boolean).join(' · ');
+  const g=invGroupOf(it);
+  const acts=g==='working'
+    ? `<button class="feedbtn primary" data-pdecide="approve" data-pitem="${esc(it.id)}">Approve</button><button class="feedbtn" data-pdecide="archive" data-pitem="${esc(it.id)}">Archive</button>`
+    : g==='approved'
+    ? `<button class="feedbtn" data-pdecide="archive" data-pitem="${esc(it.id)}">Archive</button><button class="feedbtn" data-pdecide="reopen" data-pitem="${esc(it.id)}">Move back</button>`
+    : `<button class="feedbtn" data-pdecide="reopen" data-pitem="${esc(it.id)}">Move back</button>`;
+  return `<div class="row leadbtn"><span class="lt">${esc(it.title)}</span>${meta?`<span class="lm">${esc(meta)}</span>`:''}<span class="invacts">${acts}</span></div>`;
+}
+function vInvFeed(){
+  const entry=invMenuItem(state.pfeedLane);
+  if(!entry){
+    panel(`<h1 class="title">Not available</h1><div class="empty">This surface is not part of your HQ.</div>`, corners('invchoose'), true);
+    return;
+  }
+  const label=entry.item.label;
+  const items=inventoryItems(state.pfeedLane);
+  if(items===null){
+    panel(`<h1 class="title">${esc(label)}</h1><div class="empty">Loading.</div>`, corners('invmenu'), true);
+    return;
+  }
+  if(!items.length){
+    const emptyAll=state.pfeedLane==='gator'
+      ? 'No boarded Gator Community leads yet. Records appear here when a scanner batch is approved and boarded. This inventory also fills when your engine is built: your Master Assistant and Discovery seats come first, then scanning starts.'
+      : 'No boarded Independent PML leads yet. Records appear here when a scanner batch is approved and boarded, independently of the Gator Community inventory.';
+    panel(`<h1 class="title">${esc(label)}</h1><div class="empty">${emptyAll}</div>`, corners('invmenu'), true);
+    return;
+  }
+  const g=INV_GROUPS.some(([k])=>k===state.pfeedGroup)?state.pfeedGroup:'working';
+  const groupItems=items.filter(it=>invGroupOf(it)===g);
+  const errHtml=state.pfeedErr?`<p class="demo" style="color:#ff9d9d">${esc(state.pfeedErr)}</p>`:'';
+  if(g!=='working'){
+    const noun=INV_NOUN[state.pfeedLane]||'leads';
+    const emptyGroup=g==='approved'?`No approved ${noun} yet.`:`No archived ${noun} yet.`;
+    panel(`<h1 class="title">${esc(label)} · ${g==='approved'?'Approved':'Archives'}</h1>
+  ${groupItems.length?`<div class="rows">${groupItems.map(invRowHtml).join('')}</div>`:`<div class="empty">${emptyGroup}</div>`}
+  ${errHtml}`, corners('invmenu'), true);
+    return;
+  }
+  const viewToggle=`<div class="feedfilters" data-nogesture><button class="chip${state.pfeedView==='list'?' on':''}" id="invViewToggle" aria-pressed="${state.pfeedView==='list'}">View: ${state.pfeedView==='list'?'List':'Cards'}</button></div>`;
+  if(state.pfeedView==='list'){
+    panel(`<h1 class="title">${esc(label)}</h1>${viewToggle}
+  ${groupItems.length?`<div class="rows">${groupItems.map(invRowHtml).join('')}</div>`:`<div class="empty">You are all caught up.</div>`}
+  ${errHtml}`, corners('invmenu'), true);
+    return;
+  }
+  if(state.pfeedIndex>=groupItems.length) state.pfeedIndex=Math.max(0,groupItems.length-1);
+  const it=groupItems[state.pfeedIndex]||null;
+  if(!it){
+    panel(`<h1 class="title">${esc(label)}</h1>${viewToggle}
+  <div class="empty">You are all caught up.</div>
+  ${errHtml}`, corners('invmenu'), true);
+    return;
+  }
+  const owner=it.nextActionOwner==='partner'?'You':it.nextActionOwner==='haydenworks'?'HaydenWorks':'';
+  const meta=[it.stage?('Stage: '+it.stage):'', it.nextAction?('Next: '+it.nextAction):'', owner].filter(Boolean).join(' · ');
+  panel(`<h1 class="title">${esc(label)}</h1>${viewToggle}
+  <div class="feedpos">${state.pfeedIndex+1} of ${groupItems.length} · ${groupItems.length-state.pfeedIndex-1} left</div>
+  <div class="feedstage"><div class="feedcard" id="invCard">
+    <div class="feedtitle">${esc(it.title)}</div>
+    ${meta?`<div class="feedmeta">${esc(meta)}</div>`:''}
+    <div class="feeddecide invdecide"><button class="feedbtn" data-pfeednav="prev">Previous</button><button class="feedbtn primary" data-pdecide="approve" data-pitem="${esc(it.id)}">Approve</button><button class="feedbtn" data-pdecide="archive" data-pitem="${esc(it.id)}">Archive</button><button class="feedbtn" data-pfeednav="next">Next</button></div>
+  </div></div>
+  ${errHtml}`, corners('invmenu'), true);
+  wireInvCard();
+}
+function invFeedNav(delta){
+  const items=(inventoryItems(state.pfeedLane)||[]).filter(it=>invGroupOf(it)==='working');
+  if(!items.length) return;
+  state.pfeedIndex=Math.min(items.length-1, Math.max(0, state.pfeedIndex+delta));
+  render();
+}
+async function submitPipelineDecision(itemId, decision){
+  if(!itemId||state.pfeedBusy) return;
+  state.pfeedBusy=true; state.pfeedErr='';
+  try{
+    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/actions',{method:'POST',headers:{'Idempotency-Key':crypto.randomUUID()},body:JSON.stringify({
+      tenant:state.tenant, kind:'pipeline_decide', confirmed:true,
+      payload:{itemId, lane:state.pfeedLane, decision},
+    })});
+    await loadPipelineKind('inventory_lead');
+  }catch(e){ state.pfeedErr='That decision could not be recorded. Try again.'; }
+  state.pfeedBusy=false;
+  if(state.screen==='invfeed') render();
+}
+/* Card gestures for the inventory browser: the Opportunities
+   feed's gesture map in compact form — a pointer drag past the
+   threshold decides, and the trailing click is swallowed by
+   the dispatch guard, exactly as on the feed. The buttons on
+   the card carry the same actions for anyone not swiping. */
+function wireInvCard(){
+  const card=$('invCard'); if(!card) return;
+  let sx=0, sy=0, active=false;
+  card.addEventListener('pointerdown',e=>{
+    /* A press on a button never starts a card drag (the feed's
+       own rule): the button's click decides. */
+    if(e.target&&e.target.closest&&e.target.closest('button')){ active=false; return; }
+    active=true; sx=e.clientX; sy=e.clientY;
+  });
+  card.addEventListener('pointercancel',()=>{ active=false; });
+  card.addEventListener('pointerup',e=>{
+    if(!active) return; active=false;
+    const dx=e.clientX-sx, dy=e.clientY-sy;
+    if(Math.max(Math.abs(dx),Math.abs(dy))<56) return;
+    state.pfeedSwipeAt=Date.now();
+    if(Math.abs(dx)>=Math.abs(dy)){
+      const it=invCurrent();
+      if(it) submitPipelineDecision(it.id, dx>0?'approve':'archive');
+    } else {
+      invFeedNav(dy<0?1:-1);
+    }
+  });
 }
 /* TerritoryHQ, Insights, and Affiliates (Phase B, 2026-12-04):
    Tyler's territory surfaces, native in the app over the synced
@@ -3374,7 +3649,7 @@ function vSearch(){
 function render(){
   if(state.screen!=='feed') stopFeedChrome();
   if(state.screen!=='engine') stopEnginePoll();
-  ({login:vLogin,create:vCreate,forgot:vForgot,setpassword:vSetPassword,choose:vChoose,home:vHome,opps:vOpps,feed:vFeed,list:vList,detail:vDetail,insights:vInsights,help:vHelp,search:vSearch,lists:vLists,listdetail:vListDetail,listrun:vListRun,notifs:vNotifs,engine:vEngine,territory:vTerritory,tdetail:vTerritoryDetail,candidates:vCandidates,territorymap:vTerritoryMap,discovery:vDiscovery,demoleads:vDemoLeads,handoffs:vHandoffs,queue:vQueue,qdetail:vQueueDetail,calibration:vCalibration,ledger:vLedger,reference:vReference,assets:vAssets,gatorleads:vGatorLeads,pmlleads:vPmlLeads,assetfoundry:vAssetFoundry,clients:vMichaelClients,inventory:vInventory,pinsights:vPartnerInsights,affiliates:vAffiliates,pprofile:vPartnerProfile,pengine:vPartnerEngine,pshell:vPartnerShell,loading:vLoading,error:vError}[state.screen]||vLogin)();
+  ({login:vLogin,create:vCreate,forgot:vForgot,setpassword:vSetPassword,choose:vChoose,home:vHome,opps:vOpps,feed:vFeed,list:vList,detail:vDetail,insights:vInsights,help:vHelp,search:vSearch,lists:vLists,listdetail:vListDetail,listrun:vListRun,notifs:vNotifs,engine:vEngine,territory:vTerritory,tdetail:vTerritoryDetail,candidates:vCandidates,territorymap:vTerritoryMap,discovery:vDiscovery,demoleads:vDemoLeads,handoffs:vHandoffs,queue:vQueue,qdetail:vQueueDetail,calibration:vCalibration,ledger:vLedger,reference:vReference,assets:vAssets,gatorleads:vGatorLeads,pmlleads:vPmlLeads,assetfoundry:vAssetFoundry,clients:vMichaelClients,inventory:vInventory,pinsights:vPartnerInsights,affiliates:vAffiliates,pprofile:vPartnerProfile,pengine:vPartnerEngine,pshell:vPartnerShell,invchoose:vInvChoose,invmenu:vInvMenu,invfeed:vInvFeed,loading:vLoading,error:vError}[state.screen]||vLogin)();
 }
 
 /* Reveal password toggle (Hayden, 2026-11-25): flips the paired
@@ -3585,6 +3860,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.reveal){togglePwReveal(b); return}
   if(b.dataset.collapse!==undefined){toggleSection(b); return}
   if(state.screen==='feed'&&state.feedSwipeAt&&Date.now()-state.feedSwipeAt<250) return;
+  if(state.screen==='invfeed'&&state.pfeedSwipeAt&&Date.now()-state.pfeedSwipeAt<250) return;
   if(b.id==='loginBtn'){attemptLogin(); return}
   if(b.id==='demoBtn'){enterDemo(); return}
   if(b.dataset.demoExit){exitDemo(); return}
@@ -3605,6 +3881,13 @@ document.addEventListener('click',e=>{
   if(b.dataset.back) return go(b.dataset.back);
   if(b.dataset.hq){selectTenant(b.dataset.hq); return}
   if(b.dataset.pnav){ openPartnerItem(b.dataset.pnav); return }
+  if(b.dataset.pnotifs!==undefined){ openNotifs('home'); return }
+  if(b.dataset.invopen){ loadPipelineKind('inventory_lead').then(()=>{ if(state.screen==='invchoose') render(); }); return go('invchoose'); }
+  if(b.dataset.invmenu){ state.pfeedLane=b.dataset.invmenu; state.pfeedIndex=0; state.pfeedErr=''; loadPipelineKind('inventory_lead').then(()=>{ if(state.screen==='invmenu') render(); }); return go('invmenu'); }
+  if(b.dataset.invfeed){ state.pfeedGroup=b.dataset.invfeed; state.pfeedIndex=0; state.pfeedErr=''; return go('invfeed'); }
+  if(b.dataset.pdecide){ submitPipelineDecision(b.dataset.pitem, b.dataset.pdecide); return }
+  if(b.dataset.pfeednav){ invFeedNav(b.dataset.pfeednav==='next'?1:-1); return }
+  if(b.id==='invViewToggle'){ state.pfeedView=state.pfeedView==='list'?'cards':'list'; state.pfeedErr=''; render(); return }
   if(b.dataset.terr){ state.tsel=b.dataset.terr; state.lockConfirm=false; state.lockErr=''; return go('tdetail'); }
   if(b.id==='lockStartBtn'){ const inp=$('lockIndustry'); state.lockIndustry=inp?inp.value:''; if(!state.lockIndustry.trim()){ state.lockErr='Name the industry for this lock-in.'; render(); return } state.lockErr=''; state.lockConfirm=true; render(); return }
   if(b.id==='lockBackBtn'){ state.lockConfirm=false; state.lockErr=''; render(); return }
