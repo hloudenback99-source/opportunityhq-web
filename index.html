@@ -456,6 +456,11 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
 }
 .feedbtn.primary{background:linear-gradient(180deg,#25c8e8,#17a8c8); color:#04121a; border-color:transparent; font-weight:780}
 .feedbtn:disabled{opacity:.45; cursor:default}
+/* Partner browser Undo offer (2026-12-09): after a decision in
+   the partner lead browser, the reversal offer sits in flow
+   under the card, in the feed button idiom. */
+.pfeedundo{display:flex; align-items:center; justify-content:center; gap:12px; margin-top:16px; color:var(--muted); font-size:15px; font-weight:650}
+.pfeedundo .feedbtn{min-height:40px; padding:8px 20px; font-size:15px}
 /* More info on the standard swipe-mode card (Hayden, 2026-11-25):
    expansion is button-only now (swipe down means previous), so
    the standard card carries this one small quiet button under
@@ -634,7 +639,7 @@ const state={
   notifItems:null, notifUnread:0, notifTenant:'all', notifType:'all', notifView:'active',
   floorItems:null, floorTenant:'all', floorFamily:'all', floorErr:'',
   notifFrom:'choose', notifFetchedUnread:null, confirmReportId:null,
-  pfeedLane:null, pfeedGroup:'working', pfeedIndex:0, pfeedView:'cards', pfeedErr:'', pfeedBusy:false, pfeedSwipeAt:0,
+  pfeedLane:null, pfeedGroup:'working', pfeedIndex:0, pfeedView:'cards', pfeedErr:'', pfeedBusy:false, pfeedSwipeAt:0, pfeedUndo:null,
   engineFor:undefined, engineMap:null,
   appStatus:null, appStatusOpen:false,
   demoMode:false, demoNotifs:null,
@@ -1825,6 +1830,17 @@ function invRowHtml(it){
     : `<button class="feedbtn" data-pdecide="reopen" data-pitem="${esc(it.id)}">Move back</button>`;
   return `<div class="row leadbtn"><span class="lt">${esc(it.title)}</span>${meta?`<span class="lm">${esc(meta)}</span>`:''}<span class="invacts">${acts}</span></div>`;
 }
+/* The Undo offer under a decided browser card (2026-12-09):
+   the latest approve or archive in this lane, reversible in
+   one tap through submitPipelineUndo. It renders only in the
+   lane the decision was made in, and only on the working
+   views (the Approved and Archives lists carry their own
+   Move back rows). */
+function pfeedUndoHtml(){
+  const u=state.pfeedUndo;
+  if(!u||u.lane!==state.pfeedLane) return '';
+  return `<div class="pfeedundo"><span>${u.decision==='approve'?'Approved':'Archived'}.</span><button class="feedbtn" data-pundo="1">Undo</button></div>`;
+}
 function vInvFeed(){
   const entry=invMenuItem(state.pfeedLane);
   if(!entry){
@@ -1864,6 +1880,7 @@ function vInvFeed(){
   if(state.pfeedView==='list'){
     panel(`<h1 class="title">${esc(label)}</h1>${viewToggle}
   ${groupItems.length?`<div class="rows">${groupItems.map(invRowHtml).join('')}</div>`:`<div class="empty">You are all caught up.</div>`}
+  ${pfeedUndoHtml()}
   ${errHtml}`, corners('invmenu'), true);
     return;
   }
@@ -1872,6 +1889,7 @@ function vInvFeed(){
   if(!it){
     panel(`<h1 class="title">${esc(label)}</h1>${viewToggle}
   <div class="empty">You are all caught up.</div>
+  ${pfeedUndoHtml()}
   ${errHtml}`, corners('invmenu'), true);
     return;
   }
@@ -1884,7 +1902,12 @@ function vInvFeed(){
     ${meta?`<div class="feedmeta">${esc(meta)}</div>`:''}
     <div class="feeddecide invdecide"><button class="feedbtn" data-pfeednav="prev">Previous</button><button class="feedbtn primary" data-pdecide="approve" data-pitem="${esc(it.id)}">Approve</button><button class="feedbtn" data-pdecide="archive" data-pitem="${esc(it.id)}">Archive</button><button class="feedbtn" data-pfeednav="next">Next</button></div>
   </div></div>
+  ${pfeedUndoHtml()}
   ${errHtml}`, corners('invmenu'), true);
+  /* The directional edge glow layer rides this screen too
+     (panel() cleared it; the decide drag lights it), exactly
+     as on the Opportunities feed. */
+  renderFeedGlow(true);
   wireInvCard();
 }
 function invFeedNav(delta){
@@ -1902,37 +1925,188 @@ async function submitPipelineDecision(itemId, decision){
       payload:{itemId, lane:state.pfeedLane, decision},
     })});
     await loadPipelineKind(BROWSER_KIND_BY_LANE[state.pfeedLane]||'inventory_lead');
+    /* The Undo offer tracks the latest decision in this lane:
+       an approve or archive becomes the offer; a reopen of
+       that same record (the lists' Move back, or the Undo
+       itself) retires it. */
+    if(decision==='approve'||decision==='archive') state.pfeedUndo={itemId, lane:state.pfeedLane, decision};
+    else if(decision==='reopen'&&state.pfeedUndo&&state.pfeedUndo.itemId===itemId&&state.pfeedUndo.lane===state.pfeedLane) state.pfeedUndo=null;
   }catch(e){ state.pfeedErr='That decision could not be recorded. Try again.'; }
   state.pfeedBusy=false;
   if(state.screen==='invfeed') render();
 }
-/* Card gestures for the inventory browser: the Opportunities
-   feed's gesture map in compact form — a pointer drag past the
-   threshold decides, and the trailing click is swallowed by
-   the dispatch guard, exactly as on the feed. The buttons on
-   the card carry the same actions for anyone not swiping. */
+/* Card gestures for the partner lead browsers (Hayden,
+   2026-12-09): the partner browsers carry the Opportunities
+   feed's swipe standard, not a compact pager. The drag engine
+   below mirrors wireFeedCard's interaction on the feed's own
+   shared primitives — the magnet mapping (magnetOffset), the
+   spring chase, the directional edge glow (feedGlow through
+   glowIntensity), the FEED_DRAG_THRESHOLD release point, the
+   spring-back and the fly-off — because wireFeedCard itself
+   is bound to the feed's demo, tap zones, and server-backed
+   undo history, which the partner browsers do not have. What
+   differs is only what the partner data shape forces: the
+   decision path is the audited partner actions path
+   (pipeline_decide), never the lead pipeline, and there is
+   no demo, no tap zones, and no swipe toggle. The buttons on
+   the card carry the same actions for anyone not swiping,
+   and a press on a control never starts a drag (the feed's
+   own rule). Release direction is a pure function so the
+   gesture map is pinned by execution, not by reading: right
+   approve, left archive, up next, down previous, exactly the
+   feed's map, judged on the RAW displacement at the feed's
+   threshold, with the rendered card chasing the magnet-mapped
+   pointer and the glow tracking the rendered position. */
+function swipeRelease(dx,dy){
+  if(Math.max(Math.abs(dx),Math.abs(dy))<FEED_DRAG_THRESHOLD) return null;
+  const ax=Math.abs(dx), ay=Math.abs(dy);
+  return ax>ay?(dx>0?'approve':'archive'):(dy<0?'up':'down');
+}
+/* Regene's queue maps the same release directions onto
+   navigation only: a drag toward the next card (up or left)
+   advances, a drag back (down or right) returns. No
+   direction on his card is ever a decision. */
+function queueNavStep(dir){
+  return dir==='up'||dir==='archive'?1:-1;
+}
+function wireSwipeCard(card,opts){
+  let sx=0, sy=0, dx=0, dy=0, pid=null;
+  /* Rendered displacement (rx, ry): the magnet-mapped target,
+     chased frame by frame, exactly as on the feed. */
+  let rx=0, ry=0, chaseRaf=null;
+  const paintDrag=()=>{
+    const rot=Math.max(-6,Math.min(6,rx/18));
+    card.style.transform=`translate(${rx}px,${ry}px) rotate(${rot}deg)`;
+    if(!opts.glow) return;
+    const ax=Math.abs(rx), ay=Math.abs(ry);
+    if(Math.max(ax,ay)<1){ feedGlow(null,0); return; }
+    const dir=ax>ay?(rx>0?'approve':'archive'):(ry<0?'up':'down');
+    feedGlow(dir, glowIntensity(Math.max(ax,ay)));
+  };
+  const chaseStep=()=>{
+    chaseRaf=null;
+    const t=magnetOffset(dx,dy);
+    rx+=(t.x-rx)*FEED_DRAG_CHASE;
+    ry+=(t.y-ry)*FEED_DRAG_CHASE;
+    if(Math.abs(t.x-rx)<0.5&&Math.abs(t.y-ry)<0.5){ rx=t.x; ry=t.y; paintDrag(); return; }
+    paintDrag();
+    chaseRaf=requestAnimationFrame(chaseStep);
+  };
+  const chaseStart=()=>{ if(chaseRaf===null) chaseRaf=requestAnimationFrame(chaseStep); };
+  const chaseStop=()=>{ if(chaseRaf!==null){ cancelAnimationFrame(chaseRaf); chaseRaf=null; } };
+  const springBack=()=>{
+    card.style.transition='transform .3s cubic-bezier(.34,1.56,.64,1)';
+    card.style.transform='';
+    card.style.opacity='';
+  };
+  const onMove=e=>{
+    if(pid===null||e.pointerId!==pid) return;
+    dx=e.clientX-sx; dy=e.clientY-sy;
+    if(REDUCED_MOTION()){ rx=dx; ry=dy; paintDrag(); return; }
+    chaseStart();
+  };
+  const onUp=e=>{
+    if(pid===null||e.pointerId!==pid) return;
+    pid=null;
+    chaseStop();
+    if(opts.glow) feedGlowClear();
+    document.removeEventListener('pointermove',onMove);
+    document.removeEventListener('pointerup',onUp);
+    /* A real drag stamps the swipe time so the click trailing
+       it cannot also fire a card button (the dispatch guard
+       reads it, exactly as on the feed). */
+    if(Math.max(Math.abs(dx),Math.abs(dy))>=10&&opts.stamp) opts.stamp();
+    const dir=swipeRelease(dx,dy);
+    if(!dir){ springBack(); return; }
+    if(!opts.fliesOff(dir)||REDUCED_MOTION()){ springBack(); opts.act(dir); return; }
+    const offX=dir==='approve'?window.innerWidth+80:dir==='archive'?-(window.innerWidth+80):rx;
+    const offY=dir==='up'?-(window.innerHeight+80):ry;
+    card.style.transition='transform .28s ease-in, opacity .28s ease-in';
+    card.style.transform=`translate(${offX}px,${offY}px) rotate(${dir==='approve'?10:dir==='archive'?-10:0}deg)`;
+    card.style.opacity='0';
+    setTimeout(()=>{ if(opts.alive()) opts.act(dir); },290);
+  };
+  card.addEventListener('pointerdown',e=>{
+    if(e.target.closest('button,select,input,textarea,a,[data-nogesture]')) return;
+    if(opts.busy()||pid!==null) return;
+    if(opts.glow) feedGlowClear();
+    pid=e.pointerId; sx=e.clientX; sy=e.clientY; dx=0; dy=0; rx=0; ry=0;
+    card.style.transition='none';
+    document.addEventListener('pointermove',onMove);
+    document.addEventListener('pointerup',onUp);
+  });
+}
+/* The inventory and Demo Leads browsers: full decision
+   gestures. Past the threshold a horizontal release decides
+   through the same submitPipelineDecision the card's buttons
+   use, a vertical release navigates, and the action registers
+   only once the card has flown off or settled, as on the
+   feed (down settles first). The glow is live: vInvFeed
+   renders the glow layer on this screen. */
 function wireInvCard(){
   const card=$('invCard'); if(!card) return;
-  let sx=0, sy=0, active=false;
-  card.addEventListener('pointerdown',e=>{
-    /* A press on a button never starts a card drag (the feed's
-       own rule): the button's click decides. */
-    if(e.target&&e.target.closest&&e.target.closest('button')){ active=false; return; }
-    active=true; sx=e.clientX; sy=e.clientY;
+  wireSwipeCard(card,{
+    glow:true,
+    busy:()=>state.pfeedBusy,
+    stamp:()=>{ state.pfeedSwipeAt=Date.now(); },
+    alive:()=>state.screen==='invfeed',
+    fliesOff:dir=>dir!=='down',
+    act:dir=>{
+      if(dir==='approve'||dir==='archive'){
+        const it=invCurrent();
+        if(it) submitPipelineDecision(it.id, dir);
+      }else{
+        invFeedNav(dir==='up'?1:-1);
+      }
+    },
   });
-  card.addEventListener('pointercancel',()=>{ active=false; });
-  card.addEventListener('pointerup',e=>{
-    if(!active) return; active=false;
-    const dx=e.clientX-sx, dy=e.clientY-sy;
-    if(Math.max(Math.abs(dx),Math.abs(dy))<56) return;
-    state.pfeedSwipeAt=Date.now();
-    if(Math.abs(dx)>=Math.abs(dy)){
-      const it=invCurrent();
-      if(it) submitPipelineDecision(it.id, dx>0?'approve':'archive');
-    } else {
-      invFeedNav(dy<0?1:-1);
+}
+/* Regene's queue browser: swipe NAVIGATION only. The same
+   drag engine moves between his cards (a drag toward the
+   next card advances, a drag back returns), but it runs
+   with the glow off and an act that can only navigate: no
+   direction decides anything, no decision control exists on
+   his card, and his one write stays the calibration rating
+   the card already carries. */
+function wireQueueCard(){
+  const card=$('queueCard'); if(!card) return;
+  wireSwipeCard(card,{
+    glow:false,
+    busy:()=>false,
+    stamp:()=>{ state.pfeedSwipeAt=Date.now(); },
+    alive:()=>state.screen==='invfeed',
+    fliesOff:dir=>queueNavStep(dir)>0,
+    act:dir=>{ queueFeedNav(queueNavStep(dir)); },
+  });
+}
+/* Undo for a browser decision (2026-12-09): the feed's Undo
+   idiom on the partner path. One tap on the Undo offer
+   reverses the latest decision through the same audited
+   action as the lists' Move back (pipeline_decide with
+   decision reopen, idempotency-keyed and confirmed), and
+   the record returns to the working list with the feed open
+   on it. Anything older than the latest decision is
+   reversed from the Approved or Archives lists instead,
+   whose Move back rows stay as they are. */
+async function submitPipelineUndo(){
+  const u=state.pfeedUndo;
+  if(!u||state.pfeedBusy) return;
+  state.pfeedBusy=true; state.pfeedErr='';
+  try{
+    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/actions',{method:'POST',headers:{'Idempotency-Key':crypto.randomUUID()},body:JSON.stringify({
+      tenant:state.tenant, kind:'pipeline_decide', confirmed:true,
+      payload:{itemId:u.itemId, lane:u.lane, decision:'reopen'},
+    })});
+    await loadPipelineKind(BROWSER_KIND_BY_LANE[u.lane]||'inventory_lead');
+    state.pfeedUndo=null;
+    if(u.lane===state.pfeedLane){
+      const items=(inventoryItems(u.lane)||[]).filter(it=>invGroupOf(it)==='working');
+      const ix=items.findIndex(it=>it.id===u.itemId);
+      if(ix>=0) state.pfeedIndex=ix;
     }
-  });
+  }catch(e){ state.pfeedErr='That undo could not be recorded. Try again.'; }
+  state.pfeedBusy=false;
+  if(state.screen==='invfeed') render();
 }
 /* Regene's Today-shaped Start with the OppHQ stack
    (2026-12-08, migration 037): a tenant whose home row's
@@ -2102,6 +2276,9 @@ function vQueueFeed(entry, items){
     ${rateBlock}
     <div class="feeddecide"><button class="feedbtn" data-qfeednav="prev">Previous</button><button class="feedbtn" data-qfeednav="next">Next</button></div>
   </div></div>`, corners('invmenu'), true);
+  /* Drag navigation rides the same card (wireQueueCard):
+     the drag moves between cards and writes nothing. */
+  wireQueueCard();
 }
 /* TerritoryHQ, Insights, and Affiliates (Phase B, 2026-12-04):
    Tyler's territory surfaces, native in the app over the synced
@@ -4379,6 +4556,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.invmenu){ state.pfeedLane=b.dataset.invmenu; state.pfeedIndex=0; state.pfeedErr=''; loadPipelineKind(BROWSER_KIND_BY_LANE[state.pfeedLane]||'inventory_lead').then(()=>{ if(state.screen==='invmenu') render(); }); return go('invmenu'); }
   if(b.dataset.invfeed){ state.pfeedGroup=b.dataset.invfeed; state.pfeedIndex=0; state.pfeedErr=''; return go('invfeed'); }
   if(b.dataset.pdecide){ submitPipelineDecision(b.dataset.pitem, b.dataset.pdecide); return }
+  if(b.dataset.pundo){ submitPipelineUndo(); return }
   if(b.dataset.pfeednav){ invFeedNav(b.dataset.pfeednav==='next'?1:-1); return }
   if(b.dataset.qfeednav){ queueFeedNav(b.dataset.qfeednav==='next'?1:-1); return }
   if(b.id==='invViewToggle'){ state.pfeedView=state.pfeedView==='list'?'cards':'list'; state.pfeedErr=''; render(); return }
