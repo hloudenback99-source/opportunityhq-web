@@ -200,7 +200,7 @@ button.row:hover{border-color:rgba(31,226,255,.55)}
 .xbtn{position:absolute; top:12px; right:12px; width:42px; height:42px; border-radius:50%; background:rgba(22,35,58,.9); border:1px solid var(--line); color:var(--ink); font-size:18px}
 .toast{text-align:center; color:var(--cyan); font-size:15px; font-weight:650; margin-top:14px; min-height:20px}
 .concierge-float{
-  position:fixed; right:16px; bottom:16px; z-index:40;
+  position:fixed; right:16px; bottom:84px; z-index:40;
   min-height:52px; padding:14px 22px; border-radius:999px;
   background:linear-gradient(180deg,#25c8e8,#17a8c8); color:#04121a;
   border:1px solid rgba(215,179,106,.55);
@@ -210,15 +210,16 @@ button.row:hover{border-color:rgba(31,226,255,.55)}
 /* App Status + Report cluster (Hayden, 2026-12-08): a small
    fixed cluster at the bottom right of EVERY screen, the login
    screen included: the App Status button (colored dot + label)
-   and the Report button (bug icon + label) side by side. Signed
-   out it sits at the corner; signed in it stacks directly above
-   the Concierge float, so the two never overlap. The status
-   panel opens above the buttons, in the undo panel's card idiom. */
+   and the Report button (bug icon + label) side by side. It sits
+   at the corner in every state, signed in or out (Hayden,
+   2026-12-09: the cluster goes BELOW the Concierge, always; the
+   Concierge sits on top, raised above the cluster where it
+   renders, so the two never overlap). The status panel opens
+   above the buttons, in the undo panel's card idiom. */
 .appcluster{
   position:fixed; right:16px; bottom:16px; z-index:41;
   display:flex; flex-direction:column; align-items:flex-end; gap:8px;
 }
-.appcluster.above{bottom:84px}
 .appcluster-row{display:flex; gap:8px}
 .appbtn{
   display:inline-flex; align-items:center; gap:8px;
@@ -539,9 +540,9 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
      keeps its aria-label). Desktop and tablet keep the base
      rules above untouched. */
   .concierge-float{min-height:44px; padding:10px 14px; font-size:16px}
+  .concierge-float{bottom:68px}
   .concierge-label{display:none}
   .appbtn{min-height:40px; padding:8px 13px; font-size:14px}
-  .appcluster.above{bottom:68px}
   .feed-back-float{min-height:44px; padding:10px 16px; font-size:15px}
   .panel-back-float{min-height:44px; padding:10px 16px; font-size:15px}
   .bell-float{width:44px; height:44px; font-size:19px}
@@ -1161,7 +1162,7 @@ function renderAppCluster(){
   const root=$('appStatusRoot'); if(!root) return;
   const s=state.appStatus;
   const dot=s&&!s.error&&APP_STATUS_HEADLINES[s.state]?s.state:'';
-  root.innerHTML=`<div class="appcluster${ACCESS_TOKEN?' above':''}">${state.appStatusOpen?appStatusPanelHtml():''}<div class="appcluster-row"><button class="appbtn" id="appStatusBtn" aria-label="App Status" aria-expanded="${state.appStatusOpen}"><span class="appdot ${dot}"></span>App Status</button><button class="appbtn" id="appReportBtn" aria-label="Report a bug or suggestion">${BUG_ICON}<span>Report</span></button></div></div>`;
+  root.innerHTML=`<div class="appcluster">${state.appStatusOpen?appStatusPanelHtml():''}<div class="appcluster-row"><button class="appbtn" id="appStatusBtn" aria-label="App Status" aria-expanded="${state.appStatusOpen}"><span class="appdot ${dot}"></span>App Status</button><button class="appbtn" id="appReportBtn" aria-label="Report a bug or suggestion">${BUG_ICON}<span>Report</span></button></div></div>`;
 }
 async function loadAppStatus(){
   try{
