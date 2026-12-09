@@ -640,6 +640,11 @@ const state={
   floorItems:null, floorTenant:'all', floorFamily:'all', floorErr:'',
   notifFrom:'choose', notifFetchedUnread:null, confirmReportId:null,
   pfeedLane:null, pfeedGroup:'working', pfeedIndex:0, pfeedView:'cards', pfeedErr:'', pfeedBusy:false, pfeedSwipeAt:0, pfeedUndo:null,
+  ntIndex:0, ntSwipeAt:0, loTerritory:'', loIndustry:'', loIndex:0, loErr:'', loSwipeAt:0,
+  plists:null, plistsTenant:null, plistId:null, plistItems:null, plistManage:false, peditListId:null, pconfirmDeleteListId:null, ppicker:null,
+  batchSel:[], batchItems:{}, seatOpenKey:null, pauctions:null, pauctionsTenant:null, bidsOpenId:null, endConfirmId:null,
+  naTerritory:'', naIndustry:'', naErr:'', naMsg:'',
+  bidderId:null, bidder:null, bidderErr:'', bidderMsg:'', bidderBusy:false,
   engineFor:undefined, engineMap:null,
   appStatus:null, appStatusOpen:false,
   demoMode:false, demoNotifs:null,
@@ -1636,6 +1641,39 @@ function vHome(){
   </div>
   ${state.demoMode?`<button class="quiet" data-demo-exit="1">Exit demo</button>`:`<button class="quiet" data-nav="choose">Switch HQ</button>`}`, null, true);
 }
+/* The partner Start stack (PartnerHQ menu restructure,
+   2026-12-09; migration 040): when the tenant's map carries a
+   'start' grouping, the stack is exactly the Start operation
+   buttons in map order (the first carries the primary
+   styling), then Notifications, then the unparented items in
+   map order (More, Profile): the top level Hayden set —
+   Start, Notifications, More, Profile — and nothing else at
+   top level. A map without a start grouping keeps the
+   pre-restructure construction (Opportunities primary, the
+   map's unparented items, Notifications ahead of Help), so an
+   unrestructured map renders exactly as before. */
+function partnerStartStack(s){
+  const navBtn=it=>`<button class="bigbtn" data-pnav="${esc(it.key)}">${esc(it.label)}${it.state==='building'?' <span class="navstate">· Building</span>':it.state==='gated'?' <span class="navstate">· Gated</span>':''}</button>`;
+  const notifBtn=`<button class="bigbtn" data-pnotifs="1">Notifications${state.notifUnread>0?` <span class="count">(${state.notifUnread})</span>`:''}</button>`;
+  const startItems=(s.nav||[]).filter(it=>it.parent==='start');
+  if(startItems.length){
+    let stackHtml=startItems.map((it,idx)=>idx===0
+      ?`<button class="bigbtn primary" data-pnav="${esc(it.key)}">${esc(it.label)}${it.state==='building'?' <span class="navstate">· Building</span>':it.state==='gated'?' <span class="navstate">· Gated</span>':''}</button>`
+      :navBtn(it)).join('\n      ');
+    stackHtml+='\n      '+notifBtn;
+    for(const it of (s.nav||[]).filter(it=>!it.parent&&it.screen!=='home'&&it.screen!=='today')) stackHtml+='\n      '+navBtn(it);
+    return stackHtml;
+  }
+  const navItems=(s.nav||[]).filter(it=>!it.parent&&it.screen!=='home'&&it.screen!=='today');
+  let stackHtml=`<button class="bigbtn primary" data-invopen="1">Opportunities</button>`;
+  let notifPlaced=false;
+  for(const it of navItems){
+    if(it.screen==='help'&&!notifPlaced){ stackHtml+='\n      '+notifBtn; notifPlaced=true; }
+    stackHtml+='\n      '+navBtn(it);
+  }
+  if(!notifPlaced) stackHtml+='\n      '+notifBtn;
+  return stackHtml;
+}
 /* Michael's OppHQ-shaped Start and inventory lead browser
    (2026-12-08; Hayden's directive, migration 036). A partner
    whose surface map's home row carries screen 'ohq' gets the
@@ -1644,10 +1682,10 @@ function vHome(){
    OpportunityHQ user gets — followed by his own top-level map
    items in map order (his Inventory hub, Insights, Help,
    routed through the standard surface router), with the
-   Notifications entry ahead of Help. Saved Lists is an
-   opportunity-tenant feature backed by per-tenant stores this
-   HQ does not have, so no Lists button renders: a dead button
-   is worse than none. His partner home content is not lost:
+   Notifications entry ahead of Help. Partner saved lists
+   (2026-12-09) live inside the lane flows that use them, not
+   as a top-level stack button. His partner home content is
+   not lost:
    the state line, the waiting summaries, the onboarding card,
    and the pilot line render below the stack with their
    console collapse behavior, so the menu stays the screen's
@@ -1677,29 +1715,776 @@ function vPartnerOppHome(s,p,v){
   const training=(ob.steps||[]).find(st=>st.key==='training');
   const pilotHtml=!(training&&training.state==='done')?`<p class="consoleintro" style="margin:14px 0 0">30-day pilot: not started. The counter starts when your engine is confirmed operational end to end for your use.</p>`:'';
   const onboardHtml=ob.total?`<h2 class="sect"><button type="button" class="secttoggle" data-collapse aria-expanded="false" aria-controls="onboardBody">Onboarding<span class="sectsum">${ob.done} of ${ob.total} steps done</span><span class="chev" aria-hidden="true">▾</span></button></h2><div class="collbody" id="onboardBody" hidden><div class="rows">${stepRows}</div></div>${pilotHtml}`:'';
-  /* The stack: Opportunities first (the OppHQ primary), then
-     this tenant's own unparented map items in map order — the
-     Start item itself routes home and is skipped — with the
-     Notifications entry ahead of Help, where the OppHQ stack
-     ends. Nothing here is hard-coded per tenant: the buttons
-     are the map's own, and Opportunities exists because this
-     home shape is the OppHQ shape. */
-  const navItems=(s.nav||[]).filter(it=>!it.parent&&it.screen!=='home'&&it.screen!=='today');
-  const navBtn=it=>`<button class="bigbtn" data-pnav="${esc(it.key)}">${esc(it.label)}${it.state==='building'?' <span class="navstate">· Building</span>':it.state==='gated'?' <span class="navstate">· Gated</span>':''}</button>`;
-  const notifBtn=`<button class="bigbtn" data-pnotifs="1">Notifications${state.notifUnread>0?` <span class="count">(${state.notifUnread})</span>`:''}</button>`;
-  let stackHtml=`<button class="bigbtn primary" data-invopen="1">Opportunities</button>`;
-  let notifPlaced=false;
-  for(const it of navItems){
-    if(it.screen==='help'&&!notifPlaced){ stackHtml+='\n      '+notifBtn; notifPlaced=true; }
-    stackHtml+='\n      '+navBtn(it);
-  }
-  if(!notifPlaced) stackHtml+='\n      '+notifBtn;
+  /* The stack (2026-12-09): partnerStartStack builds it from
+     the map — the Start operation buttons, Notifications,
+     More, Profile for a restructured map; the pre-restructure
+     construction for a map without a start grouping. */
+  const stackHtml=partnerStartStack(s);
   panel(`<h1 class="title">${esc(name)}</h1>${laneLine?`<p class="consoleintro">${esc(laneLine)}</p>`:''}
   <div class="stack" style="margin-top:22px">
       ${stackHtml}
     </div>
   ${stateHtml}${waitHtml}${onboardHtml}
   <button class="quiet" data-nav="choose">Switch HQ</button>`, null, true);
+}
+/* Surface-map hub screens (PartnerHQ menu restructure,
+   2026-12-09): a hub renders the items parented to it as its
+   buttons, in map order — the Inventory hub's pattern,
+   generalized. More, Tyler's Opportunities and Auctions hubs,
+   and Manage Opps all render through here; what each hub
+   holds is the signed-in tenant's map data, never shell
+   logic, and a hub screen renders only where a tenant's map
+   carries it. */
+function partnerHubChildren(key){
+  const v=info();
+  const nav=(v&&v.surface&&v.surface.nav)||[];
+  return key?nav.filter(i=>i.parent===key):[];
+}
+function hubItemByScreen(screen){
+  const v=info();
+  const nav=(v&&v.surface&&v.surface.nav)||[];
+  return nav.find(i=>i.screen===screen)||null;
+}
+function vHub(title, key, back){
+  const kids=partnerHubChildren(key);
+  const btns=kids.map(it=>`<button class="bigbtn" data-pnav="${esc(it.key)}">${esc(it.label)}${it.state==='building'?' <span class="navstate">· Building</span>':it.state==='gated'?' <span class="navstate">· Gated</span>':''}</button>`).join('\n      ');
+  panel(`<h1 class="title">${esc(title)}</h1>
+  <div class="stack" style="margin-top:22px">
+      ${btns||'<div class="empty">Nothing here yet.</div>'}
+    </div>`, corners(back||'home'), true);
+}
+function vMore(){ const it=hubItemByScreen('more'); vHub(it?it.label:'More', it?it.key:null, 'home'); }
+function vOppHub(){ const it=hubItemByScreen('opphub'); vHub(it?it.label:'Opportunities', it?it.key:null, 'home'); }
+function vAuctionsHub(){ const it=hubItemByScreen('auctionshub'); vHub(it?it.label:'Auctions', it?it.key:null, 'home'); }
+function vManageOpps(){ const it=hubItemByScreen('manageopps'); vHub(it?it.label:'Manage Opps', it?it.key:null, 'opphub'); }
+/* Tyler's seat leads (2026-12-09): his sales_candidate
+   pipeline items, read through the same pipeline store the
+   Candidates surface reads. A seat lead belongs to a
+   territory + industry when its evidence names the territory
+   (by source id, or by county) and the industry outright —
+   the server-side seatLeadMatches contract (partner.mjs),
+   read here against the public shapes. A lead whose evidence
+   carries neither territory key belongs to no territory and
+   surfaces in no LIVE Opps deck. */
+function seatLeads(){
+  const d=state.pipe&&state.pipe.sales_candidate;
+  return d&&Array.isArray(d.items)?d.items:null;
+}
+function seatTerritories(){
+  const v=info();
+  return (v&&v.territory&&v.territory.territories)||[];
+}
+function seatTerritoryMatch(item, terr){
+  const ev=(item&&item.evidence)||{};
+  return !!((ev.territorySourceId&&terr&&ev.territorySourceId===terr.sourceId)
+    ||(ev.county&&terr&&terr.county&&ev.county===terr.county));
+}
+function seatLeadFor(item, terr, industry){
+  return seatTerritoryMatch(item, terr)&&!!industry&&((item.evidence||{}).industry===industry);
+}
+function seatIndustries(terr, leads){
+  const out=[];
+  const push=x=>{ if(x&&!out.includes(x)) out.push(x); };
+  for(const m of (terr.markets||[])) push(m);
+  for(const it of (leads||[])) if(seatTerritoryMatch(it, terr)) push((it.evidence||{}).industry);
+  return out;
+}
+/* New Territory (2026-12-09): the scanned territories as
+   swipeable cards in the OppHQ deck idiom, carrying the
+   industry targeting data the territory records hold
+   (industries, demand evidence, fresh-lead counts, seat
+   value). The drag is navigation only, on the queue deck's
+   pattern: no direction on a territory card is a decision.
+   The stage-grouped TerritoryHQ pipeline board stays
+   reachable unchanged under this surface, with the live
+   Territory Map and Candidates, as the map's child buttons
+   below the deck. */
+function vNewTerritory(){
+  const terrs=seatTerritories();
+  const kids=partnerHubChildren(state.pitem);
+  const kidBtns=kids.length?`<div class="stack" style="margin-top:16px">${kids.map(it=>`<button class="bigbtn" data-pnav="${esc(it.key)}">${esc(it.label)}${it.state==='building'?' <span class="navstate">· Building</span>':it.state==='gated'?' <span class="navstate">· Gated</span>':''}</button>`).join('\n      ')}</div>`:'';
+  if(!terrs.length){
+    panel(`<h1 class="title">New Territory</h1><div class="empty">No territories yet. Scanned territories appear here as they are recorded.</div>${kidBtns}`, corners('home'), true);
+    return;
+  }
+  if(state.ntIndex>=terrs.length) state.ntIndex=Math.max(0, terrs.length-1);
+  if(state.ntIndex<0) state.ntIndex=0;
+  const t=terrs[state.ntIndex];
+  const meta=[t.county&&t.state?(t.county+', '+t.state):'', t.exception?'Stage: Auction':(t.stage?('Stage: '+t.stage):''), t.strength?('Strength: '+t.strength):''].filter(Boolean).join(' · ');
+  const lines=[];
+  if((t.markets||[]).length) lines.push('Industries: '+t.markets.join(', '));
+  if(t.entryOfferDemand) lines.push('Entry demand: '+t.entryOfferDemand+(t.entryOfferFreshLeads!=null?(' · '+t.entryOfferFreshLeads+' fresh leads'):''));
+  if(t.strategicOpportunityDemand) lines.push('Strategic demand: '+t.strategicOpportunityDemand+(t.strategicFreshLeads!=null?(' · '+t.strategicFreshLeads+' fresh leads'):''));
+  if(t.strongestAudienceBuyer) lines.push('Strongest buyer: '+t.strongestAudienceBuyer);
+  if(t.strongestProductService) lines.push('Strongest product: '+t.strongestProductService);
+  if(t.seatValueCurrent!=null) lines.push('Seat value: '+moneyText(t.seatValueCurrent));
+  panel(`<h1 class="title">New Territory</h1>
+  <div class="feedpos">${state.ntIndex+1} of ${terrs.length} · ${terrs.length-state.ntIndex-1} left</div>
+  <div class="feedstage"><div class="feedcard" id="ntCard">
+    <div class="feedtitle">${esc(t.name||'Territory')}</div>
+    ${meta?`<div class="feedmeta">${esc(meta)}</div>`:''}
+    ${lines.map(l=>`<div class="feedmeta">${esc(l)}</div>`).join('')}
+    <div class="feeddecide"><button class="feedbtn" data-ntnav="prev">Previous</button><button class="feedbtn primary" data-terr="${esc(t.sourceId||t.name||'')}">View county detail</button><button class="feedbtn" data-ntnav="next">Next</button></div>
+  </div></div>${kidBtns}`, corners('home'), true);
+  wireTerritoryCard();
+}
+function ntFeedNav(delta){
+  const terrs=seatTerritories();
+  if(!terrs.length) return;
+  state.ntIndex=Math.min(terrs.length-1, Math.max(0, state.ntIndex+delta));
+  render();
+}
+function wireTerritoryCard(){
+  const card=$('ntCard'); if(!card) return;
+  wireSwipeCard(card, {
+    glow:false,
+    stamp:()=>{ state.ntSwipeAt=Date.now(); },
+    act:(dir)=>{ const step=queueNavStep(dir); if(step) ntFeedNav(step); },
+  });
+}
+/* LIVE Opps (2026-12-09): pick an active territory, then an
+   industry in it (both dropdowns, canonical standard 2), then
+   swipe that territory + industry's seat leads in the OppHQ
+   deck idiom. The card carries the OppHQ lead features: a
+   Contact action (the lead's recorded contact values), a
+   status control (the seat status set, written through the
+   audited pipeline_status action — seat leads have no
+   pipeline_decide route, that path's lane binding serves the
+   boarded inventory and operator lanes), and add-to-saved
+   into the partner lists. The drag itself is navigation, as
+   on New Territory: the status control is the write, so a
+   swipe can never silently change a lead's status. Where a
+   territory + industry has no leads yet, the honest empty
+   state says so. */
+const SEAT_STATUSES=['Working','Auction Ready','Approved','Archived'];
+function loSelection(){
+  const terrs=seatTerritories();
+  if(!terrs.length) return { terr:null, industries:[], leads:seatLeads() };
+  if(!state.loTerritory||!terrs.some(t=>t.sourceId===state.loTerritory)) state.loTerritory=terrs[0].sourceId;
+  const terr=terrs.find(t=>t.sourceId===state.loTerritory);
+  const leads=seatLeads();
+  const industries=seatIndustries(terr, leads||[]);
+  if(!state.loIndustry||!industries.includes(state.loIndustry)) state.loIndustry=industries[0]||'';
+  return { terr, industries, leads };
+}
+function loDeck(){
+  const { terr, leads }=loSelection();
+  if(!terr||!leads||!state.loIndustry) return [];
+  return leads.filter(it=>seatLeadFor(it, terr, state.loIndustry)&&invGroupOf(it)==='working');
+}
+function vLiveOpps(){
+  const leads=seatLeads();
+  const terrs=seatTerritories();
+  if(leads===null){
+    panel(`<h1 class="title">LIVE Opps</h1><div class="empty">Loading.</div>`, corners('opphub'), true);
+    return;
+  }
+  if(!terrs.length){
+    panel(`<h1 class="title">LIVE Opps</h1><div class="empty">No territories yet. Your scanned territories appear here as they are recorded.</div>`, corners('opphub'), true);
+    return;
+  }
+  const { terr, industries }=loSelection();
+  const terrOpts=terrs.map(t=>`<option value="${esc(t.sourceId)}"${t.sourceId===state.loTerritory?' selected':''}>${esc(t.name||t.county||'Territory')}</option>`).join('');
+  const selectors=`<div class="feedfilters" data-nogesture>
+    <select class="field" id="loTerritorySel" aria-label="Territory">${terrOpts}</select>
+    ${industries.length?`<select class="field" id="loIndustrySel" aria-label="Industry">${industries.map(i=>`<option value="${esc(i)}"${i===state.loIndustry?' selected':''}>${esc(i)}</option>`).join('')}</select>`:''}
+  </div>`;
+  if(!industries.length){
+    panel(`<h1 class="title">LIVE Opps</h1>${selectors}<div class="empty">No industries recorded for this territory yet.</div>`, corners('opphub'), true);
+    return;
+  }
+  const deck=loDeck();
+  const errHtml=state.loErr?`<p class="demo" style="color:#ff9d9d">${esc(state.loErr)}</p>`:'';
+  if(!deck.length){
+    panel(`<h1 class="title">LIVE Opps</h1>${selectors}<div class="empty">No seat leads for ${esc(terr.name||'this territory')} · ${esc(state.loIndustry)} yet. Leads appear here as they are staged for this territory and industry.</div>${errHtml}`, corners('opphub'), true);
+    return;
+  }
+  if(state.loIndex>=deck.length) state.loIndex=Math.max(0, deck.length-1);
+  if(state.loIndex<0) state.loIndex=0;
+  const it=deck[state.loIndex];
+  const ev=it.evidence||{};
+  const meta=[it.stage?('Status: '+it.stage):'Status: Working', it.nextAction?('Next: '+it.nextAction):'', ev.location||''].filter(Boolean).join(' · ');
+  const curStatus=SEAT_STATUSES.includes(it.stage)?it.stage:'Working';
+  const statusOpts=SEAT_STATUSES.map(s=>`<option value="${esc(s)}"${s===curStatus?' selected':''}>${esc(s)}</option>`).join('');
+  panel(`<h1 class="title">LIVE Opps</h1>${selectors}
+  <div class="feedpos">${state.loIndex+1} of ${deck.length} · ${deck.length-state.loIndex-1} left</div>
+  <div class="feedstage"><div class="feedcard" id="loCard">
+    <div class="feedtitle">${esc(it.title)}</div>
+    ${meta?`<div class="feedmeta">${esc(meta)}</div>`:''}
+    <div class="feeddecide invdecide"><button class="feedbtn" data-lofeednav="prev">Previous</button><button class="feedbtn primary" data-locontact="${esc(it.id)}">Contact</button><button class="feedbtn" data-psave="${esc(it.id)}">Save</button><button class="feedbtn" data-lofeednav="next">Next</button></div>
+    <div style="margin-top:12px"><label class="lm" for="loStatusSel">Status</label><select class="field" id="loStatusSel" data-lostatus="${esc(it.id)}">${statusOpts}</select></div>
+  </div></div>
+  ${errHtml}`, corners('opphub'), true);
+  wireSeatCard();
+}
+function loFeedNav(delta){
+  const deck=loDeck();
+  if(!deck.length) return;
+  state.loIndex=Math.min(deck.length-1, Math.max(0, state.loIndex+delta));
+  render();
+}
+function wireSeatCard(){
+  const card=$('loCard'); if(!card) return;
+  wireSwipeCard(card, {
+    glow:false,
+    stamp:()=>{ state.loSwipeAt=Date.now(); },
+    act:(dir)=>{ const step=queueNavStep(dir); if(step) loFeedNav(step); },
+  });
+}
+async function submitSeatStatus(itemId, status){
+  if(!itemId||state.pfeedBusy) return;
+  state.pfeedBusy=true; state.loErr='';
+  try{
+    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/actions',{method:'POST',headers:{'Idempotency-Key':crypto.randomUUID()},body:JSON.stringify({
+      tenant:state.tenant, kind:'pipeline_status', confirmed:true,
+      payload:{itemId, status},
+    })});
+    await loadPipelineKind('sales_candidate');
+  }catch(e){ state.loErr='That status could not be recorded. Try again.'; }
+  state.pfeedBusy=false;
+  if(state.screen==='liveopps') render();
+}
+/* The seat lead Contact popup (2026-12-09): the lead's
+   recorded contact values as actions, the OppHQ contact
+   popup's idiom — an email route shows the address and mails
+   it, a phone route shows the number and calls it, a profile
+   route opens it. Values display under their actions, as on
+   the lead detail (2026-12-08). */
+function openSeatContact(itemId){
+  const it=(seatLeads()||[]).find(x=>x.id===itemId); if(!it) return;
+  const bag={...(it.evidence||{}), ...(it.contact||{})};
+  const keys=Object.keys(bag).filter(k=>/email|phone|profile|facebook|linkedin/i.test(k)&&typeof bag[k]==='string'&&bag[k].trim());
+  const btns=keys.length?keys.map(k=>{
+    const val=bag[k].trim();
+    const href=/email/i.test(k)?('mailto:'+val):/phone/i.test(k)?('tel:'+val.replace(/[^+\d]/g,'')):val;
+    const label=/email/i.test(k)?'Email':/phone/i.test(k)?'Call':'Open profile';
+    return `<a class="bigbtn" href="${esc(href)}"${/^https?:/i.test(href)?' target="_blank" rel="noopener"':''}>${esc(label)}</a><div class="contactval">${esc(val)}</div>`;
+  }).join(''):'<div class="empty">No contact yet.</div>';
+  $('popupRoot').innerHTML=`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Contact">
+    <button class="xbtn" id="popupX" aria-label="Close">✕</button>
+    <h2>Contact</h2><div class="stack">${btns}</div><button class="bigbtn" id="popupBack" style="margin-top:14px">← Back</button><div class="toast" id="toast"></div></div></div>`;
+}
+/* Archived (2026-12-09): Tyler's archived seat leads,
+   separated by territory — one section per territory, with
+   the records whose territory is not recorded grouped under
+   their own heading rather than dropped. */
+function seatRowHtml(it){
+  const meta=[it.stage?('Status: '+it.stage):'', (it.evidence||{}).industry||'', (it.evidence||{}).location||''].filter(Boolean).join(' · ');
+  return `<div class="row leadbtn"><span class="lt">${esc(it.title)}</span>${meta?`<span class="lm">${esc(meta)}</span>`:''}</div>`;
+}
+function vPartnerArchived(){
+  const leads=seatLeads();
+  if(leads===null){
+    panel(`<h1 class="title">Archived</h1><div class="empty">Loading.</div>`, corners('manageopps'), true);
+    return;
+  }
+  const archived=leads.filter(it=>invGroupOf(it)==='archived');
+  if(!archived.length){
+    panel(`<h1 class="title">Archived</h1><div class="empty">No archived leads yet.</div>`, corners('manageopps'), true);
+    return;
+  }
+  const terrs=seatTerritories();
+  const groups=new Map();
+  for(const it of archived){
+    const terr=terrs.find(t=>seatTerritoryMatch(it, t));
+    const label=terr?(terr.name||terr.county||'Territory'):'Territory not recorded';
+    if(!groups.has(label)) groups.set(label, []);
+    groups.get(label).push(it);
+  }
+  const html=[...groups.entries()].map(([label, items])=>`<h2 class="sect">${esc(label)}</h2><div class="rows">${items.map(seatRowHtml).join('')}</div>`).join('');
+  panel(`<h1 class="title">Archived</h1>${html}`, corners('manageopps'), true);
+}
+/* Seat Inventory (2026-12-09): territory + industry cards
+   grouped by state bucket — Active / Approved, In Auction,
+   Under Contract, Archived. The bucket derives from the
+   records themselves, deterministically: a live auction for
+   the pair puts it In Auction; an archived territory puts it
+   in Archived; a seat status or a Selected partner selection
+   puts it Under Contract; everything else is Active /
+   Approved. Each card expands in place to its detail, and
+   carries the actions that apply: View Auction only when an
+   auction exists for the pair, View TerritoryHQ only when
+   the territory record exists, and Go to Opportunities
+   preselected to that territory + industry. */
+function seatInventoryCards(){
+  const terrs=seatTerritories();
+  const leads=seatLeads()||[];
+  const auctions=state.pauctions||[];
+  const combos=new Map();
+  const ensure=(terr, industry)=>{
+    const k=(terr?terr.sourceId:'')+'|'+industry;
+    if(!combos.has(k)) combos.set(k, { key:k, terr:terr||null, industry, leads:[], auction:null });
+    return combos.get(k);
+  };
+  for(const t of terrs) for(const ind of seatIndustries(t, leads)) ensure(t, ind);
+  for(const it of leads){
+    const terr=terrs.find(x=>seatTerritoryMatch(it, x));
+    const ind=(it.evidence||{}).industry;
+    if(terr&&ind) ensure(terr, ind).leads.push(it);
+  }
+  for(const a of auctions){
+    const terr=terrs.find(x=>x.sourceId===a.territorySourceId)||null;
+    const ind=a.industry||(a.market||[])[0];
+    if(ind) ensure(terr, ind).auction=a;
+  }
+  for(const c of combos.values()){
+    if(c.auction&&c.auction.auctionState!=='ended') c.bucket='auction';
+    else if(c.terr&&(c.terr.status==='Archived'||c.terr.status==='Passed')) c.bucket='archived';
+    else if(c.terr&&((c.terr.seatStatus&&c.terr.seatStatus!=='None')||(typeof c.terr.partnerSelection==='string'&&c.terr.partnerSelection.startsWith('Selected')))) c.bucket='contract';
+    else c.bucket='active';
+  }
+  return [...combos.values()];
+}
+function vSeatInventory(){
+  const leads=seatLeads();
+  if(leads===null||state.pauctions===null){
+    panel(`<h1 class="title">Inventory</h1><div class="empty">Loading.</div>`, corners('opphub'), true);
+    return;
+  }
+  const cards=seatInventoryCards();
+  if(!cards.length){
+    panel(`<h1 class="title">Inventory</h1><div class="empty">No territory inventory yet. Cards appear here as territories and industries are recorded.</div>`, corners('opphub'), true);
+    return;
+  }
+  const buckets=[['active','Active / Approved'],['auction','In Auction'],['contract','Under Contract'],['archived','Archived']];
+  const cardHtml=c=>{
+    const title=(c.terr?(c.terr.name||c.terr.county||'Territory'):'Territory')+' · '+c.industry;
+    const counts={};
+    for(const it of c.leads) counts[it.stage||'Working']=(counts[it.stage||'Working']||0)+1;
+    const summary=[c.leads.length?c.leads.length+' lead'+(c.leads.length===1?'':'s'):'No leads yet', counts['Auction Ready']?(counts['Auction Ready']+' Auction Ready'):''].filter(Boolean).join(' · ');
+    if(state.seatOpenKey!==c.key){
+      return `<button class="row leadbtn" data-seatopen="${esc(c.key)}"><span class="lt">${esc(title)}</span>${summary?`<span class="lm">${esc(summary)}</span>`:''}</button>`;
+    }
+    const detail=[
+      c.terr&&c.terr.stage?('Stage: '+c.terr.stage):(c.terr&&c.terr.exception?'Stage: Auction':''),
+      ...Object.entries(counts).map(([s, n])=>s+': '+n),
+      c.auction?('Current bid: '+(c.auction.currentBid!=null?moneyText(c.auction.currentBid):'No bids yet')):'',
+    ].filter(Boolean).join(' · ');
+    const acts=[
+      c.auction?`<button class="feedbtn" data-viewauction="${esc(c.auction.id)}">View Auction</button>`:'',
+      c.terr?`<button class="feedbtn" data-seatterr="1">View TerritoryHQ</button>`:'',
+      c.terr?`<button class="feedbtn primary" data-gotoopps="${esc(c.terr.sourceId)}" data-gotoind="${esc(c.industry)}">Go to Opportunities</button>`:'',
+    ].filter(Boolean).join('');
+    return `<div class="row leadbtn"><span class="lt">${esc(title)}</span>${detail?`<span class="lm">${esc(detail)}</span>`:''}<span class="invacts">${acts}<button class="feedbtn" data-seatopen="${esc(c.key)}">Close</button></span></div>`;
+  };
+  const html=buckets.map(([k, label])=>{
+    const inBucket=cards.filter(c=>c.bucket===k);
+    if(!inBucket.length) return '';
+    return `<h2 class="sect">${esc(label)}</h2><div class="rows">${inBucket.map(cardHtml).join('')}</div>`;
+  }).join('');
+  panel(`<h1 class="title">Inventory</h1>${html}`, corners('opphub'), true);
+}
+/* Auctions (2026-12-09): Tyler's auction hub. The auction
+   records extend the existing partner_auctions model
+   (migration 040): Manage Auctions reads them with their
+   bids through GET /api/partner/auctions; creation and
+   management write through the audited partner actions path
+   (auction_create, auction_manage). The Escambia Roofing
+   Seat record rides the same model and appears here as the
+   synced record it is. */
+async function loadPartnerAuctions(force){
+  if(!state.tenant) return;
+  if(!force&&state.pauctions&&state.pauctionsTenant===state.tenant) return;
+  try{
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/auctions?tenant='+encodeURIComponent(state.tenant));
+    state.pauctions=r.auctions||[];
+    state.pauctionsTenant=state.tenant;
+  }catch(e){ if(state.pauctions===null) state.pauctions=[]; }
+}
+function bidderLink(publicId){
+  return window.location.origin+window.location.pathname+'?auction='+encodeURIComponent(publicId);
+}
+/* Bid countdowns (2026-12-09): one shared one-second ticker
+   refreshes every [data-countdown] element on the current
+   screen (Manage Auctions cards, the bidder page). It starts
+   when a render leaves countdown elements on screen and stops
+   when none remain. */
+let countdownTimer=null;
+function countdownText(endsAt){
+  if(!endsAt) return 'No end time set';
+  const ms=new Date(endsAt).getTime()-Date.now();
+  if(!Number.isFinite(ms)) return '';
+  if(ms<=0) return 'Ended';
+  const s=Math.floor(ms/1000);
+  const d=Math.floor(s/86400), h=Math.floor((s%86400)/3600), m=Math.floor((s%3600)/60), sec=s%60;
+  return (d>0?(d+'d '):'')+h+'h '+String(m).padStart(2,'0')+'m '+String(sec).padStart(2,'0')+'s left';
+}
+function tickCountdowns(){
+  const els=document.querySelectorAll('[data-countdown]');
+  if(!els.length){
+    if(countdownTimer){ clearInterval(countdownTimer); countdownTimer=null; }
+    return;
+  }
+  els.forEach(el=>{ el.textContent=countdownText(el.dataset.countdown); });
+  if(!countdownTimer) countdownTimer=setInterval(tickCountdowns, 1000);
+}
+/* New Auction (2026-12-09): pick a territory + industry
+   (dropdowns). The two HARD gates render on the screen before
+   creation is possible: (1) that territory's TerritoryHQ is
+   operational — the territory read model's stage is past
+   Scanned, or the territory carries the Auction status (the
+   server checks the same signal in the creation transaction
+   and 409s naming the gate); (2) at least three seat leads
+   for that territory + industry carry the Auction Ready
+   status. The starting bid defaults from the territory's
+   existing auction data when present. */
+function vNewAuction(){
+  const terrs=seatTerritories();
+  const leads=seatLeads();
+  if(leads===null){
+    panel(`<h1 class="title">New Auction</h1><div class="empty">Loading.</div>`, corners('auctionshub'), true);
+    return;
+  }
+  if(!terrs.length){
+    panel(`<h1 class="title">New Auction</h1><div class="empty">No territories yet. An auction needs a territory with an operational TerritoryHQ first.</div>`, corners('auctionshub'), true);
+    return;
+  }
+  if(!state.naTerritory||!terrs.some(t=>t.sourceId===state.naTerritory)) state.naTerritory=terrs[0].sourceId;
+  const terr=terrs.find(t=>t.sourceId===state.naTerritory);
+  const industries=seatIndustries(terr, leads);
+  if(!state.naIndustry||!industries.includes(state.naIndustry)) state.naIndustry=industries[0]||'';
+  const operational=!!(terr.exception||(terr.stage&&terr.stage!=='Scanned'));
+  const ready=state.naIndustry?leads.filter(it=>seatLeadFor(it, terr, state.naIndustry)&&it.stage==='Auction Ready').length:0;
+  const gatesOk=operational&&ready>=3&&!!state.naIndustry;
+  const existing=(state.pauctions||[]).find(a=>a.territorySourceId===terr.sourceId&&(a.industry===state.naIndustry||(a.market||[])[0]===state.naIndustry));
+  const defaultBid=existing?(existing.currentBid??existing.bidStart??''):'';
+  const gateHtml=`
+  <div class="pstateline">Gate 1 · TerritoryHQ: ${operational?'operational for this territory.':'NOT operational for this territory yet'+(terr.stage?(' (stage: '+esc(terr.stage)+')'):'')+'. An auction can only be created once this gate passes.'}</div>
+  <div class="pstateline">Gate 2 · Auction Ready leads: ${ready} of 3 needed for this territory and industry.${ready>=3?'':' Mark more leads Auction Ready in LIVE Opps to pass this gate.'}</div>`;
+  panel(`<h1 class="title">New Auction</h1>
+  <div class="feedfilters" data-nogesture>
+    <select class="field" id="naTerritorySel" aria-label="Territory">${terrs.map(t=>`<option value="${esc(t.sourceId)}"${t.sourceId===state.naTerritory?' selected':''}>${esc(t.name||t.county||'Territory')}</option>`).join('')}</select>
+    ${industries.length?`<select class="field" id="naIndustrySel" aria-label="Industry">${industries.map(i=>`<option value="${esc(i)}"${i===state.naIndustry?' selected':''}>${esc(i)}</option>`).join('')}</select>`:''}
+  </div>
+  ${gateHtml}
+  ${industries.length?`<div class="stack" style="margin-top:16px">
+    <input class="field" id="naBid" type="number" min="0" step="any" placeholder="Starting bid (USD)" aria-label="Starting bid" value="${defaultBid!==''?esc(String(defaultBid)):''}">
+    <label class="lm" for="naEnds">Bid end time</label>
+    <input class="field" id="naEnds" type="datetime-local" aria-label="Bid end time">
+    <button class="bigbtn primary" id="naCreateBtn"${gatesOk?'':' disabled'}>Create auction</button>
+  </div>`:'<div class="empty">No industries recorded for this territory yet.</div>'}
+  ${state.naMsg?`<p class="consoleintro" style="margin-top:14px">${esc(state.naMsg)}</p>`:''}
+  ${state.naErr?`<p class="demo" style="color:#ff9d9d">${esc(state.naErr)}</p>`:''}`, corners('auctionshub'), true);
+}
+async function submitNewAuction(){
+  const bid=Number($('naBid')?.value);
+  const ends=$('naEnds')?.value||'';
+  state.naErr=''; state.naMsg='';
+  if(!Number.isFinite(bid)||bid<=0){ state.naErr='Enter a starting bid.'; render(); return; }
+  if(!ends){ state.naErr='Set a bid end time.'; render(); return; }
+  try{
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/actions',{method:'POST',headers:{'Idempotency-Key':crypto.randomUUID()},body:JSON.stringify({
+      tenant:state.tenant, kind:'auction_create', confirmed:true,
+      payload:{territorySourceId:state.naTerritory, industry:state.naIndustry, startingBid:bid, endsAt:new Date(ends).toISOString()},
+    })});
+    state.pauctions=null;
+    await loadPartnerAuctions(true);
+    state.naMsg='Auction created.'+((r.action&&r.action.auctionPublicId)?(' Bidder page: '+bidderLink(r.action.auctionPublicId)):'');
+  }catch(e){
+    state.naErr=e.code==='auction_gate_territoryhq'?'Gate failed: TerritoryHQ is not operational for this territory.'
+      :e.code==='auction_gate_leads'?'Gate failed: at least three leads for this industry must be Auction Ready.'
+      :e.code==='auction_ends_in_past'?'The bid end time must be in the future.'
+      :e.code==='territory_not_found'?'That territory is not on record.'
+      :'That auction could not be created. Try again.';
+  }
+  render();
+}
+/* Manage Auctions (2026-12-09): each active auction with its
+   territory + industry, current bid, bid count, and a live
+   bid end countdown, then the ended auctions below. Managing
+   is the bids list, extending the end time, and ending the
+   auction now — through the audited auction_manage action.
+   Each active auction's bidder page link rides its card. */
+function vManageAuctions(){
+  const auctions=state.pauctions;
+  if(auctions===null){
+    panel(`<h1 class="title">Manage Auctions</h1><div class="empty">Loading.</div>`, corners('auctionshub'), true);
+    return;
+  }
+  const terrs=seatTerritories();
+  const terrName=a=>{
+    const t=terrs.find(x=>x.sourceId===a.territorySourceId);
+    return t?(t.name||t.county||'Territory'):null;
+  };
+  const card=a=>{
+    const live=a.auctionState==='active';
+    const head=[terrName(a), a.industry||(a.market||[])[0]||''].filter(Boolean).join(' · ');
+    const bidsHtml=state.bidsOpenId===a.id
+      ?`<div class="rows" style="margin-top:10px">${(a.bids||[]).length?(a.bids||[]).map(b=>`<div class="row"><span>${esc(b.bidderName||'Bidder')}${b.bidderContact?`<br><span style="color:var(--muted);font-size:15px">${esc(b.bidderContact)}</span>`:''}</span><b>${b.amount!=null?esc(moneyText(b.amount)):''}</b></div>`).join(''):'<div class="empty">No bids yet.</div>'}</div>`:'';
+    return `<div class="row leadbtn"><span class="lt">${esc(a.name||'Auction')}</span>
+    ${head?`<span class="lm">${esc(head)}</span>`:''}
+    <span class="lm">Current bid: ${a.currentBid!=null?esc(moneyText(a.currentBid)):'No bids yet'} · ${a.bidCount||0} bid${(a.bidCount||0)===1?'':'s'}${live&&a.endsAt?(' · <span data-countdown="'+esc(a.endsAt)+'">'+esc(countdownText(a.endsAt))+'</span>'):''}${live?'':' · Ended'}</span>
+    ${live&&a.publicId?`<span class="lm">Bidder page: ${esc(bidderLink(a.publicId))}</span>`:''}
+    <span class="invacts"><button class="feedbtn" data-bidsfor="${esc(a.id)}">${state.bidsOpenId===a.id?'Hide bids':'View bids'}</button>${live?`<button class="feedbtn" data-endauction="${esc(a.id)}">${state.endConfirmId===a.id?'Tap again to end now':'End auction'}</button>`:''}</span>
+    ${live?`<span style="display:block;margin-top:10px"><input class="field" id="ext-${esc(a.id)}" type="datetime-local" aria-label="New end time"><button class="feedbtn" data-extendauction="${esc(a.id)}">Extend end time</button></span>`:''}
+    ${bidsHtml}</div>`;
+  };
+  const active=auctions.filter(a=>a.auctionState==='active');
+  const ended=auctions.filter(a=>a.auctionState!=='active');
+  panel(`<h1 class="title">Manage Auctions</h1>
+  ${state.pfeedErr?`<p class="demo" style="color:#ff9d9d">${esc(state.pfeedErr)}</p>`:''}
+  ${active.length?`<div class="rows">${active.map(card).join('')}</div>`:'<div class="empty">No auctions are running. Create one from New Auction.</div>'}
+  ${ended.length?`<h2 class="sect">Ended</h2><div class="rows">${ended.map(card).join('')}</div>`:''}`, corners('auctionshub'), true);
+}
+async function submitAuctionManage(auctionId, op, endsAt){
+  state.pfeedErr='';
+  try{
+    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/actions',{method:'POST',headers:{'Idempotency-Key':crypto.randomUUID()},body:JSON.stringify({
+      tenant:state.tenant, kind:'auction_manage', confirmed:true,
+      payload:{auctionId, op, ...(endsAt?{endsAt}:{})},
+    })});
+    state.endConfirmId=null;
+    state.pauctions=null;
+    await loadPartnerAuctions(true);
+  }catch(e){ state.pfeedErr='That change could not be recorded. Try again.'; }
+  if(state.screen==='manageauctions') render();
+}
+/* Partner saved lists (2026-12-09): the partner mirror of the
+   opportunity Saved Lists, backed by /api/partner/lists
+   (Postgres store, migration 040), holding partner pipeline
+   items only. The browser lives under Manage Opps > Saved:
+   two buttons on top, Start Batch (the selection screen; the
+   working runner arrives in the next build) and Manage Lists
+   (create, rename, edit contents, delete). */
+async function loadPartnerLists(){
+  if(!state.tenant) return;
+  try{
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/lists?tenant='+encodeURIComponent(state.tenant));
+    state.plists=r.lists||[];
+    state.plistsTenant=state.tenant;
+  }catch(e){ if(state.plists===null) state.plists=[]; }
+}
+async function loadPartnerListDetail(id){
+  try{
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/lists/'+encodeURIComponent(id)+'?tenant='+encodeURIComponent(state.tenant));
+    state.plistId=id;
+    state.plistItems=r.items||[];
+    if(r.list){
+      state.plists=(state.plists||[]).map(l=>l.id===id?r.list:l);
+      if(!state.plists.some(l=>l.id===id)) state.plists.push(r.list);
+    }
+  }catch(e){ state.plistItems=[]; }
+}
+function vPartnerLists(){
+  const lists=state.plists;
+  if(lists===null){
+    panel(`<h1 class="title">Saved</h1><div class="empty">Loading.</div>`, corners('manageopps'), true);
+    return;
+  }
+  const top=`<div class="stack" style="margin-bottom:18px">
+    <button class="bigbtn primary" data-navscreen="batchselect">Start Batch</button>
+    <button class="bigbtn" data-plist-manage="1">${state.plistManage?'Done managing':'Manage Lists'}</button>
+  </div>`;
+  let body='';
+  if(state.plistManage){
+    body=`<div style="margin-bottom:16px">
+      <input class="field" id="plNewName" placeholder="New list name" aria-label="New list name">
+      <button class="bigbtn" data-plist-create="1">Create list</button>
+    </div>`;
+  }
+  if(!lists.length){
+    body+='<div class="empty">No saved lists yet. Save leads from LIVE Opps or a lead browser and they gather here.</div>';
+  } else if(state.plistManage){
+    body+=`<div class="rows">${lists.map(l=>{
+      if(state.peditListId===l.id){
+        return `<div class="row leadbtn"><span style="flex:1"><input class="field" id="pleName" value="${esc(l.name||'')}" aria-label="List name"></span><span class="invacts"><button class="feedbtn primary" data-plist-save="${esc(l.id)}">Save</button><button class="feedbtn" data-plist-edit-cancel="1">Cancel</button></span></div>`;
+      }
+      const del=state.pconfirmDeleteListId===l.id
+        ?`<button class="feedbtn" data-plist-delete-confirm="${esc(l.id)}">Confirm delete</button>`
+        :`<button class="feedbtn" data-plist-delete="${esc(l.id)}">Delete</button>`;
+      return `<div class="row leadbtn"><span class="lt">${esc(l.name||'Saved list')}</span><span class="lm">${((l.counts||{}).total)||0} saved</span><span class="invacts"><button class="feedbtn" data-plist-open="${esc(l.id)}">Open</button><button class="feedbtn" data-plist-edit="${esc(l.id)}">Rename</button>${del}</span></div>`;
+    }).join('')}</div>`;
+  } else {
+    body+=`<div class="rows">${lists.map(l=>{
+      const m=listStateMarker(l);
+      return `<button class="row leadbtn" data-plist-open="${esc(l.id)}"><span class="lt">${esc(l.name||'Saved list')}${m?` <span class="sub">${esc(m)}</span>`:''}</span><span class="lm">${((l.counts||{}).pending)||0} to work · ${((l.counts||{}).total)||0} saved</span></button>`;
+    }).join('')}</div>`;
+  }
+  panel(`<h1 class="title">Saved</h1>${top}${body}`, corners('manageopps'), true);
+}
+function vPartnerListDetail(){
+  const list=(state.plists||[]).find(l=>l.id===state.plistId)||null;
+  const items=state.plistItems;
+  if(items===null){
+    panel(`<h1 class="title">${esc(list?(list.name||'Saved list'):'Saved list')}</h1><div class="empty">Loading.</div>`, corners('plists'), true);
+    return;
+  }
+  const rows=items.length?`<div class="rows">${items.map(it=>{
+    const stateBtns=it.state==='pending'
+      ?`<button class="feedbtn primary" data-plist-state="done" data-prow="${esc(it.id)}">Done</button><button class="feedbtn" data-plist-state="skipped" data-prow="${esc(it.id)}">Skip</button>`
+      :`<button class="feedbtn" data-plist-state="pending" data-prow="${esc(it.id)}">Move back</button>`;
+    return `<div class="row leadbtn"><span class="lt">${esc(it.title||'Saved lead')}</span>${it.contactValue?`<span class="lm">${esc(it.contactLabel||'Contact')}: ${esc(it.contactValue)}</span>`:''}<span class="lm">State: ${esc(it.state)}</span><span class="invacts">${stateBtns}<button class="feedbtn" data-plist-remove="${esc(it.id)}">Remove</button></span></div>`;
+  }).join('')}</div>`:'<div class="empty">This list is empty. Save leads from LIVE Opps or a lead browser.</div>';
+  panel(`<h1 class="title">${esc(list?(list.name||'Saved list'):'Saved list')}</h1>${rows}`, corners('plists'), true);
+}
+/* Start Batch (2026-12-09): the selection step only. Pick one
+   or more saved lists; the screen shows their combined lead
+   count and the territories covered, computed from the lists'
+   own items. The working runner arrives in the next build —
+   this screen is honestly the selection step and carries no
+   control that pretends otherwise. */
+async function loadBatchItems(listId){
+  if(state.batchItems[listId]) return;
+  try{
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/lists/'+encodeURIComponent(listId)+'?tenant='+encodeURIComponent(state.tenant));
+    state.batchItems[listId]=r.items||[];
+  }catch(e){ state.batchItems[listId]=[]; }
+  if(state.screen==='batchselect') render();
+}
+function batchTerritoryLabel(itemId){
+  const leads=seatLeads()||[];
+  const it=leads.find(x=>x.id===itemId);
+  if(it){
+    const terr=seatTerritories().find(t=>seatTerritoryMatch(it, t));
+    if(terr) return terr.name||terr.county||'Territory';
+    if((it.evidence||{}).county) return it.evidence.county;
+  }
+  return 'Territory not recorded';
+}
+function vBatchSelect(){
+  const lists=state.plists;
+  if(lists===null){
+    panel(`<h1 class="title">Start Batch</h1><div class="empty">Loading.</div>`, corners('plists'), true);
+    return;
+  }
+  if(!lists.length){
+    panel(`<h1 class="title">Start Batch</h1><div class="empty">No saved lists yet. Save leads first, then pick lists here to start a batch.</div>`, corners('plists'), true);
+    return;
+  }
+  const sel=state.batchSel||[];
+  const ids=new Set();
+  const terrs=new Set();
+  for(const id of sel){
+    for(const it of (state.batchItems[id]||[])){
+      if(!ids.has(it.itemId)){ ids.add(it.itemId); terrs.add(batchTerritoryLabel(it.itemId)); }
+    }
+  }
+  const rows=lists.map(l=>{
+    const on=sel.includes(l.id);
+    return `<button class="row leadbtn" data-batchtoggle="${esc(l.id)}"><span class="lt">${on?'✓ ':''}${esc(l.name||'Saved list')}</span><span class="lm">${((l.counts||{}).total)||0} saved</span></button>`;
+  }).join('');
+  panel(`<h1 class="title">Start Batch</h1>
+  <p class="consoleintro">Pick one or more saved lists to work as a batch.</p>
+  <div class="rows">${rows}</div>
+  ${sel.length?`<div class="pstateline">${ids.size} lead${ids.size===1?'':'s'} across ${sel.length} list${sel.length===1?'':'s'}${terrs.size?(' · Territories: '+[...terrs].join(', ')):''}</div>
+  <p class="consoleintro" style="margin-top:12px">This is the selection step. Working the batch starts from here in the next step.</p>`:'<p class="consoleintro" style="margin-top:12px">No lists picked yet.</p>'}`, corners('plists'), true);
+}
+/* The partner add-to-saved picker (2026-12-09): the OppHQ
+   list picker's idiom over /api/partner/lists — a create-new
+   form first, then the existing lists. It opens from the
+   partner lead browsers and LIVE Opps; the item it saves is
+   the partner pipeline item under the card. */
+async function openPartnerListPicker(itemId){
+  state.ppicker={itemId};
+  if(state.plists===null||state.plistsTenant!==state.tenant) await loadPartnerLists();
+  renderPartnerListPicker('');
+}
+function renderPartnerListPicker(msg){
+  const p=state.ppicker; if(!p) return;
+  const rows=(state.plists||[]).map(x=>`<button class="row" data-ppick-list="${esc(x.id)}"><span>${esc(x.name||'Saved list')}</span><b>${((x.counts||{}).total)||0} saved</b></button>`).join('');
+  $('popupRoot').innerHTML=`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Add to saved list">
+    <button class="xbtn" id="popupX" aria-label="Close">✕</button>
+    <h2>Add to saved list</h2>
+    <div>
+      <div style="font-weight:700; margin-bottom:8px">Create a new list</div>
+      <input class="field" id="newPListName" placeholder="List name" aria-label="New list name">
+      <button class="bigbtn primary" id="createPListAddBtn">New list</button>
+    </div>
+    ${rows?`<div class="rows" style="margin-top:16px">${rows}</div>`:''}
+    <button class="bigbtn" id="popupBack" style="margin-top:14px">← Back</button>
+    <div class="toast" id="toast">${msg?esc(msg):''}</div></div></div>`;
+}
+async function ppickList(listId){
+  const p=state.ppicker; if(!p) return;
+  try{
+    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/lists/'+encodeURIComponent(listId)+'/items?tenant='+encodeURIComponent(state.tenant),{method:'POST', body:JSON.stringify({itemId:p.itemId})});
+    const list=(state.plists||[]).find(x=>x.id===listId);
+    const t=$('toast'); if(t) t.textContent='Added to '+(list?(list.name||'list'):'list');
+    state.plists=null; loadPartnerLists();
+  }catch(e){
+    const t=$('toast'); if(t) t.textContent='We could not add that. Please try again.';
+  }
+}
+async function createPListAndAdd(){
+  const p=state.ppicker; if(!p) return;
+  const name=($('newPListName')?.value||'').trim();
+  try{
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/lists',{method:'POST', body:JSON.stringify({tenant:state.tenant, name})});
+    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/lists/'+encodeURIComponent(r.list.id)+'/items?tenant='+encodeURIComponent(state.tenant),{method:'POST', body:JSON.stringify({itemId:p.itemId})});
+    state.plists=null; await loadPartnerLists();
+    renderPartnerListPicker('Added to '+(name||'your new list'));
+  }catch(e){
+    const t=$('toast'); if(t) t.textContent='We could not create that list. Please try again.';
+  }
+}
+/* The public bidder page (2026-12-09): served when the app
+   URL carries ?auction=<public-id>, rendered INSTEAD of the
+   login screen. No session exists or is needed; the panel
+   renders without the Concierge (a signed-out surface, like
+   the demo posture), and the App Status + Report cluster
+   rides along as it does on the login screen. The page shows
+   one auction's public facts from GET
+   /api/public/auctions/:id and posts bids to its bids
+   endpoint; nothing else in the app is reachable from here. */
+async function loadBidderAuction(){
+  if(!state.bidderId) return;
+  try{
+    const r=await fetch('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/public/auctions/'+encodeURIComponent(state.bidderId));
+    let j={}; try{ j=await r.json(); }catch{}
+    if(!r.ok) throw new Error(j.error||'auction_not_found');
+    state.bidder=j.auction||null;
+    if(!state.bidder) state.bidderErr='This auction could not be found.';
+  }catch(e){
+    state.bidder=null;
+    state.bidderErr='This auction could not be found.';
+  }
+  if(state.screen==='bidder') render();
+}
+function vBidder(){
+  const a=state.bidder;
+  if(!a){
+    panel(`<h1 class="title">Auction</h1><div class="empty">${state.bidderErr?esc(state.bidderErr):'Loading.'}</div>`, null, false);
+    return;
+  }
+  const ended=a.state!=='active';
+  panel(`<h1 class="title">${esc(a.name||'Territory Seat Auction')}</h1>
+  ${(a.territory||a.industry)?`<p class="consoleintro">${esc([a.territory, a.industry].filter(Boolean).join(' · '))}</p>`:''}
+  <div class="pstateline">Current bid: ${a.currentBid!=null?esc(moneyText(a.currentBid)):'No bids yet'}${a.bidCount?(' · '+a.bidCount+' bid'+(a.bidCount===1?'':'s')):''}</div>
+  ${a.endsAt?`<div class="pstateline">Bidding ends ${esc(new Date(a.endsAt).toLocaleString())} · <span data-countdown="${esc(a.endsAt)}">${esc(countdownText(a.endsAt))}</span></div>`:''}
+  ${ended?'<div class="empty">This auction has ended.</div>':`<div class="stack" style="margin-top:18px">
+    <input class="field" id="bidName" placeholder="Your name" aria-label="Your name">
+    <input class="field" id="bidContact" placeholder="Email or phone" aria-label="Email or phone">
+    <input class="field" id="bidAmount" type="number" min="0" step="any" placeholder="Your bid (USD)" aria-label="Your bid">
+    <button class="bigbtn primary" id="bidSubmitBtn">Place bid</button>
+  </div>`}
+  ${state.bidderMsg?`<p class="consoleintro" style="margin-top:14px">${esc(state.bidderMsg)}</p>`:''}
+  ${state.bidderErr?`<p class="demo" style="color:#ff9d9d">${esc(state.bidderErr)}</p>`:''}`, null, false);
+}
+async function submitBid(){
+  if(state.bidderBusy) return;
+  const name=($('bidName')?.value||'').trim();
+  const contact=($('bidContact')?.value||'').trim();
+  const amount=Number($('bidAmount')?.value);
+  state.bidderErr=''; state.bidderMsg='';
+  if(!name||!contact||!Number.isFinite(amount)||amount<=0){
+    state.bidderErr='Enter your name, a contact, and your bid amount.';
+    render();
+    return;
+  }
+  state.bidderBusy=true;
+  try{
+    const r=await fetch('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/public/auctions/'+encodeURIComponent(state.bidderId)+'/bids',{method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name, contact, amount})});
+    let j={}; try{ j=await r.json(); }catch{}
+    if(!r.ok) throw Object.assign(new Error(j.error||'bid_failed'), {code:j.error, currentBid:j.currentBid});
+    state.bidder=j.auction||state.bidder;
+    state.bidderMsg='Your bid is in.'+(j.currentBid!=null?(' Current bid: '+moneyText(j.currentBid)+'.'):'');
+  }catch(e){
+    state.bidderErr=e.code==='bid_too_low'?('Your bid must beat the current bid'+(e.currentBid!=null?(' of '+moneyText(e.currentBid)):'')+'.')
+      :e.code==='auction_not_active'?'This auction is no longer taking bids.'
+      :'Your bid could not be placed. Please try again.';
+  }
+  state.bidderBusy=false;
+  render();
 }
 /* The inventory chooser (Opportunities on the 'ohq' home):
    the two lead inventories named separately, each with its
@@ -1823,11 +2608,17 @@ function invRowHtml(it){
   const owner=it.nextActionOwner==='partner'?'You':it.nextActionOwner==='haydenworks'?'HaydenWorks':'';
   const meta=[it.nextAction?('Next: '+it.nextAction):'', owner].filter(Boolean).join(' · ');
   const g=invGroupOf(it);
-  const acts=g==='working'
+  /* Add-to-saved rides every browser row (2026-12-09): the
+     partner lists store, through the picker popup. Decide-mode
+     browsers only — this row renderer serves them alone;
+     Regene's queue rows render through queueRowHtml and carry
+     no save control, as his one write stays the rating. */
+  const saveBtn=`<button class="feedbtn" data-psave="${esc(it.id)}">Save</button>`;
+  const acts=(g==='working'
     ? `<button class="feedbtn primary" data-pdecide="approve" data-pitem="${esc(it.id)}">Approve</button><button class="feedbtn" data-pdecide="archive" data-pitem="${esc(it.id)}">Archive</button>`
     : g==='approved'
     ? `<button class="feedbtn" data-pdecide="archive" data-pitem="${esc(it.id)}">Archive</button><button class="feedbtn" data-pdecide="reopen" data-pitem="${esc(it.id)}">Move back</button>`
-    : `<button class="feedbtn" data-pdecide="reopen" data-pitem="${esc(it.id)}">Move back</button>`;
+    : `<button class="feedbtn" data-pdecide="reopen" data-pitem="${esc(it.id)}">Move back</button>`)+saveBtn;
   return `<div class="row leadbtn"><span class="lt">${esc(it.title)}</span>${meta?`<span class="lm">${esc(meta)}</span>`:''}<span class="invacts">${acts}</span></div>`;
 }
 /* The Undo offer under a decided browser card (2026-12-09):
@@ -1900,7 +2691,7 @@ function vInvFeed(){
   <div class="feedstage"><div class="feedcard" id="invCard">
     <div class="feedtitle">${esc(it.title)}</div>
     ${meta?`<div class="feedmeta">${esc(meta)}</div>`:''}
-    <div class="feeddecide invdecide"><button class="feedbtn" data-pfeednav="prev">Previous</button><button class="feedbtn primary" data-pdecide="approve" data-pitem="${esc(it.id)}">Approve</button><button class="feedbtn" data-pdecide="archive" data-pitem="${esc(it.id)}">Archive</button><button class="feedbtn" data-pfeednav="next">Next</button></div>
+    <div class="feeddecide invdecide"><button class="feedbtn" data-pfeednav="prev">Previous</button><button class="feedbtn primary" data-pdecide="approve" data-pitem="${esc(it.id)}">Approve</button><button class="feedbtn" data-pdecide="archive" data-pitem="${esc(it.id)}">Archive</button><button class="feedbtn" data-psave="${esc(it.id)}">Save</button><button class="feedbtn" data-pfeednav="next">Next</button></div>
   </div></div>
   ${pfeedUndoHtml()}
   ${errHtml}`, corners('invmenu'), true);
@@ -2153,19 +2944,12 @@ function vPartnerTodayHome(s,p,v){
   const training=(ob.steps||[]).find(st=>st.key==='training');
   const pilotHtml=!(training&&training.state==='done')?`<p class="consoleintro" style="margin:14px 0 0">30-day pilot: not started. The counter starts when your engine is confirmed operational end to end for your use.</p>`:'';
   const onboardHtml=ob.total?`<h2 class="sect"><button type="button" class="secttoggle" data-collapse aria-expanded="false" aria-controls="onboardBody">Onboarding<span class="sectsum">${ob.done} of ${ob.total} steps done</span><span class="chev" aria-hidden="true">▾</span></button></h2><div class="collbody" id="onboardBody" hidden><div class="rows">${stepRows}</div></div>${pilotHtml}`:'';
-  /* The stack, built exactly as the OppHQ-shaped Start builds
-     it: Opportunities first, the map's own unparented items in
-     map order, Notifications ahead of Help. */
-  const navItems=(s.nav||[]).filter(it=>!it.parent&&it.screen!=='home'&&it.screen!=='today');
-  const navBtn=it=>`<button class="bigbtn" data-pnav="${esc(it.key)}">${esc(it.label)}${it.state==='building'?' <span class="navstate">· Building</span>':it.state==='gated'?' <span class="navstate">· Gated</span>':''}</button>`;
-  const notifBtn=`<button class="bigbtn" data-pnotifs="1">Notifications${state.notifUnread>0?` <span class="count">(${state.notifUnread})</span>`:''}</button>`;
-  let stackHtml=`<button class="bigbtn primary" data-invopen="1">Opportunities</button>`;
-  let notifPlaced=false;
-  for(const it of navItems){
-    if(it.screen==='help'&&!notifPlaced){ stackHtml+='\n      '+notifBtn; notifPlaced=true; }
-    stackHtml+='\n      '+navBtn(it);
-  }
-  if(!notifPlaced) stackHtml+='\n      '+notifBtn;
+  /* The stack (2026-12-09): partnerStartStack builds it from
+     the map, exactly as the OppHQ-shaped Start builds it —
+     Regene's Start buttons are Opportunities, Calibration,
+     Touch and Conversation Ledger, Reference, then
+     Notifications, More, Profile. */
+  const stackHtml=partnerStartStack(s);
   panel(`<h1 class="title">Today</h1><p class="consoleintro">${esc(name)}${laneLine?' · '+esc(laneLine):''}</p>
   <div class="stack" style="margin-top:22px">
       ${stackHtml}
@@ -3223,6 +4007,31 @@ function pDateText(d){
    screens (TerritoryHQ, Insights, Affiliates) keep their own
    views; Help runs the same flow as the data-nav Help entry;
    everything else lands on its named view below. */
+/* The Opportunities flow (2026-12-08), extracted (2026-12-09)
+   so the Start 'opps' item and the home stack's Opportunities
+   button run the identical route: two or more lead surfaces
+   open the chooser (Michael's two inventories); a single lead
+   surface opens its browser menu directly (Austin's Demo
+   Leads, Regene's queue); a tenant with no lead-browser
+   surface but a territory pipeline on his map opens
+   TerritoryHQ (Tyler's pre-restructure route); no surface, no
+   flow. */
+function openOpportunities(){
+  const entries=leadBrowserEntries();
+  if(!entries.length){
+    const v=info();
+    const terrItem=((v&&v.surface&&v.surface.nav)||[]).find(i=>i.screen==='territory');
+    if(terrItem){ openPartnerItem(terrItem.key); }
+    return;
+  }
+  if(entries.length===1){
+    state.pfeedLane=entries[0].lane; state.pfeedIndex=0; state.pfeedErr='';
+    loadPipelineKind(BROWSER_KIND_BY_LANE[entries[0].lane]).then(()=>{ if(state.screen==='invmenu') render(); });
+    return go('invmenu');
+  }
+  loadPipelineKind('inventory_lead').then(()=>{ if(state.screen==='invchoose') render(); });
+  return go('invchoose');
+}
 function openPartnerItem(key){
   const item=partnerItem(key);
   if(!item) return go('home');
@@ -3244,6 +4053,22 @@ function openPartnerItem(key){
   if(item.screen==='gatorleads'||item.screen==='pmlleads'||item.screen==='assetfoundry'){ state.invGroup='working'; loadPipelineKind('inventory_lead').then(()=>{ if(['gatorleads','pmlleads','assetfoundry'].includes(state.screen)) render(); }); return go(item.screen); }
   if(item.screen==='clients'){ loadPipelineKind('handoff').then(()=>{ if(state.screen==='clients') render(); }); return go('clients'); }
   if(item.screen==='assets'){ state.assetStage='all'; state.assetType='all'; loadPartnerAssets(); return go('assets'); }
+  /* The restructured menu's screens (2026-12-09): the More
+     hub, the Start 'opps' route, and Tyler's Start tree. Each
+     renders only where his map carries the item; the router
+     itself names no tenant. */
+  if(item.screen==='more') return go('more');
+  if(item.screen==='opps') return openOpportunities();
+  if(item.screen==='newterritory'){ state.ntIndex=0; loadPipelineKind('sales_candidate'); return go('newterritory'); }
+  if(item.screen==='opphub') return go('opphub');
+  if(item.screen==='auctionshub'){ state.pauctions=null; loadPartnerAuctions(); return go('auctionshub'); }
+  if(item.screen==='liveopps'){ state.loIndex=0; loadPipelineKind('sales_candidate'); return go('liveopps'); }
+  if(item.screen==='manageopps') return go('manageopps');
+  if(item.screen==='seatinventory'){ loadPipelineKind('sales_candidate'); state.pauctions=null; loadPartnerAuctions(); return go('seatinventory'); }
+  if(item.screen==='plists'){ state.plistManage=false; state.peditListId=null; state.pconfirmDeleteListId=null; loadPartnerLists().then(()=>{ if(state.screen==='plists') render(); }); return go('plists'); }
+  if(item.screen==='parchived'){ loadPipelineKind('sales_candidate'); return go('parchived'); }
+  if(item.screen==='newauction'){ state.naErr=''; state.naMsg=''; loadPipelineKind('sales_candidate'); state.pauctions=null; loadPartnerAuctions(); return go('newauction'); }
+  if(item.screen==='manageauctions'){ state.pauctions=null; loadPartnerAuctions(); return go('manageauctions'); }
   if(item.screen==='pinsights') return go('pinsights');
   if(item.screen==='affiliates') return go('affiliates');
   if(item.screen==='home'||item.screen==='today') return go('home');
@@ -4290,7 +5115,8 @@ function vSearch(){
 function render(){
   if(state.screen!=='feed') stopFeedChrome();
   if(state.screen!=='engine') stopEnginePoll();
-  ({login:vLogin,create:vCreate,forgot:vForgot,setpassword:vSetPassword,choose:vChoose,home:vHome,opps:vOpps,feed:vFeed,list:vList,detail:vDetail,insights:vInsights,help:vHelp,search:vSearch,lists:vLists,listdetail:vListDetail,listrun:vListRun,notifs:vNotifs,floor:vFloor,engine:vEngine,territory:vTerritory,tdetail:vTerritoryDetail,candidates:vCandidates,territorymap:vTerritoryMap,discovery:vDiscovery,demoleads:vDemoLeads,handoffs:vHandoffs,queue:vQueue,qdetail:vQueueDetail,calibration:vCalibration,ledger:vLedger,reference:vReference,assets:vAssets,gatorleads:vGatorLeads,pmlleads:vPmlLeads,assetfoundry:vAssetFoundry,clients:vMichaelClients,inventory:vInventory,pinsights:vPartnerInsights,affiliates:vAffiliates,pprofile:vPartnerProfile,pengine:vPartnerEngine,pshell:vPartnerShell,invchoose:vInvChoose,invmenu:vInvMenu,invfeed:vInvFeed,loading:vLoading,error:vError}[state.screen]||vLogin)();
+  ({login:vLogin,create:vCreate,forgot:vForgot,setpassword:vSetPassword,choose:vChoose,home:vHome,opps:vOpps,feed:vFeed,list:vList,detail:vDetail,insights:vInsights,help:vHelp,search:vSearch,lists:vLists,listdetail:vListDetail,listrun:vListRun,notifs:vNotifs,floor:vFloor,engine:vEngine,territory:vTerritory,tdetail:vTerritoryDetail,candidates:vCandidates,territorymap:vTerritoryMap,discovery:vDiscovery,demoleads:vDemoLeads,handoffs:vHandoffs,queue:vQueue,qdetail:vQueueDetail,calibration:vCalibration,ledger:vLedger,reference:vReference,assets:vAssets,gatorleads:vGatorLeads,pmlleads:vPmlLeads,assetfoundry:vAssetFoundry,clients:vMichaelClients,inventory:vInventory,pinsights:vPartnerInsights,affiliates:vAffiliates,pprofile:vPartnerProfile,pengine:vPartnerEngine,pshell:vPartnerShell,invchoose:vInvChoose,invmenu:vInvMenu,invfeed:vInvFeed,more:vMore,opphub:vOppHub,auctionshub:vAuctionsHub,newterritory:vNewTerritory,liveopps:vLiveOpps,manageopps:vManageOpps,seatinventory:vSeatInventory,plists:vPartnerLists,plistdetail:vPartnerListDetail,batchselect:vBatchSelect,parchived:vPartnerArchived,newauction:vNewAuction,manageauctions:vManageAuctions,bidder:vBidder,loading:vLoading,error:vError}[state.screen]||vLogin)();
+  tickCountdowns();
 }
 
 /* Reveal password toggle (Hayden, 2026-11-25): flips the paired
@@ -4502,6 +5328,8 @@ document.addEventListener('click',e=>{
   if(b.dataset.collapse!==undefined){toggleSection(b); return}
   if(state.screen==='feed'&&state.feedSwipeAt&&Date.now()-state.feedSwipeAt<250) return;
   if(state.screen==='invfeed'&&state.pfeedSwipeAt&&Date.now()-state.pfeedSwipeAt<250) return;
+  if(state.screen==='liveopps'&&state.loSwipeAt&&Date.now()-state.loSwipeAt<250) return;
+  if(state.screen==='newterritory'&&state.ntSwipeAt&&Date.now()-state.ntSwipeAt<250) return;
   if(b.id==='loginBtn'){attemptLogin(); return}
   if(b.id==='demoBtn'){enterDemo(); return}
   if(b.dataset.demoExit){exitDemo(); return}
@@ -4524,39 +5352,41 @@ document.addEventListener('click',e=>{
   if(b.dataset.hq){selectTenant(b.dataset.hq); return}
   if(b.dataset.pnav){ openPartnerItem(b.dataset.pnav); return }
   if(b.dataset.pnotifs!==undefined){ openNotifs('home'); return }
-  if(b.dataset.invopen){
-    /* Opportunities (2026-12-08): two or more lead surfaces open
-       the chooser (Michael's two inventories); a single lead
-       surface opens its browser menu directly (Austin's Demo
-       Leads, Regene's queue); a tenant with no lead-browser
-       surface but a territory pipeline on his map opens
-       TerritoryHQ (Tyler, 2026-12-09); no surface, no flow. */
-    const entries=leadBrowserEntries();
-    if(!entries.length){
-      /* Tyler's lead surface is his TerritoryHQ pipeline: his
-         counties are not generic pipeline records, and his
-         stage model and lock-in flow live on TerritoryHQ
-         exactly as built. The route resolves from the map data
-         alone (the item whose screen is the territory screen),
-         never from a tenant slug, and tenants with a lead
-         browser never reach this branch. */
-      const v=info();
-      const terrItem=((v&&v.surface&&v.surface.nav)||[]).find(i=>i.screen==='territory');
-      if(terrItem){ openPartnerItem(terrItem.key); }
-      return;
-    }
-    if(entries.length===1){
-      state.pfeedLane=entries[0].lane; state.pfeedIndex=0; state.pfeedErr='';
-      loadPipelineKind(BROWSER_KIND_BY_LANE[entries[0].lane]).then(()=>{ if(state.screen==='invmenu') render(); });
-      return go('invmenu');
-    }
-    loadPipelineKind('inventory_lead').then(()=>{ if(state.screen==='invchoose') render(); });
-    return go('invchoose');
-  }
+  if(b.dataset.invopen){ openOpportunities(); return }
   if(b.dataset.invmenu){ state.pfeedLane=b.dataset.invmenu; state.pfeedIndex=0; state.pfeedErr=''; loadPipelineKind(BROWSER_KIND_BY_LANE[state.pfeedLane]||'inventory_lead').then(()=>{ if(state.screen==='invmenu') render(); }); return go('invmenu'); }
   if(b.dataset.invfeed){ state.pfeedGroup=b.dataset.invfeed; state.pfeedIndex=0; state.pfeedErr=''; return go('invfeed'); }
   if(b.dataset.pdecide){ submitPipelineDecision(b.dataset.pitem, b.dataset.pdecide); return }
   if(b.dataset.pundo){ submitPipelineUndo(); return }
+  /* The restructured menu's controls (2026-12-09): partner
+     saved lists, Tyler's Start tree, auctions, and the bidder
+     page. */
+  if(b.dataset.psave){ openPartnerListPicker(b.dataset.psave); return }
+  if(b.dataset.ppickList){ ppickList(b.dataset.ppickList); return }
+  if(b.id==='createPListAddBtn'){ createPListAndAdd(); return }
+  if(b.dataset.navscreen){ state.batchSel=[]; state.batchItems={}; if(state.plists===null||state.plistsTenant!==state.tenant){ loadPartnerLists().then(()=>{ if(state.screen==='batchselect') render(); }); } return go(b.dataset.navscreen); }
+  if(b.dataset.plistManage!==undefined){ state.plistManage=!state.plistManage; state.peditListId=null; state.pconfirmDeleteListId=null; render(); return }
+  if(b.dataset.plistOpen){ state.plistItems=null; loadPartnerListDetail(b.dataset.plistOpen).then(()=>{ if(state.screen==='plistdetail') render(); }); return go('plistdetail'); }
+  if(b.dataset.plistCreate!==undefined){ const nm=($('plNewName')?.value||'').trim(); api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/lists',{method:'POST', body:JSON.stringify({tenant:state.tenant, name:nm})}).then(()=>{ state.plists=null; return loadPartnerLists(); }).then(()=>{ if(state.screen==='plists') render(); }).catch(()=>{}); return }
+  if(b.dataset.plistEdit){ state.peditListId=b.dataset.plistEdit; state.pconfirmDeleteListId=null; render(); return }
+  if(b.dataset.plistEditCancel!==undefined){ state.peditListId=null; render(); return }
+  if(b.dataset.plistSave){ const nm=($('pleName')?.value||'').trim(); if(nm){ api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/lists/'+encodeURIComponent(b.dataset.plistSave)+'?tenant='+encodeURIComponent(state.tenant),{method:'PATCH', body:JSON.stringify({name:nm})}).then(()=>{ state.peditListId=null; state.plists=null; return loadPartnerLists(); }).then(()=>{ if(state.screen==='plists') render(); }).catch(()=>{}); } return }
+  if(b.dataset.plistDelete){ state.pconfirmDeleteListId=b.dataset.plistDelete; render(); return }
+  if(b.dataset.plistDeleteConfirm){ api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/lists/'+encodeURIComponent(b.dataset.plistDeleteConfirm)+'?tenant='+encodeURIComponent(state.tenant),{method:'DELETE'}).then(()=>{ state.pconfirmDeleteListId=null; state.plists=null; return loadPartnerLists(); }).then(()=>{ if(state.screen==='plists') render(); }).catch(()=>{}); return }
+  if(b.dataset.plistState){ api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/lists/'+encodeURIComponent(state.plistId)+'/items/'+encodeURIComponent(b.dataset.prow)+'/state?tenant='+encodeURIComponent(state.tenant),{method:'POST', body:JSON.stringify({state:b.dataset.plistState})}).then(()=>loadPartnerListDetail(state.plistId)).then(()=>{ if(state.screen==='plistdetail') render(); }).catch(()=>{}); return }
+  if(b.dataset.plistRemove){ api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/lists/'+encodeURIComponent(state.plistId)+'/items/'+encodeURIComponent(b.dataset.plistRemove)+'?tenant='+encodeURIComponent(state.tenant),{method:'DELETE'}).then(()=>loadPartnerListDetail(state.plistId)).then(()=>{ if(state.screen==='plistdetail') render(); }).catch(()=>{}); return }
+  if(b.dataset.batchtoggle){ const id=b.dataset.batchtoggle; state.batchSel=state.batchSel.includes(id)?state.batchSel.filter(x=>x!==id):[...state.batchSel, id]; if(state.batchSel.includes(id)) loadBatchItems(id); render(); return }
+  if(b.dataset.lofeednav){ loFeedNav(b.dataset.lofeednav==='next'?1:-1); return }
+  if(b.dataset.locontact){ openSeatContact(b.dataset.locontact); return }
+  if(b.dataset.ntnav){ ntFeedNav(b.dataset.ntnav==='next'?1:-1); return }
+  if(b.dataset.seatopen){ state.seatOpenKey=state.seatOpenKey===b.dataset.seatopen?null:b.dataset.seatopen; render(); return }
+  if(b.dataset.viewauction){ state.bidsOpenId=b.dataset.viewauction; state.pauctions=null; loadPartnerAuctions(true).then(()=>{ if(state.screen==='manageauctions') render(); }); return go('manageauctions'); }
+  if(b.dataset.seatterr){ return go('territory'); }
+  if(b.dataset.gotoopps){ state.loTerritory=b.dataset.gotoopps; state.loIndustry=b.dataset.gotoind||''; state.loIndex=0; loadPipelineKind('sales_candidate'); return go('liveopps'); }
+  if(b.id==='naCreateBtn'){ submitNewAuction(); return }
+  if(b.dataset.bidsfor){ state.bidsOpenId=state.bidsOpenId===b.dataset.bidsfor?null:b.dataset.bidsfor; render(); return }
+  if(b.dataset.endauction){ if(state.endConfirmId===b.dataset.endauction){ submitAuctionManage(b.dataset.endauction, 'end'); } else { state.endConfirmId=b.dataset.endauction; render(); } return }
+  if(b.dataset.extendauction){ const inp=$('ext-'+b.dataset.extendauction); const val=inp?inp.value:''; if(val){ submitAuctionManage(b.dataset.extendauction, 'extend', new Date(val).toISOString()); } else { state.pfeedErr='Pick a new end time first.'; render(); } return }
+  if(b.id==='bidSubmitBtn'){ submitBid(); return }
   if(b.dataset.pfeednav){ invFeedNav(b.dataset.pfeednav==='next'?1:-1); return }
   if(b.dataset.qfeednav){ queueFeedNav(b.dataset.qfeednav==='next'?1:-1); return }
   if(b.id==='invViewToggle'){ state.pfeedView=state.pfeedView==='list'?'cards':'list'; state.pfeedErr=''; render(); return }
@@ -5136,7 +5966,7 @@ async function runMark(nextState){
    business-language summary, the status pill chain with reached
    states lit, and a relative timestamp. Demo mode never loads
    the stream: the demo has no admin session and no API calls. */
-const FLOOR_FAMILY_FILTERS=[['all','All events'],['leads','Leads'],['scans','Scans'],['outreach','Outreach'],['journey','Journey & account'],['money','Money']];
+const FLOOR_FAMILY_FILTERS=[['all','All events'],['leads','Leads'],['scans','Scans'],['outreach','Outreach'],['journey','Journey & account'],['money','Money'],['auctions','Auctions']];
 const FLOOR_PILL_STATES=['found','staged','approved','contacted','replied','booked'];
 function openFloorFeed(){
   state.floorTenant='all'; state.floorFamily='all'; state.floorItems=null; state.floorErr='';
@@ -5498,6 +6328,11 @@ document.addEventListener('change',e=>{
   if(e.target.id==='assetStageSel'){state.assetStage=e.target.value; render();}
   if(e.target.id==='assetTypeSel'){state.assetType=e.target.value; render();}
   if(e.target.id==='runStatusSel'){runStatusPick(e.target.value);}
+  if(e.target.id==='loTerritorySel'){state.loTerritory=e.target.value; state.loIndustry=''; state.loIndex=0; state.loErr=''; render();}
+  if(e.target.id==='loIndustrySel'){state.loIndustry=e.target.value; state.loIndex=0; state.loErr=''; render();}
+  if(e.target.id==='loStatusSel'){submitSeatStatus(e.target.dataset.lostatus, e.target.value);}
+  if(e.target.id==='naTerritorySel'){state.naTerritory=e.target.value; state.naIndustry=''; state.naErr=''; render();}
+  if(e.target.id==='naIndustrySel'){state.naIndustry=e.target.value; state.naErr=''; render();}
 });
 document.addEventListener('click',e=>{ if(e.target.id==='overlay') closePopup(); });
 document.addEventListener('keydown',e=>{
@@ -5564,7 +6399,14 @@ function adoptEmailLink(){
    session first; without one, the only starting point is Login. After
    an in-page sign-in, bootstrap() validates the session via /api/me
    before showing any HQ. */
-if(!adoptEmailLink()) render();
+/* A bidder link (?auction=<public-id>) renders the public
+   bidder page instead of Login (2026-12-09): no session
+   exists or is needed, and the login flow never runs. The
+   auction parameter stays in the URL's search string, which
+   the app's own history handling already preserves. */
+const BIDDER_PARAM=new URLSearchParams(window.location.search).get('auction');
+if(BIDDER_PARAM){ state.bidderId=BIDDER_PARAM; state.screen='bidder'; render(); loadBidderAuction(); }
+else if(!adoptEmailLink()) render();
 /* The App Status dot colors from one light public fetch on load;
    the panel refetches whenever it opens. A failure leaves the dot
    gray and the panel on its honest fallback, never a stale state. */
