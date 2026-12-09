@@ -1529,9 +1529,15 @@ function vHome(){
        map order, with building and gated items carrying their
        state on the button so nothing unbuilt presents as a
        working surface. No other tenant's label can appear here:
-       the items are the signed-in tenant's rows alone. */
+       the items are the signed-in tenant's rows alone. The
+       button row renders the UNPARENTED items: an item parented
+       to a hub renders on the hub's screen instead (Michael's
+       Inventory, migration 035), and an item parented to the
+       home row renders no button at all. Tenants whose maps
+       parent nothing (every other partner today) render every
+       item exactly as before. */
     const navBtn=it=>`<button class="bigbtn" data-pnav="${esc(it.key)}">${esc(it.label)}${it.state==='building'?' <span class="navstate">· Building</span>':it.state==='gated'?' <span class="navstate">· Gated</span>':''}</button>`;
-    const navHtml=(s.nav||[]).map(navBtn).join('\n      ');
+    const navHtml=(s.nav||[]).filter(it=>!it.parent).map(navBtn).join('\n      ');
     /* Regene's home is the Today shape (spec §3.4), not the
        console pattern: the day leads, the calibration state is
        the banner, and his name and lane sit under the title. */
@@ -2124,11 +2130,44 @@ function inventoryItems(lane){
   if(!data) return null;
   return (data.items||[]).filter(i=>(i.evidence||{}).lane===lane);
 }
+/* OppHQ-style grouping for the two lead inventories (Michael
+   menu simplification, 2026-12-08): OpportunityHQ groups its
+   leads by status sets (the working queue, APPROVED_STATUSES,
+   ARCHIVE_STATUSES); the partner read model's analog field is
+   the item's stage. The grouping contract, which the future
+   Michael mapper writes against: stage 'Approved' sits in
+   Approved; stage 'Archived' or 'Passed' sits in Archived
+   (Passed is OpportunityHQ's archive outcome); every other
+   stage, including none recorded, sits in the working list.
+   Groups and counts are computed from the items themselves on
+   every render, never stored, and the group switch is a
+   dropdown (canonical standard 2), the same shape as the
+   OpportunityHQ list view's view switch. An inventory with no
+   records at all keeps its honest not-built empty state above
+   it; the grouping renders when records exist to group. */
+const INV_GROUPS=[['working','Working list'],['approved','Approved'],['archived','Archived']];
+function invGroupOf(it){
+  const s=String((it&&it.stage)||'').trim().toLowerCase();
+  if(s==='approved') return 'approved';
+  if(s==='archived'||s==='passed') return 'archived';
+  return 'working';
+}
+function invListHtml(items,emptyAll,noun){
+  if(!items.length) return `<div class="empty">${emptyAll}</div>`;
+  const counts={working:0,approved:0,archived:0};
+  for(const it of items) counts[invGroupOf(it)]+=1;
+  const g=INV_GROUPS.some(([k])=>k===state.invGroup)?state.invGroup:'working';
+  const opts=INV_GROUPS.map(([k,l])=>`<option value="${k}"${g===k?' selected':''}>${l} (${counts[k]})</option>`).join('');
+  const shown=items.filter(it=>invGroupOf(it)===g);
+  const emptyGroup={working:`No ${noun} in the working list yet.`,approved:`No approved ${noun} yet.`,archived:`No archived ${noun} yet.`}[g];
+  const rows=shown.length?`<div class="rows">${shown.map(leadCardHtml).join('')}</div>`:`<div class="empty">${emptyGroup}</div>`;
+  return `<div class="notiffilters"><select class="field notifselect" id="invGroupSel" aria-label="Lead group">${opts}</select></div>
+  ${rows}`;
+}
 function vGatorLeads(){
   const items=inventoryItems('gator');
   const body=items===null?'<div class="empty">Loading.</div>'
-    : items.length?`<div class="rows">${items.map(leadCardHtml).join('')}</div>`
-    : '<div class="empty">No Gator Community leads yet. This inventory fills when your engine is built: your Master Assistant and Discovery seats come first, then scanning starts.</div>';
+    : invListHtml(items,'No Gator Community leads yet. This inventory fills when your engine is built: your Master Assistant and Discovery seats come first, then scanning starts.','Gator Community leads');
   panel(`<h1 class="title">Gator Community Leads</h1>
   <p class="consoleintro">Borrower-side leads from the Gator community. This inventory is strictly separate from your Independent PML Leads.</p>
   ${body}`, corners('home'), true);
@@ -2136,8 +2175,7 @@ function vGatorLeads(){
 function vPmlLeads(){
   const items=inventoryItems('pml');
   const body=items===null?'<div class="empty">Loading.</div>'
-    : items.length?`<div class="rows">${items.map(leadCardHtml).join('')}</div>`
-    : '<div class="empty">No Independent PML leads yet. This inventory fills when your engine is built, independently of the Gator Community inventory.</div>';
+    : invListHtml(items,'No Independent PML leads yet. This inventory fills when your engine is built, independently of the Gator Community inventory.','Independent PML leads');
   panel(`<h1 class="title">Independent PML Leads</h1>
   <p class="consoleintro">Lender-side leads outside the Gator community. This inventory is strictly separate from your Gator Community Leads.</p>
   ${body}`, corners('home'), true);
@@ -2160,6 +2198,32 @@ function vMichaelClients(){
     : '<div class="empty">No client or consultation records yet. This surface fills when your engine is built and your first consultations land.</div>';
   panel(`<h1 class="title">Clients &amp; Consultations</h1>
   ${body}`, corners('home'), true);
+}
+/* The Inventory hub (Michael menu simplification, 2026-12-08;
+   migration 035): a surface item whose screen is 'inventory'
+   renders the items parented to it as its entries, each opening
+   its own existing screen through the standard router. The
+   entries are the tenant's map rows, in map order and map
+   labels; nothing is hard-coded here, so the hub lists exactly
+   what the map parents to it (for Michael: Gator Community
+   Leads, Independent PML Leads, Asset Foundry, Clients &
+   Consultations). The two lead inventories stay separate
+   screens behind their own entries: this hub lists them, it
+   never merges them. */
+function vInventory(){
+  const item=partnerItem(state.pitem);
+  if(!item||item.screen!=='inventory'){
+    panel(`<h1 class="title">Not available</h1><div class="empty">This surface is not part of your HQ.</div>`, corners('home'), true);
+    return;
+  }
+  const v=info();
+  const kids=((v&&v.surface&&v.surface.nav)||[]).filter(i=>i.parent===item.key);
+  const btn=it=>`<button class="bigbtn" data-pnav="${esc(it.key)}">${esc(it.label)}${it.state==='building'?' <span class="navstate">· Building</span>':it.state==='gated'?' <span class="navstate">· Gated</span>':''}</button>`;
+  panel(`<h1 class="title">${esc(item.label)}</h1>
+  <p class="consoleintro">Your leads and accounts. Each entry opens its own screen; the two lead inventories are never merged.</p>
+  <div class="stack" style="margin-top:22px">
+      ${kids.map(btn).join('\n      ')}
+    </div>`, corners('home'), true);
 }
 /* Regene's Ledger: the touch store holds only events dated on
    or after first-touch authorization; none exist, so the honest
@@ -2260,7 +2324,8 @@ function openPartnerItem(key){
   if(item.screen==='calibration') return go('calibration');
   if(item.screen==='ledger'){ loadTouchEvents(); return go('ledger'); }
   if(item.screen==='reference'){ loadReference(); return go('reference'); }
-  if(item.screen==='gatorleads'||item.screen==='pmlleads'||item.screen==='assetfoundry'){ loadPipelineKind('inventory_lead').then(()=>{ if(['gatorleads','pmlleads','assetfoundry'].includes(state.screen)) render(); }); return go(item.screen); }
+  if(item.screen==='inventory') return go('inventory');
+  if(item.screen==='gatorleads'||item.screen==='pmlleads'||item.screen==='assetfoundry'){ state.invGroup='working'; loadPipelineKind('inventory_lead').then(()=>{ if(['gatorleads','pmlleads','assetfoundry'].includes(state.screen)) render(); }); return go(item.screen); }
   if(item.screen==='clients'){ loadPipelineKind('handoff').then(()=>{ if(state.screen==='clients') render(); }); return go('clients'); }
   if(item.screen==='assets'){ state.assetStage='all'; state.assetType='all'; loadPartnerAssets(); return go('assets'); }
   if(item.screen==='pinsights') return go('pinsights');
@@ -3309,7 +3374,7 @@ function vSearch(){
 function render(){
   if(state.screen!=='feed') stopFeedChrome();
   if(state.screen!=='engine') stopEnginePoll();
-  ({login:vLogin,create:vCreate,forgot:vForgot,setpassword:vSetPassword,choose:vChoose,home:vHome,opps:vOpps,feed:vFeed,list:vList,detail:vDetail,insights:vInsights,help:vHelp,search:vSearch,lists:vLists,listdetail:vListDetail,listrun:vListRun,notifs:vNotifs,engine:vEngine,territory:vTerritory,tdetail:vTerritoryDetail,candidates:vCandidates,territorymap:vTerritoryMap,discovery:vDiscovery,demoleads:vDemoLeads,handoffs:vHandoffs,queue:vQueue,qdetail:vQueueDetail,calibration:vCalibration,ledger:vLedger,reference:vReference,assets:vAssets,gatorleads:vGatorLeads,pmlleads:vPmlLeads,assetfoundry:vAssetFoundry,clients:vMichaelClients,pinsights:vPartnerInsights,affiliates:vAffiliates,pprofile:vPartnerProfile,pengine:vPartnerEngine,pshell:vPartnerShell,loading:vLoading,error:vError}[state.screen]||vLogin)();
+  ({login:vLogin,create:vCreate,forgot:vForgot,setpassword:vSetPassword,choose:vChoose,home:vHome,opps:vOpps,feed:vFeed,list:vList,detail:vDetail,insights:vInsights,help:vHelp,search:vSearch,lists:vLists,listdetail:vListDetail,listrun:vListRun,notifs:vNotifs,engine:vEngine,territory:vTerritory,tdetail:vTerritoryDetail,candidates:vCandidates,territorymap:vTerritoryMap,discovery:vDiscovery,demoleads:vDemoLeads,handoffs:vHandoffs,queue:vQueue,qdetail:vQueueDetail,calibration:vCalibration,ledger:vLedger,reference:vReference,assets:vAssets,gatorleads:vGatorLeads,pmlleads:vPmlLeads,assetfoundry:vAssetFoundry,clients:vMichaelClients,inventory:vInventory,pinsights:vPartnerInsights,affiliates:vAffiliates,pprofile:vPartnerProfile,pengine:vPartnerEngine,pshell:vPartnerShell,loading:vLoading,error:vError}[state.screen]||vLogin)();
 }
 
 /* Reveal password toggle (Hayden, 2026-11-25): flips the paired
@@ -4415,6 +4480,7 @@ document.addEventListener('change',e=>{
   if(e.target.id==='feedSortSel'){closeUndoPanel(); state.feedSort=e.target.value; render();}
   if(e.target.id==='chooseTypeSel'){state.chooseType=e.target.value; render();}
   if(e.target.id==='refDocSel'){state.refSel=e.target.value; render();}
+  if(e.target.id==='invGroupSel'){state.invGroup=e.target.value; render();}
   if(e.target.id==='assetStageSel'){state.assetStage=e.target.value; render();}
   if(e.target.id==='assetTypeSel'){state.assetType=e.target.value; render();}
   if(e.target.id==='runStatusSel'){runStatusPick(e.target.value);}
