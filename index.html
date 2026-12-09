@@ -1495,9 +1495,13 @@ function vHome(){
        tenant whose home row's screen is 'ohq' lands on the
        standard OppHQ home menu instead of the console pattern;
        the view lives with the inventory browser views below.
-       Every other partner's homeScreen is 'home' or 'today'
-       and renders the console exactly as before. */
+       A home row's screen of 'ohqtoday' (migration 037) lands
+       on the Today-shaped variant of the same Start: Regene
+       keeps his Today content and gains the OppHQ option
+       stack. Every other partner's homeScreen is 'home' or
+       'today' and renders the console exactly as before. */
     if(s.homeScreen==='ohq') return vPartnerOppHome(s,p,v);
+    if(s.homeScreen==='ohqtoday') return vPartnerTodayHome(s,p,v);
     const hdr=s.header||{};
     const name=hdr.name||p.name||v.name;
     const laneLine=[hdr.lane, hdr.partnerId?('Partner ID '+hdr.partnerId):''].filter(Boolean).join(' · ');
@@ -1668,7 +1672,36 @@ function vPartnerOppHome(s,p,v){
    Consultations stay under the Inventory hub and never appear
    here. */
 const INV_LANE_BY_SCREEN={gatorleads:'gator', pmlleads:'pml'};
-const INV_NOUN={gator:'Gator Community leads', pml:'Independent PML leads'};
+const INV_NOUN={gator:'Gator Community leads', pml:'Independent PML leads', operator:'Demo leads'};
+/* Lead browser lanes beyond the two inventories (2026-12-08,
+   the Austin + Regene navigation build): a partner's lead
+   surface is whatever their own map carries. Austin's Demo
+   Leads item is his one lead surface, a single browser over
+   his operator records (lane 'operator', the operator_lead
+   pipeline kind); Regene's Trucker Lead Queue item is his,
+   over his trucker_lead queue records. The lane names the
+   browser context; the kind names the pipeline read behind it;
+   the mode names its one write — pipeline decisions for the
+   inventory and operator browsers, the calibration rating for
+   Regene's queue browser, which carries no decision control at
+   all. The binding mirrors the server's decidability rule
+   (PARTNER_BROWSER_KIND_LANES in partner.mjs). */
+const BROWSER_LANE_BY_SCREEN={demoleads:'operator', queue:'queue'};
+const BROWSER_KIND_BY_LANE={gator:'inventory_lead', pml:'inventory_lead', operator:'operator_lead', queue:'trucker_lead'};
+const BROWSER_MODE_BY_LANE={gator:'decide', pml:'decide', operator:'decide', queue:'rating'};
+/* Every lead browser entry the signed-in tenant's map carries:
+   the Inventory hub's inventory children where a hub exists
+   (Michael), else the map's own lead-surface items (Austin's
+   Demo Leads, Regene's queue). A tenant whose map carries no
+   lead surface gets no entries and no Opportunities flow. */
+function leadBrowserEntries(){
+  const fromHub=invChooserItems();
+  if(fromHub.length) return fromHub;
+  const v=info();
+  const nav=(v&&v.surface&&v.surface.nav)||[];
+  return nav.filter(i=>BROWSER_LANE_BY_SCREEN[i.screen])
+    .map(i=>({item:i, lane:BROWSER_LANE_BY_SCREEN[i.screen]}));
+}
 function invHubItem(){
   const v=info();
   const nav=(v&&v.surface&&v.surface.nav)||[];
@@ -1683,7 +1716,7 @@ function invChooserItems(){
     .map(i=>({item:i, lane:INV_LANE_BY_SCREEN[i.screen]}));
 }
 function vInvChoose(){
-  const entries=invChooserItems();
+  const entries=leadBrowserEntries();
   if(!entries.length){
     panel(`<h1 class="title">Opportunities</h1><div class="empty">This surface is not part of your HQ.</div>`, corners('home'), true);
     return;
@@ -1693,8 +1726,11 @@ function vInvChoose(){
     const count=items?` <span class="count">(${items.length})</span>`:'';
     return `<button class="bigbtn" data-invmenu="${esc(lane)}">${esc(item.label)}${count}</button>`;
   }).join('\n      ');
+  const intro=entries.length>1
+    ? 'Each inventory opens its own lead browser. The two lead inventories are never merged.'
+    : 'Your lead surface opens in its own lead browser.';
   panel(`<h1 class="title">Opportunities</h1>
-  <p class="consoleintro">Each inventory opens its own lead browser. The two lead inventories are never merged.</p>
+  <p class="consoleintro">${intro}</p>
   <div class="stack" style="margin-top:22px">
       ${btns}
     </div>`, corners('home'), true);
@@ -1705,7 +1741,7 @@ function vInvChoose(){
    chooser. Counts are computed from the boarded records
    themselves and ride only when nonzero, as on vOpps. */
 function invMenuItem(lane){
-  return invChooserItems().find(e=>e.lane===lane)||null;
+  return leadBrowserEntries().find(e=>e.lane===lane)||null;
 }
 function vInvMenu(){
   const entry=invMenuItem(state.pfeedLane);
@@ -1713,6 +1749,10 @@ function vInvMenu(){
     panel(`<h1 class="title">Not available</h1><div class="empty">This surface is not part of your HQ.</div>`, corners('home'), true);
     return;
   }
+  /* Regene's queue browser keeps its own menu (vQueueMenu):
+     his groups are his queue's stages and tiers, not the
+     decision groups, and his one write is the rating. */
+  if(BROWSER_MODE_BY_LANE[state.pfeedLane]==='rating'){ vQueueMenu(entry); return; }
   const items=inventoryItems(state.pfeedLane)||[];
   const counts={working:0,approved:0,archived:0};
   for(const it of items) counts[invGroupOf(it)]+=1;
@@ -1764,9 +1804,14 @@ function vInvFeed(){
     panel(`<h1 class="title">${esc(label)}</h1><div class="empty">Loading.</div>`, corners('invmenu'), true);
     return;
   }
+  /* Regene's queue browser renders its own feed (vQueueFeed):
+     his cards carry the rating control, never a decision. */
+  if(BROWSER_MODE_BY_LANE[state.pfeedLane]==='rating') return vQueueFeed(entry, items);
   if(!items.length){
     const emptyAll=state.pfeedLane==='gator'
       ? 'No boarded Gator Community leads yet. Records appear here when a scanner batch is approved and boarded. This inventory also fills when your engine is built: your Master Assistant and Discovery seats come first, then scanning starts.'
+      : state.pfeedLane==='operator'
+      ? 'No boarded Demo Leads yet. Records appear here when approved batches board in Notion and sync.'
       : 'No boarded Independent PML leads yet. Records appear here when a scanner batch is approved and boarded, independently of the Gator Community inventory.';
     panel(`<h1 class="title">${esc(label)}</h1><div class="empty">${emptyAll}</div>`, corners('invmenu'), true);
     return;
@@ -1823,7 +1868,7 @@ async function submitPipelineDecision(itemId, decision){
       tenant:state.tenant, kind:'pipeline_decide', confirmed:true,
       payload:{itemId, lane:state.pfeedLane, decision},
     })});
-    await loadPipelineKind('inventory_lead');
+    await loadPipelineKind(BROWSER_KIND_BY_LANE[state.pfeedLane]||'inventory_lead');
   }catch(e){ state.pfeedErr='That decision could not be recorded. Try again.'; }
   state.pfeedBusy=false;
   if(state.screen==='invfeed') render();
@@ -1855,6 +1900,175 @@ function wireInvCard(){
       invFeedNav(dy<0?1:-1);
     }
   });
+}
+/* Regene's Today-shaped Start with the OppHQ stack
+   (2026-12-08, migration 037): a tenant whose home row's
+   screen is 'ohqtoday' keeps the Today shape — the Today
+   title, his name and lane under it, the source-labeled state
+   line, and the queue-derived calibration line — and gains
+   the standard OppHQ option stack, Opportunities first, then
+   his own top-level map items in map order with Notifications
+   ahead of Help, the same arrangement as the OppHQ-shaped
+   Start. His waiting summaries, onboarding card, and pilot
+   line render below the stack with their console collapse
+   behavior, so the menu stays the screen's one focus. The
+   shape is map data, never a tenant check: the home row's
+   screen value selects it. */
+function vPartnerTodayHome(s,p,v){
+  const hdr=s.header||{};
+  const name=hdr.name||p.name||v.name;
+  const laneLine=[hdr.lane, hdr.partnerId?('Partner ID '+hdr.partnerId):''].filter(Boolean).join(' · ');
+  const stateHtml=s.stateLine?`<div class="pstateline">${esc(s.stateLine.text)}${s.stateLine.source?`<span class="psrc">${esc(s.stateLine.source)}</span>`:''}</div>`:'';
+  /* Today queue counts, as on the Today console: computed from
+     the queue read model itself, never from a seeded line. */
+  let todayHtml='';
+  if(v.queue&&v.queue.calibration){
+    const cal=v.queue.calibration;
+    const ratedSources=new Set((v.ratings||[]).map(r=>r.itemSourceId).filter(Boolean));
+    const rated=(v.queue.items||[]).filter(i=>i.evidence&&i.evidence.tierV3!=='watch'&&ratedSources.has(i.sourceId)).length;
+    todayHtml=`<div class="pstateline">Trucker Lead Queue: ${cal.total} captured · Calibration: ${rated} of ${cal.eligible} eligible rated · ${cal.eligible-rated} awaiting your rating · Watch: ${cal.watch} (counted separately)</div>`;
+  }
+  const w=s.waiting||{onYou:[],onHaydenWorks:[]};
+  const waitRow=(it,withOwner)=>{
+    const sub=[it.blocker?('Blocked: '+it.blocker):'', withOwner?'With HaydenWorks':''].filter(Boolean).join(' · ');
+    const inner=`<span class="lt">${esc(it.label)}</span>${sub?`<span class="lm">${esc(sub)}</span>`:''}`;
+    return it.target?`<button class="row leadbtn" data-pnav="${esc(it.target)}">${inner}</button>`:`<div class="row leadbtn">${inner}</div>`;
+  };
+  const waitHtml=(w.onYou.length||w.onHaydenWorks.length)?`
+    ${w.onYou.length?`<h2 class="sect"><button type="button" class="secttoggle" data-collapse aria-expanded="false" aria-controls="waitYouBody">Waiting on you (${w.onYou.length})<span class="chev" aria-hidden="true">▾</span></button></h2><div class="rows collbody" id="waitYouBody" hidden>${w.onYou.map(it=>waitRow(it,false)).join('')}</div>`:''}
+    ${w.onHaydenWorks.length?`<h2 class="sect"><button type="button" class="secttoggle" data-collapse aria-expanded="false" aria-controls="waitHwBody">Waiting on HaydenWorks (${w.onHaydenWorks.length})<span class="chev" aria-hidden="true">▾</span></button></h2><div class="rows collbody" id="waitHwBody" hidden>${w.onHaydenWorks.map(it=>waitRow(it,true)).join('')}</div>`:''}`:'';
+  const ob=s.onboarding||{steps:[],done:0,total:0};
+  const stepWord={done:'Done',current:'Current',blocked:'Blocked',not_started:'Not started'};
+  const stepRows=(ob.steps||[]).map(st=>{
+    const sub=st.state==='blocked'&&st.blocker?('Blocked: '+st.blocker+(st.blockerOwner==='haydenworks'?' (HaydenWorks)':st.blockerOwner==='partner'?' (you)':'')):st.state==='done'&&st.completedAt?('Done '+pDateText(st.completedAt)):'';
+    return `<div class="row"><span>${esc(st.label)}${sub?`<br><span style="color:var(--muted);font-size:15px">${esc(sub)}</span>`:''}</span><b>${esc(stepWord[st.state]||'')}</b></div>`;
+  }).join('');
+  const training=(ob.steps||[]).find(st=>st.key==='training');
+  const pilotHtml=!(training&&training.state==='done')?`<p class="consoleintro" style="margin:14px 0 0">30-day pilot: not started. The counter starts when your engine is confirmed operational end to end for your use.</p>`:'';
+  const onboardHtml=ob.total?`<h2 class="sect"><button type="button" class="secttoggle" data-collapse aria-expanded="false" aria-controls="onboardBody">Onboarding<span class="sectsum">${ob.done} of ${ob.total} steps done</span><span class="chev" aria-hidden="true">▾</span></button></h2><div class="collbody" id="onboardBody" hidden><div class="rows">${stepRows}</div></div>${pilotHtml}`:'';
+  /* The stack, built exactly as the OppHQ-shaped Start builds
+     it: Opportunities first, the map's own unparented items in
+     map order, Notifications ahead of Help. */
+  const navItems=(s.nav||[]).filter(it=>!it.parent&&it.screen!=='home'&&it.screen!=='today');
+  const navBtn=it=>`<button class="bigbtn" data-pnav="${esc(it.key)}">${esc(it.label)}${it.state==='building'?' <span class="navstate">· Building</span>':it.state==='gated'?' <span class="navstate">· Gated</span>':''}</button>`;
+  const notifBtn=`<button class="bigbtn" data-pnotifs="1">Notifications${state.notifUnread>0?` <span class="count">(${state.notifUnread})</span>`:''}</button>`;
+  let stackHtml=`<button class="bigbtn primary" data-invopen="1">Opportunities</button>`;
+  let notifPlaced=false;
+  for(const it of navItems){
+    if(it.screen==='help'&&!notifPlaced){ stackHtml+='\n      '+notifBtn; notifPlaced=true; }
+    stackHtml+='\n      '+navBtn(it);
+  }
+  if(!notifPlaced) stackHtml+='\n      '+notifBtn;
+  panel(`<h1 class="title">Today</h1><p class="consoleintro">${esc(name)}${laneLine?' · '+esc(laneLine):''}</p>
+  <div class="stack" style="margin-top:22px">
+      ${stackHtml}
+    </div>
+  ${stateHtml}${todayHtml}${waitHtml}${onboardHtml}
+  <button class="quiet" data-nav="choose">Switch HQ</button>`, null, true);
+}
+/* Regene's queue browser (2026-12-08): his Trucker Lead Queue
+   in the OppHQ lead browser's chrome — a menu, a one-card feed
+   with the View toggle, and lists — over his queue items.
+   CAPTURE-ONLY, enforced by construction, exactly as on his
+   Queue and Calibration screens: the browser's one write is
+   his calibration rating, through the existing rating action;
+   no Approve, Archive, or reopen control exists here, and no
+   control of any kind sends, messages, books, or promises
+   (first touch has not opened, register R-4). His groups are
+   his queue's own semantics, never invented stages: the feed
+   runs over all captured leads with the Watch tier visibly
+   marked (Watch is counted separately and carries no rating),
+   and the menu's lists are his records' own stage groups plus
+   the Watch list. A queue item's stored stage is its capture
+   status; nothing in his lane moves it, because his decisions
+   are ratings, recorded in his ratings, not stage moves. */
+function queueGroupItems(items, g){
+  if(g==='watch') return items.filter(it=>(it.evidence||{}).tierV3==='watch');
+  if(typeof g==='string'&&g.startsWith('stage:')){ const st=g.slice(6); return items.filter(it=>(it.stage??'No stage')===st); }
+  return items;
+}
+function queueRateHtml(it){
+  const ev=it.evidence||{};
+  if(ev.tierV3==='watch') return '<span><b>Watch</b></span>';
+  const rating=ratingOf(it);
+  const selId='rate-'+(it.sourceId||it.id);
+  const opts=['', 'strong_fit','fit','not_fit','unsure'].map(v=>`<option value="${v}"${rating&&rating.rating===v?' selected':''}>${v?(RATING_LABELS[v]):'Choose a rating'}</option>`).join('');
+  return `<span><select class="field" id="${esc(selId)}" aria-label="Rating for ${esc(it.title)}">${opts}</select> <button class="feedbtn" data-rate="${esc(it.sourceId||it.id)}">Save rating</button></span>`;
+}
+function queueRowHtml(it){
+  const ev=it.evidence||{};
+  const meta=[TIER_LABELS[ev.tierV3]||'Tier not recorded', ev.location||'', it.nextAction?('Next: '+it.nextAction):''].filter(Boolean).join(' · ');
+  return `<div class="row leadbtn"><span class="lt">${esc(it.title)}</span>${meta?`<span class="lm">${esc(meta)}</span>`:''}${queueRateHtml(it)}</div>`;
+}
+function vQueueMenu(entry){
+  const label=entry.item.label;
+  const items=inventoryItems(state.pfeedLane);
+  if(items===null){
+    panel(`<h1 class="title">${esc(label)}</h1><div class="empty">Loading.</div>`, corners('invchoose'), true);
+    return;
+  }
+  const cnt=n=>n?` <span class="count">(${n})</span>`:'';
+  const stages=[];
+  for(const it of items){ const st=it.stage??'No stage'; if(!stages.includes(st)) stages.push(st); }
+  const stageBtns=stages.map(st=>`<button class="bigbtn" data-invfeed="stage:${esc(st)}">${esc(st)}${cnt(items.filter(it=>(it.stage??'No stage')===st).length)}</button>`).join('\n      ');
+  const watchCount=items.filter(it=>(it.evidence||{}).tierV3==='watch').length;
+  panel(`<h1 class="title">${esc(label)}</h1>
+  <p class="consoleintro">Captured by your scanner. Nothing sends from here: first touch has not opened, and your ratings are the next step.</p>
+  <div class="stack">
+    <button class="bigbtn primary" data-invfeed="all">All leads${cnt(items.length)}</button>
+    ${stageBtns}
+    ${watchCount?`<button class="bigbtn" data-invfeed="watch">Watch${cnt(watchCount)}</button>`:''}
+    <button class="bigbtn" data-back="invchoose">Back</button>
+  </div>`, corners('invchoose'), true);
+}
+function queueFeedNav(delta){
+  const items=(inventoryItems(state.pfeedLane)||[]);
+  const all=queueGroupItems(items,'all');
+  if(!all.length) return;
+  state.pfeedIndex=Math.min(all.length-1, Math.max(0, state.pfeedIndex+delta));
+  render();
+}
+function vQueueFeed(entry, items){
+  const label=entry.item.label;
+  if(!items.length){
+    panel(`<h1 class="title">${esc(label)}</h1><div class="empty">No leads captured yet.</div>`, corners('invmenu'), true);
+    return;
+  }
+  const g=state.pfeedGroup||'all';
+  const groupItems=queueGroupItems(items, g);
+  if(g!=='all'){
+    const title=g==='watch'?'Watch':g.slice(6);
+    panel(`<h1 class="title">${esc(label)} · ${esc(title)}</h1>
+  ${groupItems.length?`<div class="rows">${groupItems.map(queueRowHtml).join('')}</div>`:`<div class="empty">No leads in this group yet.</div>`}`, corners('invmenu'), true);
+    return;
+  }
+  const viewToggle=`<div class="feedfilters" data-nogesture><button class="chip${state.pfeedView==='list'?' on':''}" id="invViewToggle" aria-pressed="${state.pfeedView==='list'}">View: ${state.pfeedView==='list'?'List':'Cards'}</button></div>`;
+  if(state.pfeedView==='list'){
+    panel(`<h1 class="title">${esc(label)}</h1>${viewToggle}
+  ${groupItems.length?`<div class="rows">${groupItems.map(queueRowHtml).join('')}</div>`:`<div class="empty">You are all caught up.</div>`}`, corners('invmenu'), true);
+    return;
+  }
+  if(state.pfeedIndex>=groupItems.length) state.pfeedIndex=Math.max(0,groupItems.length-1);
+  const it=groupItems[state.pfeedIndex]||null;
+  if(!it){
+    panel(`<h1 class="title">${esc(label)}</h1>${viewToggle}
+  <div class="empty">You are all caught up.</div>`, corners('invmenu'), true);
+    return;
+  }
+  const ev=it.evidence||{};
+  const watch=ev.tierV3==='watch';
+  const meta=[TIER_LABELS[ev.tierV3]||'Tier not recorded', ev.location||'', it.stage?('Status: '+it.stage):'', it.nextAction?('Next: '+it.nextAction):''].filter(Boolean).join(' · ');
+  const rateBlock=watch
+    ? '<div class="feedmeta">Watch: strain only, counted separately. Watch records carry no rating.</div>'
+    : `<div class="feeddecide">${queueRateHtml(it)}</div>`;
+  panel(`<h1 class="title">${esc(label)}</h1>${viewToggle}
+  <div class="feedpos">${state.pfeedIndex+1} of ${groupItems.length} · ${groupItems.length-state.pfeedIndex-1} left</div>
+  <div class="feedstage"><div class="feedcard" id="queueCard">
+    <div class="feedtitle">${esc(it.title)}${watch?' <span class="tag">Watch</span>':''}</div>
+    ${meta?`<div class="feedmeta">${esc(meta)}</div>`:''}
+    ${rateBlock}
+    <div class="feeddecide"><button class="feedbtn" data-qfeednav="prev">Previous</button><button class="feedbtn" data-qfeednav="next">Next</button></div>
+  </div></div>`, corners('invmenu'), true);
 }
 /* TerritoryHQ, Insights, and Affiliates (Phase B, 2026-12-04):
    Tyler's territory surfaces, native in the app over the synced
@@ -2401,9 +2615,17 @@ function vAssets(){
    Selection control stays unrendered (his onboarding step stays
    not started) and no territory control renders here. */
 function inventoryItems(lane){
-  const data=state.pipe?state.pipe.inventory_lead:undefined;
+  const kind=BROWSER_KIND_BY_LANE[lane]||'inventory_lead';
+  const data=state.pipe?state.pipe[kind]:undefined;
   if(!data) return null;
-  return (data.items||[]).filter(i=>(i.evidence||{}).lane===lane);
+  const items=data.items||[];
+  /* The queue lane carries no per-item lane tag: every item of
+     the trucker_lead read is Regene's queue. Every other browser
+     lane filters its own kind's items by the recorded lane, so
+     one lane's records can never render in another's browser,
+     and Austin's household records (which carry no operator
+     lane) never enter his Demo Leads browser. */
+  return lane==='queue'?items:items.filter(i=>(i.evidence||{}).lane===lane);
 }
 /* OppHQ-style grouping for the two lead inventories (Michael
    menu simplification, 2026-12-08): OpportunityHQ groups its
@@ -3882,11 +4104,26 @@ document.addEventListener('click',e=>{
   if(b.dataset.hq){selectTenant(b.dataset.hq); return}
   if(b.dataset.pnav){ openPartnerItem(b.dataset.pnav); return }
   if(b.dataset.pnotifs!==undefined){ openNotifs('home'); return }
-  if(b.dataset.invopen){ loadPipelineKind('inventory_lead').then(()=>{ if(state.screen==='invchoose') render(); }); return go('invchoose'); }
-  if(b.dataset.invmenu){ state.pfeedLane=b.dataset.invmenu; state.pfeedIndex=0; state.pfeedErr=''; loadPipelineKind('inventory_lead').then(()=>{ if(state.screen==='invmenu') render(); }); return go('invmenu'); }
+  if(b.dataset.invopen){
+    /* Opportunities (2026-12-08): two or more lead surfaces open
+       the chooser (Michael's two inventories); a single lead
+       surface opens its browser menu directly (Austin's Demo
+       Leads, Regene's queue); no lead surface, no flow. */
+    const entries=leadBrowserEntries();
+    if(!entries.length) return;
+    if(entries.length===1){
+      state.pfeedLane=entries[0].lane; state.pfeedIndex=0; state.pfeedErr='';
+      loadPipelineKind(BROWSER_KIND_BY_LANE[entries[0].lane]).then(()=>{ if(state.screen==='invmenu') render(); });
+      return go('invmenu');
+    }
+    loadPipelineKind('inventory_lead').then(()=>{ if(state.screen==='invchoose') render(); });
+    return go('invchoose');
+  }
+  if(b.dataset.invmenu){ state.pfeedLane=b.dataset.invmenu; state.pfeedIndex=0; state.pfeedErr=''; loadPipelineKind(BROWSER_KIND_BY_LANE[state.pfeedLane]||'inventory_lead').then(()=>{ if(state.screen==='invmenu') render(); }); return go('invmenu'); }
   if(b.dataset.invfeed){ state.pfeedGroup=b.dataset.invfeed; state.pfeedIndex=0; state.pfeedErr=''; return go('invfeed'); }
   if(b.dataset.pdecide){ submitPipelineDecision(b.dataset.pitem, b.dataset.pdecide); return }
   if(b.dataset.pfeednav){ invFeedNav(b.dataset.pfeednav==='next'?1:-1); return }
+  if(b.dataset.qfeednav){ queueFeedNav(b.dataset.qfeednav==='next'?1:-1); return }
   if(b.id==='invViewToggle'){ state.pfeedView=state.pfeedView==='list'?'cards':'list'; state.pfeedErr=''; render(); return }
   if(b.dataset.terr){ state.tsel=b.dataset.terr; state.lockConfirm=false; state.lockErr=''; return go('tdetail'); }
   if(b.id==='lockStartBtn'){ const inp=$('lockIndustry'); state.lockIndustry=inp?inp.value:''; if(!state.lockIndustry.trim()){ state.lockErr='Name the industry for this lock-in.'; render(); return } state.lockErr=''; state.lockConfirm=true; render(); return }
