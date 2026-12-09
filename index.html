@@ -115,6 +115,21 @@ a.bigbtn{display:block;text-decoration:none}
 .pstateline .psrc{display:block; color:var(--muted); font-size:14px; margin-top:6px}
 .navstate{color:var(--muted); font-size:15px; font-weight:500}
 .sect{margin:28px 0 14px; font-size:20px; font-weight:720; text-align:center}
+/* Collapsible console sections (Hayden, 2026-12-08): the partner
+   console's onboarding card and waiting summaries default
+   collapsed on every render; the section header is a real button
+   that toggles its body in place. No expanded state is stored
+   anywhere, so every load lands collapsed. The [hidden] rule
+   below must outrank .rows' display:flex, so the body carries
+   its own class for it. The chevron rotates with aria-expanded;
+   the toggle is a plain click through the delegated handler, and
+   no drag or pointer-grab logic touches these headers (the
+   Dec 7 lesson: a grab must never swallow a plain tap). */
+.secttoggle{display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:10px; width:100%; background:none; border:none; padding:0; margin:0; font:inherit; color:inherit}
+.secttoggle .sectsum{color:var(--muted); font-size:16px; font-weight:500}
+.secttoggle .chev{display:inline-block; font-size:15px; color:var(--muted); transition:transform .15s ease}
+.secttoggle[aria-expanded="true"] .chev{transform:rotate(180deg)}
+.collbody[hidden]{display:none}
 /* TerritoryHQ pipeline strip (Phase B, 2026-12-04): the seven
    stages of the territory pipeline as an ordered strip of chips.
    Per-stage counts are NOT record data (they live in the
@@ -1160,6 +1175,16 @@ function closeAppStatus(){
   state.appStatusOpen=false;
   renderAppCluster();
 }
+/* Collapsible console sections (Hayden, 2026-12-08): flips one
+   section in place, in the DOM only. Nothing is stored, so the
+   next render lands collapsed again: collapsed is the default on
+   every load, not a first-visit state. */
+function toggleSection(btn){
+  const body=$(btn.getAttribute('aria-controls'));
+  const open=btn.getAttribute('aria-expanded')==='true';
+  btn.setAttribute('aria-expanded', open?'false':'true');
+  if(body) body.hidden=open;
+}
 /* The bug form: one shared popup (the Concierge popup's shape),
    opened from the cluster's Report button and from the Help
    screen's Report button alike. The kind is a dropdown, per the
@@ -1468,7 +1493,10 @@ function vHome(){
        items, derived server-side from their onboarding steps.
        A row with a target deep-links to the surface item that
        owns the step's action; the counts in the headings are
-       the row counts themselves, never a stored number. */
+       the row counts themselves, never a stored number. Each
+       summary renders collapsed behind its heading button
+       (Hayden, 2026-12-08): the count stays on the heading,
+       the rows open on tap. */
     const w=s.waiting||{onYou:[],onHaydenWorks:[]};
     const waitRow=(it,withOwner)=>{
       const sub=[it.blocker?('Blocked: '+it.blocker):'', withOwner?'With HaydenWorks':''].filter(Boolean).join(' · ');
@@ -1476,11 +1504,14 @@ function vHome(){
       return it.target?`<button class="row leadbtn" data-pnav="${esc(it.target)}">${inner}</button>`:`<div class="row leadbtn">${inner}</div>`;
     };
     const waitHtml=(w.onYou.length||w.onHaydenWorks.length)?`
-    ${w.onYou.length?`<h2 class="sect">Waiting on you (${w.onYou.length})</h2><div class="rows">${w.onYou.map(it=>waitRow(it,false)).join('')}</div>`:''}
-    ${w.onHaydenWorks.length?`<h2 class="sect">Waiting on HaydenWorks (${w.onHaydenWorks.length})</h2><div class="rows">${w.onHaydenWorks.map(it=>waitRow(it,true)).join('')}</div>`:''}`:'';
+    ${w.onYou.length?`<h2 class="sect"><button type="button" class="secttoggle" data-collapse aria-expanded="false" aria-controls="waitYouBody">Waiting on you (${w.onYou.length})<span class="chev" aria-hidden="true">▾</span></button></h2><div class="rows collbody" id="waitYouBody" hidden>${w.onYou.map(it=>waitRow(it,false)).join('')}</div>`:''}
+    ${w.onHaydenWorks.length?`<h2 class="sect"><button type="button" class="secttoggle" data-collapse aria-expanded="false" aria-controls="waitHwBody">Waiting on HaydenWorks (${w.onHaydenWorks.length})<span class="chev" aria-hidden="true">▾</span></button></h2><div class="rows collbody" id="waitHwBody" hidden>${w.onHaydenWorks.map(it=>waitRow(it,true)).join('')}</div>`:''}`:'';
     /* Onboarding card (spec §2.6): the packet steps with their
        states and blockers; the progress line is computed from
-       the steps themselves. The pilot line states the standing
+       the steps themselves and rides on the card's heading
+       button, because the card renders collapsed (Hayden,
+       2026-12-08): the count stays visible, the steps open on
+       tap, and the pilot line below stays on the console. The pilot line states the standing
        rule (Hayden, Dec 8, 2026): the 30-day counter is zero
        until the partner's engine is confirmed operational end
        to end for their use, and the card says so instead of
@@ -1493,7 +1524,7 @@ function vHome(){
     }).join('');
     const training=(ob.steps||[]).find(st=>st.key==='training');
     const pilotHtml=!(training&&training.state==='done')?`<p class="consoleintro" style="margin:14px 0 0">30-day pilot: not started. The counter starts when your engine is confirmed operational end to end for your use.</p>`:'';
-    const onboardHtml=ob.total?`<h2 class="sect">Onboarding</h2><p class="consoleintro">${ob.done} of ${ob.total} steps done</p><div class="rows">${stepRows}</div>${pilotHtml}`:'';
+    const onboardHtml=ob.total?`<h2 class="sect"><button type="button" class="secttoggle" data-collapse aria-expanded="false" aria-controls="onboardBody">Onboarding<span class="sectsum">${ob.done} of ${ob.total} steps done</span><span class="chev" aria-hidden="true">▾</span></button></h2><div class="collbody" id="onboardBody" hidden><div class="rows">${stepRows}</div></div>${pilotHtml}`:'';
     /* Navigation (spec §2.1): exactly this tenant's map items, in
        map order, with building and gated items carrying their
        state on the button so nothing unbuilt presents as a
@@ -3487,6 +3518,7 @@ document.addEventListener('click',e=>{
   if(nrow&&!e.target.closest('button')){ openNotification(nrow.dataset.notifOpen); return; }
   const b=e.target.closest('button'); if(!b) return;
   if(b.dataset.reveal){togglePwReveal(b); return}
+  if(b.dataset.collapse!==undefined){toggleSection(b); return}
   if(state.screen==='feed'&&state.feedSwipeAt&&Date.now()-state.feedSwipeAt<250) return;
   if(b.id==='loginBtn'){attemptLogin(); return}
   if(b.id==='demoBtn'){enterDemo(); return}
