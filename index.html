@@ -2367,9 +2367,60 @@ const COUNTY_CENTROIDS={
   'Wilcox|AL':[31.990,-87.291],'Winston|AL':[34.149,-87.404],
   'Escambia|FL':[30.421,-87.217],
 };
+/* Positioning resolution (fix, 2026-12-09): the first live pass
+   plotted none of Tyler's counties because the read model serves
+   full state names ("Alabama") where the table keys on USPS
+   abbreviations ("AL"), and the Escambia auction record carries
+   no county/state fields at all. A record now positions in this
+   order: (1) its own place coordinates when the read model
+   serves numeric lat/lon (the Territory Map's design since
+   Mirror Increment 3); (2) the centroid table, keyed on a
+   NORMALIZED county + state — the county trimmed with any
+   trailing " County" removed, the state reduced to its USPS
+   abbreviation through the name map below; (3) a name fallback
+   for records whose county/state fields are empty: a leading
+   "County, ST" pair parsed from the record name (the Escambia
+   record's name is "Escambia, FL, United States"). A record
+   that resolves nowhere stays in the list beneath the map,
+   exactly as before. */
+const US_STATE_ABBR={
+  'alabama':'AL','alaska':'AK','arizona':'AZ','arkansas':'AR','california':'CA',
+  'colorado':'CO','connecticut':'CT','delaware':'DE','district of columbia':'DC','florida':'FL',
+  'georgia':'GA','hawaii':'HI','idaho':'ID','illinois':'IL','indiana':'IN',
+  'iowa':'IA','kansas':'KS','kentucky':'KY','louisiana':'LA','maine':'ME',
+  'maryland':'MD','massachusetts':'MA','michigan':'MI','minnesota':'MN','mississippi':'MS',
+  'missouri':'MO','montana':'MT','nebraska':'NE','nevada':'NV','new hampshire':'NH',
+  'new jersey':'NJ','new mexico':'NM','new york':'NY','north carolina':'NC','north dakota':'ND',
+  'ohio':'OH','oklahoma':'OK','oregon':'OR','pennsylvania':'PA','rhode island':'RI',
+  'south carolina':'SC','south dakota':'SD','tennessee':'TN','texas':'TX','utah':'UT',
+  'vermont':'VT','virginia':'VA','washington':'WA','west virginia':'WV','wisconsin':'WI',
+  'wyoming':'WY',
+};
+function tmapStateAbbr(s){
+  if(s==null) return '';
+  const t=String(s).trim();
+  if(!t) return '';
+  if(/^[A-Za-z]{2}$/.test(t)) return t.toUpperCase();
+  return US_STATE_ABBR[t.toLowerCase()]||'';
+}
+function tmapCountyPart(n){
+  if(n==null) return '';
+  return String(n).trim().replace(/\s+County$/i,'').trim();
+}
 function countyCentroid(c){
-  if(!c||!c.county||!c.state) return null;
-  return COUNTY_CENTROIDS[c.county+'|'+c.state]||null;
+  if(!c) return null;
+  if(c.place&&typeof c.place.lat==='number'&&typeof c.place.lon==='number') return [c.place.lat,c.place.lon];
+  let county=tmapCountyPart(c.county);
+  let st=tmapStateAbbr(c.state);
+  if((!county||!st)&&c.name){
+    const m=String(c.name).match(/^\s*([^,]+?)\s*,\s*([A-Za-z]{2})(?=[\s,]|$)/);
+    if(m){
+      if(!county) county=tmapCountyPart(m[1]);
+      if(!st) st=m[2].toUpperCase();
+    }
+  }
+  if(!county||!st) return null;
+  return COUNTY_CENTROIDS[county+'|'+st]||null;
 }
 /* Marker colors key on the same stage vocabulary TerritoryHQ
    uses (the seven pipeline stages); the Escambia auction record
