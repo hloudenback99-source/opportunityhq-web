@@ -136,6 +136,20 @@ a.bigbtn{display:block;text-decoration:none}
    TerritoryHQ page's status text in Notion, maintained from scan
    receipts), so the strip carries the stage order only; every
    number on the territory screens comes from the synced records. */
+/* Tyler live Territory Map (Hayden, 2026-12-09): the map is the
+   Territory Map screen's primary visual — a real Leaflet surface
+   he can pan and zoom, not a picture and not a list standing in
+   for one. The container carries a fixed height so Leaflet
+   renders at the panel's real size; the popup carries dark text
+   because Leaflet popups sit on a white card; the failure note
+   and the not-positioned list keep the screen whole when the
+   CDN or the tiles cannot load. */
+.tmapmap{height:360px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#0a1420}
+.tmapfail{border:1px solid var(--line);border-radius:16px;padding:18px 16px;text-align:center;color:var(--muted)}
+.tmapcount{margin:10px 0 0;color:var(--muted);font-size:15px;text-align:center}
+.tmappop{font-size:15px;line-height:1.5;color:#12202e;min-width:180px}
+.tmappop .tmapname{font-weight:750;font-size:16px}
+.tmappopbtn{margin-top:10px;width:100%;min-height:44px;border-radius:12px;border:1px solid #17a8c8;background:#17a8c8;color:#04121a;font-weight:700;cursor:pointer}
 .pipestrip{display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin:4px 0 6px}
 .pipestep{padding:8px 13px; border:1px solid var(--line); border-radius:999px; background:#0c1626; color:var(--ink); font-size:15px; font-weight:650}
 .hqbtn{display:flex; flex-direction:column; align-items:center; gap:6px}
@@ -2290,10 +2304,18 @@ function vCandidates(){
    the set, remove per row, both through the audited actions path.
    A watched county's first demand signal lands in the alerts list
    (recorded by the territory sync, one per county per scan
-   episode). No external map service is loaded: counties render as
-   a grid from the read model alone. */
+   episode). Live map (Hayden, 2026-12-09): the screen is rebuilt
+   around a real interactive map — Leaflet on OpenStreetMap
+   tiles, pan and zoom — with his territory records plotted at
+   county level; the coverage summary, the alerts, and the
+   watchlist stay on the same screen, and a record the centroid
+   table cannot position lists beneath the map instead of
+   dropping. If the map library or the tiles cannot load, the
+   screen falls back to the summary, a plain note, and the full
+   county list: never a blank box. */
 async function loadTerritoryMap(){
-  state.tmap=null; state.tmapErr='';
+  state.tmap=null; state.tmapErr=''; state.tmapFailed=false;
+  teardownTerritoryMap();
   try{
     state.tmap=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/territory-map?tenant='+encodeURIComponent(state.tenant));
   }catch(e){ state.tmapErr='The territory map is not connected yet.'; }
@@ -2307,6 +2329,136 @@ async function watchlistAction(op, county, st){
   }catch(e){ /* the reload below shows the recorded state either way */ }
   loadTerritoryMap();
 }
+/* County positions for the live map: an embedded centroid table
+   keyed by county + state, resolved against each record the
+   territory-map read model serves. Coordinates are county seats
+   (public reference data), approximate to the seat — right for
+   county-level markers. The table covers every Alabama county
+   plus Escambia County, Florida, so Tyler's current record set
+   (15 Alabama counties at Scanned plus the Escambia, FL auction
+   record) resolves in full, and any county a later rotation
+   adds resolves too. A record whose county is not in the table
+   is never dropped: it renders in the list beneath the map with
+   a not-positioned note, and the positioned count on the screen
+   says how many of how many are on the map. */
+const COUNTY_CENTROIDS={
+  'Autauga|AL':[32.464,-86.460],'Baldwin|AL':[30.883,-87.777],'Barbour|AL':[31.878,-85.449],
+  'Bibb|AL':[32.945,-87.135],'Blount|AL':[33.948,-86.472],'Bullock|AL':[32.144,-85.715],
+  'Butler|AL':[31.830,-86.618],'Calhoun|AL':[33.660,-85.832],'Chambers|AL':[32.899,-85.401],
+  'Cherokee|AL':[34.152,-85.678],'Chilton|AL':[32.839,-86.630],'Choctaw|AL':[32.091,-88.221],
+  'Clarke|AL':[31.707,-87.774],'Clay|AL':[33.273,-85.837],'Cleburne|AL':[33.649,-85.585],
+  'Coffee|AL':[31.415,-86.070],'Colbert|AL':[34.731,-87.703],'Conecuh|AL':[31.435,-86.955],
+  'Coosa|AL':[32.889,-86.220],'Covington|AL':[31.309,-86.479],'Crenshaw|AL':[31.663,-86.264],
+  'Cullman|AL':[34.174,-86.843],'Dale|AL':[31.459,-85.642],'Dallas|AL':[32.407,-87.021],
+  'DeKalb|AL':[34.444,-85.720],'Elmore|AL':[32.543,-86.211],'Escambia|AL':[31.118,-87.072],
+  'Etowah|AL':[34.014,-86.007],'Fayette|AL':[33.685,-87.831],'Franklin|AL':[34.508,-87.728],
+  'Geneva|AL':[31.033,-85.869],'Greene|AL':[32.841,-87.889],'Hale|AL':[32.703,-87.596],
+  'Henry|AL':[31.571,-85.251],'Houston|AL':[31.223,-85.390],'Jackson|AL':[34.672,-86.034],
+  'Jefferson|AL':[33.520,-86.802],'Lamar|AL':[33.757,-88.112],'Lauderdale|AL':[34.800,-87.677],
+  'Lawrence|AL':[34.482,-87.294],'Lee|AL':[32.645,-85.378],'Limestone|AL':[34.803,-86.971],
+  'Lowndes|AL':[32.183,-86.581],'Macon|AL':[32.424,-85.691],'Madison|AL':[34.730,-86.586],
+  'Marengo|AL':[32.301,-87.799],'Marion|AL':[34.142,-87.989],'Marshall|AL':[34.358,-86.294],
+  'Mobile|AL':[30.694,-88.043],'Monroe|AL':[31.527,-87.324],'Montgomery|AL':[32.377,-86.300],
+  'Morgan|AL':[34.606,-86.983],'Perry|AL':[32.632,-87.319],'Pickens|AL':[33.260,-88.095],
+  'Pike|AL':[31.809,-85.970],'Randolph|AL':[33.309,-85.484],'Russell|AL':[32.471,-85.001],
+  'St. Clair|AL':[33.837,-86.254],'Saint Clair|AL':[33.837,-86.254],'Shelby|AL':[33.183,-86.609],
+  'Sumter|AL':[32.583,-88.188],'Talladega|AL':[33.436,-86.105],'Tallapoosa|AL':[32.832,-85.764],
+  'Tuscaloosa|AL':[33.210,-87.535],'Walker|AL':[33.831,-87.278],'Washington|AL':[31.462,-88.218],
+  'Wilcox|AL':[31.990,-87.291],'Winston|AL':[34.149,-87.404],
+  'Escambia|FL':[30.421,-87.217],
+};
+function countyCentroid(c){
+  if(!c||!c.county||!c.state) return null;
+  return COUNTY_CENTROIDS[c.county+'|'+c.state]||null;
+}
+/* Marker colors key on the same stage vocabulary TerritoryHQ
+   uses (the seven pipeline stages); the Escambia auction record
+   derives no stage (it is the pre-model exception), so its
+   marker keys on its Status word, Auction. */
+const TMAP_STAGE_COLORS={'Scanned':'#9db0c6','Ranked':'#d7b36a','Locked':'#3ddc84','Candidates Built':'#b388ff','Demo Building':'#ff9f43','Demo Live':'#17a8c8','Bids Open':'#1fe2ff','Auction':'#ff5252'};
+function tmapStageOf(c){ return c.stage||(c.countyState==='exception'?'Auction':'Scanned'); }
+function tmapStageColor(c){ return TMAP_STAGE_COLORS[tmapStageOf(c)]||'#9db0c6'; }
+/* Leaflet 1.9.4 loads from the CDN at runtime, only when the
+   Territory Map screen opens; OpenStreetMap tiles, no API key.
+   Any failure (offline, blocked) resolves false and the screen
+   falls back to the coverage summary, a plain note, and the
+   full record list: never a blank box or a broken frame. */
+let leafletLoad=null;
+function loadLeaflet(){
+  if(window.L) return Promise.resolve(true);
+  if(leafletLoad) return leafletLoad;
+  leafletLoad=new Promise((resolve)=>{
+    let settled=false;
+    const done=(ok)=>{ if(!settled){ settled=true; resolve(ok); } };
+    const css=document.createElement('link');
+    css.rel='stylesheet';
+    css.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+    css.integrity='sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=';
+    css.crossOrigin='';
+    document.head.appendChild(css);
+    const js=document.createElement('script');
+    js.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+    js.integrity='sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=';
+    js.crossOrigin='';
+    js.onload=()=>done(!!window.L);
+    js.onerror=()=>done(false);
+    document.head.appendChild(js);
+    setTimeout(()=>done(!!window.L),8000);
+  });
+  return leafletLoad;
+}
+function teardownTerritoryMap(){
+  if(state.tmapLeaflet){ try{ state.tmapLeaflet.remove(); }catch(e){} state.tmapLeaflet=null; }
+}
+/* Builds the Leaflet surface inside the rendered container.
+   Markers are circle markers (no icon assets to fail), one per
+   positioned county, colored by stage; a marker click opens a
+   popup naming the county, its stage, and its headline line,
+   with a button carrying the same data-terr key the county rows
+   carry, so the existing delegated click opens the existing
+   county evidence detail — no second detail view. Touch and
+   mouse handlers stay at Leaflet defaults, so the map pans and
+   zooms by both and never traps page scroll beyond Leaflet's
+   normal behavior. If the library or every tile fails, the
+   screen re-renders in its fallback form. */
+function wireTerritoryMap(){
+  const el=document.getElementById('tmapMap');
+  if(!el||state.tmapFailed) return;
+  loadLeaflet().then((ok)=>{
+    if(state.screen!=='territorymap') return;
+    if(!ok){ state.tmapFailed=true; render(); return; }
+    const host=document.getElementById('tmapMap');
+    if(!host) return;
+    try{
+      teardownTerritoryMap();
+      const counties=(state.tmap&&state.tmap.counties)||[];
+      const positioned=counties.filter(c=>countyCentroid(c));
+      const map=L.map(host);
+      let tileLoaded=false;
+      const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'&copy; OpenStreetMap contributors'});
+      tiles.on('tileload',()=>{ tileLoaded=true; });
+      tiles.on('tileerror',()=>{ setTimeout(()=>{ if(!tileLoaded&&state.screen==='territorymap'&&!state.tmapFailed){ state.tmapFailed=true; teardownTerritoryMap(); render(); } },5000); });
+      tiles.addTo(map);
+      const stateWord={covered:'Covered',in_progress:'In progress',untouched:'Untouched',exception:'Pre-model record'};
+      const pts=[];
+      for(const c of positioned){
+        const at=countyCentroid(c);
+        pts.push(at);
+        const meta=[stateWord[c.countyState]||'', c.heat!=null?('Signals: '+c.heat):''].filter(Boolean).join(' · ');
+        const pop=`<div class="tmappop"><span class="tmapname">${esc(c.name)}</span><br>Stage: ${esc(tmapStageOf(c))}${meta?`<br>${esc(meta)}`:''}<br><button class="tmappopbtn" data-terr="${esc(c.sourceId||c.name)}">Open county detail</button></div>`;
+        L.circleMarker(at,{radius:9,color:'#0a1420',weight:2,fillColor:tmapStageColor(c),fillOpacity:.9}).addTo(map).bindPopup(pop);
+      }
+      if(pts.length===1) map.setView(pts[0],8);
+      else if(pts.length) map.fitBounds(pts,{padding:[24,24]});
+      else map.setView([32.8,-86.8],7);
+      state.tmapLeaflet=map;
+      requestAnimationFrame(()=>{ try{ map.invalidateSize(); }catch(e){} });
+    }catch(e){
+      state.tmapFailed=true;
+      if(state.screen==='territorymap') render();
+    }
+  });
+}
 function vTerritoryMap(){
   if(state.tmapErr){
     panel(`<h1 class="title">Territory Map</h1><div class="empty">${esc(state.tmapErr)}</div>`, corners('home'), true);
@@ -2318,23 +2470,43 @@ function vTerritoryMap(){
     return;
   }
   const stateWord={covered:'Covered',in_progress:'In progress',untouched:'Untouched',exception:'Pre-model record'};
-  const grid=(m.counties||[]).map(c=>{
+  const countyRow=(c)=>{
     const meta=[stateWord[c.countyState]||'', c.stage?('Stage: '+c.stage):'', c.heat!=null?('Signals: '+c.heat):''].filter(Boolean).join(' · ');
     return `<button class="row leadbtn" data-terr="${esc(c.sourceId||c.name)}"><span class="lt">${esc(c.name)}</span>${meta?`<span class="lm">${esc(meta)}</span>`:''}</button>`;
-  }).join('');
+  };
   const watched=new Set((m.watchlist||[]).map(w=>(w.county||'')+'|'+(w.state||'')));
   const watchRows=(m.watchlist||[]).map(w=>`<div class="row"><span>${esc(w.county)}${w.state?(', '+esc(w.state)):''}</span><button class="feedbtn" data-watchremove="${esc(w.county)}" data-watchstate="${esc(w.state||'')}">Remove</button></div>`).join('');
   const addable=(m.counties||[]).filter(c=>c.county&&!watched.has((c.county||'')+'|'+(c.state||'')));
   const addHtml=addable.length?`<div class="stack" style="margin-top:12px"><select class="field" id="watchAddSel" aria-label="County to watch">${addable.map(c=>`<option value="${esc((c.county||'')+'|'+(c.state||''))}">${esc(c.county)}${c.state?(', '+esc(c.state)):''}</option>`).join('')}</select><button class="bigbtn" id="watchAddBtn">Watch this county</button></div>`:'';
   const alerts=(m.alerts||[]).length?`<h2 class="sect">First signals</h2><div class="rows">${m.alerts.map(a=>`<div class="row"><span>${esc(a.county)}${a.state?(', '+esc(a.state)):''}</span><b>${esc(a.at?pDateText(a.at):'')}</b></div>`).join('')}</div>`:'';
+  /* The map block (live map, Hayden, 2026-12-09): the map is the
+     primary visual. Positioned counties plot on it and the count
+     line says how many of how many are on it; counties the
+     centroid table cannot position list beneath it, never
+     dropped. When the library or the tiles could not load, the
+     block is the plain failure note over the full county list. */
+  const counties=m.counties||[];
+  let mapHtml='';
+  if(state.tmapFailed){
+    mapHtml=`<div class="tmapfail">The map could not load. Your counties are listed below.</div>
+  <div class="rows">${counties.map(countyRow).join('')||'<div class="empty">No counties in your scanned set yet.</div>'}</div>`;
+  } else if(counties.length){
+    const positioned=counties.filter(c=>countyCentroid(c));
+    const unpositioned=counties.filter(c=>!countyCentroid(c));
+    mapHtml=`${positioned.length?`<div class="tmapmap" id="tmapMap" aria-label="Map of your territory counties"></div><p class="tmapcount">${positioned.length} of ${counties.length} counties on the map.</p>`:''}
+  ${unpositioned.length?`<h2 class="sect">Not on the map yet</h2><div class="rows">${unpositioned.map(countyRow).join('')}</div><p class="tmapcount">These counties are not positioned yet, so they are listed here instead of plotted.</p>`:''}`;
+  } else {
+    mapHtml='<div class="empty">No counties in your scanned set yet.</div>';
+  }
   panel(`<h1 class="title">Territory Map</h1>
   <p class="consoleintro">${esc(m.summary||'')}</p>
-  <div class="rows">${grid||'<div class="empty">No counties in your scanned set yet.</div>'}</div>
+  ${mapHtml}
   ${alerts}
   <h2 class="sect">Watchlist</h2>
   <p class="consoleintro">A watched county alerts on its first demand signal, once per scan episode. Removing a watch stops later alerts.</p>
   <div class="rows">${watchRows||'<div class="empty">No counties watched yet.</div>'}</div>
   ${addHtml}`, corners('home'), true);
+  if(!state.tmapFailed) wireTerritoryMap();
 }
 /* Austin surfaces (Mirror Increment 4, spec §3.2). His staging
    sources are specifications, not databases, so the read model is
@@ -4109,9 +4281,23 @@ document.addEventListener('click',e=>{
     /* Opportunities (2026-12-08): two or more lead surfaces open
        the chooser (Michael's two inventories); a single lead
        surface opens its browser menu directly (Austin's Demo
-       Leads, Regene's queue); no lead surface, no flow. */
+       Leads, Regene's queue); a tenant with no lead-browser
+       surface but a territory pipeline on his map opens
+       TerritoryHQ (Tyler, 2026-12-09); no surface, no flow. */
     const entries=leadBrowserEntries();
-    if(!entries.length) return;
+    if(!entries.length){
+      /* Tyler's lead surface is his TerritoryHQ pipeline: his
+         counties are not generic pipeline records, and his
+         stage model and lock-in flow live on TerritoryHQ
+         exactly as built. The route resolves from the map data
+         alone (the item whose screen is the territory screen),
+         never from a tenant slug, and tenants with a lead
+         browser never reach this branch. */
+      const v=info();
+      const terrItem=((v&&v.surface&&v.surface.nav)||[]).find(i=>i.screen==='territory');
+      if(terrItem){ openPartnerItem(terrItem.key); }
+      return;
+    }
     if(entries.length===1){
       state.pfeedLane=entries[0].lane; state.pfeedIndex=0; state.pfeedErr='';
       loadPipelineKind(BROWSER_KIND_BY_LANE[entries[0].lane]).then(()=>{ if(state.screen==='invmenu') render(); });
