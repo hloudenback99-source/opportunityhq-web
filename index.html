@@ -356,6 +356,12 @@ select.field.feedselect{width:auto; min-height:36px; padding:6px 10px; margin:0;
    select; these sit in one wrapping row above the list. */
 .notiffilters{display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px}
 select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0; font-size:15px; border-radius:12px}
+/* Floor Feed cards (admin stream, 2026-12-09): one card per
+   event; the pill chain shows the canonical journey states with
+   reached states lit and unreached states muted. */
+.fpills{display:flex; flex-wrap:wrap; gap:6px; margin-top:8px}
+.fpill{border:1px solid var(--border); border-radius:999px; padding:3px 10px; font-size:12.5px; font-weight:650; color:var(--muted)}
+.fpill.on{background:var(--accent); border-color:var(--accent); color:#fff}
 .feedpos{text-align:center; color:var(--muted); font-size:15px; font-weight:650; margin-bottom:12px}
 .feedcard{
   background:rgba(22,35,58,.55); border:1px solid var(--line); border-radius:22px;
@@ -626,6 +632,7 @@ const state={
   detailList:null, detailItems:[],
   runList:null, runItems:[], runIndex:0, runDoneCount:0, runSkipCount:0, runBusy:false, runErr:'', runMsg:'',
   notifItems:null, notifUnread:0, notifTenant:'all', notifType:'all', notifView:'active',
+  floorItems:null, floorTenant:'all', floorFamily:'all', floorErr:'',
   notifFrom:'choose', notifFetchedUnread:null, confirmReportId:null,
   pfeedLane:null, pfeedGroup:'working', pfeedIndex:0, pfeedView:'cards', pfeedErr:'', pfeedBusy:false, pfeedSwipeAt:0,
   engineFor:undefined, engineMap:null,
@@ -1433,6 +1440,16 @@ function statusText(s){
   if(s==='active') return 'Active';
   return String(s).replace(/[_-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
 }
+/* Admin capability (Floor Feed, 2026-12-09): the shell learns it
+   from the server's own membership data — an 'admin' role on any
+   of the caller's /api/me entries — never from a client-side
+   assumption. It gates only the Floor Feed ENTRY POINT's
+   rendering; the endpoint authorizes per request regardless, so
+   a session that somehow renders the button still gets a 403
+   without an admin membership server-side. */
+function isAdmin(){
+  return (state.tenants||[]).some(t=>t.role==='admin');
+}
 function vChoose(){
   /* Type filter (Hayden, 2026-12-03): when the user's HQs span more
      than one known type, a dropdown under the title filters the list
@@ -1461,7 +1478,8 @@ function vChoose(){
     const meta=(st||badge)?`<span class="hqmeta">${st?`<span class="hqstatus">${esc(st)}</span>`:''}${badge}</span>`:'';
     return `<button class="bigbtn hqbtn" data-hq="${esc(t.tenant)}"><span class="hqname">${esc(name)}</span>${meta}</button>`;
   }).join('');
-  panel(`<h1 class="title">Choose your HQ</h1>${typeFilter}<div class="stack">${hqs}</div>
+  const floorBtn=isAdmin()?`<div class="stack"><button class="bigbtn" id="floorFeedBtn">Floor Feed</button></div>`:'';
+  panel(`<h1 class="title">Choose your HQ</h1>${typeFilter}<div class="stack">${hqs}</div>${floorBtn}
   <button class="quiet" id="logoutBtn">Log out</button>`, null, true);
 }
 function vHome(){
@@ -4095,7 +4113,7 @@ function vSearch(){
 function render(){
   if(state.screen!=='feed') stopFeedChrome();
   if(state.screen!=='engine') stopEnginePoll();
-  ({login:vLogin,create:vCreate,forgot:vForgot,setpassword:vSetPassword,choose:vChoose,home:vHome,opps:vOpps,feed:vFeed,list:vList,detail:vDetail,insights:vInsights,help:vHelp,search:vSearch,lists:vLists,listdetail:vListDetail,listrun:vListRun,notifs:vNotifs,engine:vEngine,territory:vTerritory,tdetail:vTerritoryDetail,candidates:vCandidates,territorymap:vTerritoryMap,discovery:vDiscovery,demoleads:vDemoLeads,handoffs:vHandoffs,queue:vQueue,qdetail:vQueueDetail,calibration:vCalibration,ledger:vLedger,reference:vReference,assets:vAssets,gatorleads:vGatorLeads,pmlleads:vPmlLeads,assetfoundry:vAssetFoundry,clients:vMichaelClients,inventory:vInventory,pinsights:vPartnerInsights,affiliates:vAffiliates,pprofile:vPartnerProfile,pengine:vPartnerEngine,pshell:vPartnerShell,invchoose:vInvChoose,invmenu:vInvMenu,invfeed:vInvFeed,loading:vLoading,error:vError}[state.screen]||vLogin)();
+  ({login:vLogin,create:vCreate,forgot:vForgot,setpassword:vSetPassword,choose:vChoose,home:vHome,opps:vOpps,feed:vFeed,list:vList,detail:vDetail,insights:vInsights,help:vHelp,search:vSearch,lists:vLists,listdetail:vListDetail,listrun:vListRun,notifs:vNotifs,floor:vFloor,engine:vEngine,territory:vTerritory,tdetail:vTerritoryDetail,candidates:vCandidates,territorymap:vTerritoryMap,discovery:vDiscovery,demoleads:vDemoLeads,handoffs:vHandoffs,queue:vQueue,qdetail:vQueueDetail,calibration:vCalibration,ledger:vLedger,reference:vReference,assets:vAssets,gatorleads:vGatorLeads,pmlleads:vPmlLeads,assetfoundry:vAssetFoundry,clients:vMichaelClients,inventory:vInventory,pinsights:vPartnerInsights,affiliates:vAffiliates,pprofile:vPartnerProfile,pengine:vPartnerEngine,pshell:vPartnerShell,invchoose:vInvChoose,invmenu:vInvMenu,invfeed:vInvFeed,loading:vLoading,error:vError}[state.screen]||vLogin)();
 }
 
 /* Reveal password toggle (Hayden, 2026-11-25): flips the paired
@@ -4323,6 +4341,7 @@ document.addEventListener('click',e=>{
   if(b.id==='bellBtn'){openNotifs(state.screen); return}
   if(b.id==='retryBtn'){state.fatalErr=''; go('login'); return}
   if(b.id==='logoutBtn'){attemptLogout(); return}
+  if(b.id==='floorFeedBtn'){openFloorFeed(); return}
   if(b.dataset.panelback) return go(b.dataset.panelback);
   if(b.dataset.back) return go(b.dataset.back);
   if(b.dataset.hq){selectTenant(b.dataset.hq); return}
@@ -4928,6 +4947,63 @@ async function runMark(nextState){
   state.runBusy=false;
   render();
 }
+/* ---- Floor Feed (admin stream, Hayden, 2026-12-09) ----
+   Spec HW-FLOOR-FEED-SPEC-v1, Phase 1: every tenant's floor in
+   one newest-first stream for admin sessions (Hayden's identity
+   holds admin on every HQ). The entry point renders on the HQ
+   picker only when /api/me carries an admin role; the endpoint
+   authorizes per request regardless. Filters are dropdowns only
+   (canonical UI standard): tenant and event family. Event cards
+   follow the spec anatomy: actor and HQ on the top line, the
+   business-language summary, the status pill chain with reached
+   states lit, and a relative timestamp. Demo mode never loads
+   the stream: the demo has no admin session and no API calls. */
+const FLOOR_FAMILY_FILTERS=[['all','All events'],['leads','Leads'],['scans','Scans'],['outreach','Outreach'],['journey','Journey & account'],['money','Money']];
+const FLOOR_PILL_STATES=['found','staged','approved','contacted','replied','booked'];
+function openFloorFeed(){
+  state.floorTenant='all'; state.floorFamily='all'; state.floorItems=null; state.floorErr='';
+  go('floor');
+  loadFloor();
+}
+async function loadFloor(){
+  if(state.screen!=='floor') return;
+  state.floorItems=null; state.floorErr='';
+  render();
+  try{
+    const params=new URLSearchParams({tenant:state.floorTenant,family:state.floorFamily,limit:'50'});
+    const data=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/floor-events?'+params.toString());
+    state.floorItems=data.events||[];
+  }catch(e){
+    state.floorErr='The Floor Feed could not load right now. Try again in a moment.';
+  }
+  if(state.screen==='floor') render();
+}
+function floorPills(ev){
+  const chain=Array.isArray(ev.statusChain)?ev.statusChain:[];
+  if(!chain.length) return '';
+  const reached=new Set(chain.map(c=>c.state));
+  const pills=FLOOR_PILL_STATES.map(s=>`<span class="fpill${reached.has(s)?' on':''}">${s}</span>`).join('');
+  const archived=reached.has('archived')?`<span class="fpill on">archived</span>`:'';
+  return `<div class="fpills">${pills}${archived}</div>`;
+}
+function vFloor(){
+  const tenantOpts=`<option value="all"${state.floorTenant==='all'?' selected':''}>All tenants</option>`+(state.tenants||[]).map(t=>`<option value="${esc(t.tenant)}"${state.floorTenant===t.tenant?' selected':''}>${esc(t.name||tenantMeta(t.tenant).name)}</option>`).join('');
+  const familyOpts=FLOOR_FAMILY_FILTERS.map(([v,l])=>`<option value="${v}"${state.floorFamily===v?' selected':''}>${l}</option>`).join('');
+  let body='';
+  if(state.floorErr) body=`<p class="err">${esc(state.floorErr)}</p>`;
+  else if(state.floorItems==null) body=`<p class="muted">Loading the floor…</p>`;
+  else if(!state.floorItems.length) body=`<p class="muted">Nothing on the floor yet for this view. New work appears here as it happens.</p>`;
+  else body=state.floorItems.map(ev=>`<div class="card">
+    <div class="row"><span class="strong">${esc(ev.actorLabel||'')}</span><span class="muted">${esc(ev.tenantName||ev.tenant||'')} · ${esc(relTime(ev.createdAt))}</span></div>
+    <p style="margin:6px 0 0">${esc(ev.summary||'')}</p>${floorPills(ev)}
+  </div>`).join('');
+  panel(`<h1 class="title">Floor Feed</h1>
+  <div class="notiffilters">
+    <select class="field notifselect" id="floorTenantSel" aria-label="Tenant filter">${tenantOpts}</select>
+    <select class="field notifselect" id="floorFamilySel" aria-label="Event family filter">${familyOpts}</select>
+  </div>${body}`, cornersLite('choose'));
+}
+
 /* ---- Notifications center (Hayden, 2026-12-01) ----
    Spans every HQ the user belongs to, filterable by HQ and by
    type, with Active and Archived views. Opening the center marks
@@ -5230,6 +5306,8 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
   if(e.target.id==='notifTenantSel'){state.notifTenant=e.target.value; loadNotifs(false);}
   if(e.target.id==='notifTypeSel'){state.notifType=e.target.value; loadNotifs(false);}
+  if(e.target.id==='floorTenantSel'){state.floorTenant=e.target.value; loadFloor();}
+  if(e.target.id==='floorFamilySel'){state.floorFamily=e.target.value; loadFloor();}
   if(e.target.id==='notifViewSel'){state.notifView=e.target.value; loadNotifs(false);}
   if(e.target.id==='feedTypeSel'){closeUndoPanel(); state.feedType=e.target.value; state.feedIndex=0; state.feedExpanded=false; state.feedErr=''; render();}
   if(e.target.id==='feedAreaSel'){closeUndoPanel(); state.feedArea=e.target.value; state.feedIndex=0; state.feedExpanded=false; state.feedErr=''; render();}
