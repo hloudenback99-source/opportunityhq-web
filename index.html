@@ -639,9 +639,9 @@ const state={
   notifItems:null, notifUnread:0, notifTenant:'all', notifType:'all', notifView:'active',
   floorItems:null, floorTenant:'all', floorFamily:'all', floorErr:'',
   notifFrom:'choose', notifFetchedUnread:null, confirmReportId:null,
-  pfeedLane:null, pfeedGroup:'working', pfeedIndex:0, pfeedView:'cards', pfeedErr:'', pfeedBusy:false, pfeedSwipeAt:0, pfeedUndo:null,
-  ntIndex:0, ntSwipeAt:0, loTerritory:'', loIndustry:'', loIndex:0, loErr:'', loSwipeAt:0,
-  plists:null, plistsTenant:null, plistId:null, plistItems:null, plistManage:false, peditListId:null, pconfirmDeleteListId:null, ppicker:null,
+  pfeedLane:null, pfeedGroup:'working', pfeedIndex:0, pfeedView:'cards', pfeedErr:'', pfeedBusy:false, pfeedSwipeAt:0, pfeedUndo:null, pfeedExpanded:false,
+  ntIndex:0, ntSwipeAt:0, loTerritory:'', loIndustry:'', loIndex:0, loErr:'', loSwipeAt:0, loExpanded:false,
+  plists:null, plistsTenant:null, plistId:null, plistItems:null, plistManage:false, peditListId:null, pconfirmDeleteListId:null, ppicker:null, pcontactItem:null, pcontactSplit:null,
   batchSel:[], batchItems:{}, seatOpenKey:null, pauctions:null,pauctionsErr:'', pauctionsTenant:null, bidsOpenId:null, endConfirmId:null,
   naTerritory:'', naIndustry:'', naErr:'', naMsg:'',
   bidderId:null, bidder:null, bidderErr:'', bidderMsg:'', bidderBusy:false,
@@ -1906,20 +1906,46 @@ function vLiveOpps(){
   const meta=[it.stage?('Status: '+it.stage):'Status: Working', it.nextAction?('Next: '+it.nextAction):'', ev.location||''].filter(Boolean).join(' · ');
   const curStatus=SEAT_STATUSES.includes(it.stage)?it.stage:'Working';
   const statusOpts=SEAT_STATUSES.map(s=>`<option value="${esc(s)}"${s===curStatus?' selected':''}>${esc(s)}</option>`).join('');
-  panel(`<h1 class="title">LIVE Opps</h1>${selectors}
-  <div class="feedpos">${state.loIndex+1} of ${deck.length} · ${deck.length-state.loIndex-1} left</div>
-  <div class="feedstage"><div class="feedcard" id="loCard">
+  const statusBlock=`<div style="margin-top:12px"><label class="lm" for="loStatusSel">Status</label><select class="field" id="loStatusSel" data-lostatus="${esc(it.id)}">${statusOpts}</select></div>`;
+  /* Card parity (Hayden, 2026-12-09): the seat card's face
+     carries navigation and Contact only — Save is not a
+     card-face control. More info expands the card in place,
+     in the OppHQ feed's idiom: the lead's full record in the
+     scroll region, Contact and Save in the stack under it,
+     the status control (his write path, not a button), and a
+     Collapse row at the bottom. While expanded the drag
+     wiring stays off, so the expansion is a reading surface
+     exactly as on the feed. */
+  const card=state.loExpanded
+    ? `<div class="feedcard expanded" id="loCard">
+    <div class="feedscroll">
+      <div class="feedtitle">${esc(it.title)}</div>
+      <div class="rows" style="margin-top:14px">${partnerDetailRows(it)}</div>
+    </div>
+    <div class="stack" style="margin-top:16px">
+      <button class="bigbtn primary" data-locontact="${esc(it.id)}">Contact</button>
+      <button class="bigbtn" data-psave="${esc(it.id)}">Save</button>
+    </div>
+    ${statusBlock}
+    <div class="feeddecide"><button class="feedbtn" data-locollapse="1">Collapse</button><button class="feedbtn" data-lofeednav="prev">Previous</button><button class="feedbtn" data-lofeednav="next">Next</button></div>
+  </div>`
+    : `<div class="feedcard" id="loCard">
     <div class="feedtitle">${esc(it.title)}</div>
     ${meta?`<div class="feedmeta">${esc(meta)}</div>`:''}
-    <div class="feeddecide invdecide"><button class="feedbtn" data-lofeednav="prev">Previous</button><button class="feedbtn primary" data-locontact="${esc(it.id)}">Contact</button><button class="feedbtn" data-psave="${esc(it.id)}">Save</button><button class="feedbtn" data-lofeednav="next">Next</button></div>
-    <div style="margin-top:12px"><label class="lm" for="loStatusSel">Status</label><select class="field" id="loStatusSel" data-lostatus="${esc(it.id)}">${statusOpts}</select></div>
-  </div></div>
+    <div class="feeddecide"><button class="feedbtn" data-lofeednav="prev">Previous</button><button class="feedbtn primary" data-locontact="${esc(it.id)}">Contact</button><button class="feedbtn" data-lofeednav="next">Next</button></div>
+    ${statusBlock}
+    <button class="feedmore" data-lomore="1">More info</button>
+  </div>`;
+  panel(`<h1 class="title">LIVE Opps</h1>${selectors}
+  <div class="feedpos">${state.loIndex+1} of ${deck.length} · ${deck.length-state.loIndex-1} left</div>
+  <div class="feedstage">${card}</div>
   ${errHtml}`, corners('opphub'), true);
-  wireSeatCard();
+  if(!state.loExpanded) wireSeatCard();
 }
 function loFeedNav(delta){
   const deck=loDeck();
   if(!deck.length) return;
+  state.loExpanded=false;
   state.loIndex=Math.min(deck.length-1, Math.max(0, state.loIndex+delta));
   render();
 }
@@ -1961,24 +1987,62 @@ function partnerContactRoutes(it){
       return {key:k, value:val, href, label};
     });
 }
+/* The partner contact popup's split routes (Hayden,
+   2026-12-09): the popup mirrors the OppHQ contact popup's
+   idiom exactly. An email or phone route starts as one
+   button; tapping it splits the route into the act-now
+   action ("Call now" / "Email now", the direct href) and
+   the defer action ("Add to call list" / "Add to email
+   list"), which opens the partner list picker scoped to
+   that route. A profile route keeps its single direct
+   button: a list item needs a route the runner can fire.
+   The route's own value displays under its actions in both
+   states, as on the lead detail. */
 function partnerContactPopup(it){
-  const routes=partnerContactRoutes(it);
-  const btns=routes.length?routes.map(r=>`<a class="bigbtn" href="${esc(r.href)}"${/^https?:/i.test(r.href)?' target="_blank" rel="noopener"':''}>${esc(r.label)}</a><div class="contactval">${esc(r.value)}</div>`).join(''):'<div class="empty">No contact yet.</div>';
+  if(it) state.pcontactItem=it;
+  const item=state.pcontactItem; if(!item) return;
+  const routes=partnerContactRoutes(item);
+  let btns;
+  if(!routes.length){ btns='<div class="empty">No contact yet.</div>'; }
+  else{
+    btns=routes.map((r,i)=>{
+      const kind=/email/i.test(r.key)?'email':/phone/i.test(r.key)?'call':null;
+      const val=`<div class="contactval">${esc(r.value)}</div>`;
+      if(kind&&state.pcontactSplit===i){
+        return `<a class="bigbtn primary" href="${esc(r.href)}">${kind==='call'?'Call now':'Email now'}</a><button class="bigbtn" data-pcontact-list="${i}">Add to ${kind} list</button>${val}`;
+      }
+      if(kind) return `<button class="bigbtn" data-pcontact-split="${i}">${esc(r.label)}</button>${val}`;
+      return `<a class="bigbtn" href="${esc(r.href)}"${/^https?:/i.test(r.href)?' target="_blank" rel="noopener"':''}>${esc(r.label)}</a>${val}`;
+    }).join('');
+  }
   $('popupRoot').innerHTML=`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Contact">
     <button class="xbtn" id="popupX" aria-label="Close">✕</button>
     <h2>Contact</h2><div class="stack">${btns}</div><button class="bigbtn" id="popupBack" style="margin-top:14px">← Back</button><div class="toast" id="toast"></div></div></div>`;
 }
 function openSeatContact(itemId){
   const it=(seatLeads()||[]).find(x=>x.id===itemId); if(!it) return;
+  state.pcontactSplit=null;
   partnerContactPopup(it);
 }
-/* Approved-card actions (Hayden, 2026-12-09): every Approved
-   partner card carries Contact and More info. Contact rides
-   the partner contact popup above and renders only when the
-   record carries a contact value (no dead buttons); More info
+/* "Add to call list" / "Add to email list" from the contact
+   popup: the same partner list picker Save opens, scoped to
+   the route — a list created from here carries the route's
+   tag, and the picker's Back returns to this popup. */
+async function openPartnerContactList(idx){
+  const it=state.pcontactItem; if(!it) return;
+  const r=partnerContactRoutes(it)[idx]; if(!r) return;
+  const kind=/email/i.test(r.key)?'email':'call';
+  openPartnerListPicker(it.id, kind);
+}
+/* Partner item actions (Hayden, 2026-12-09): every
+   decide-mode partner card carries Contact and More info —
+   the Approved lists first, then every browser group (card
+   parity pass, 2026-12-09). Contact rides the partner
+   contact popup above and renders only when the record
+   carries a contact value (no dead buttons); More info
    always renders and opens the item detail popup below. The
    one builder serves every decide-mode browser row, so the
-   Approved lists agree wherever they render. */
+   lists agree wherever they render. */
 function approvedItemActs(it){
   return `${partnerContactRoutes(it).length?`<button class="feedbtn primary" data-pcontact="${esc(it.id)}">Contact</button>`:''}<button class="feedbtn" data-pdetail="${esc(it.id)}">More info</button>`;
 }
@@ -1991,6 +2055,7 @@ function partnerItemById(itemId){
 }
 function openInvContact(itemId){
   const it=partnerItemById(itemId); if(!it) return;
+  state.pcontactSplit=null;
   partnerContactPopup(it);
 }
 /* The partner item detail (2026-12-09): pipeline items have no
@@ -2002,11 +2067,16 @@ function evKeyLabel(k){
   const s=String(k).replace(/([a-z0-9])([A-Z])/g,'$1 $2').replace(/[_-]+/g,' ');
   return s.charAt(0).toUpperCase()+s.slice(1);
 }
-function openInvDetail(itemId){
-  const it=partnerItemById(itemId); if(!it) return;
+/* One builder for a pipeline item's full record rows: the
+   stage and next step, the contact values, and every
+   evidence field the read model carries, in the shared
+   evRow rows. The detail popup and the expanded browser and
+   seat cards all render it, so the item's full record reads
+   the same way everywhere it opens. */
+function partnerDetailRows(it){
   const ev=it.evidence||{};
   const owner=it.nextActionOwner==='partner'?'You':it.nextActionOwner==='haydenworks'?'HaydenWorks':it.nextActionOwner;
-  const rows=[
+  return [
     evRow('Status', it.stage),
     evRow('Next step', it.nextAction),
     evRow('Next step owner', owner),
@@ -2015,6 +2085,10 @@ function openInvDetail(itemId){
       .filter(([k,v])=>k!=='lane'&&v!=null&&v!==''&&!(Array.isArray(v)&&!v.length))
       .map(([k,v])=>evRow(evKeyLabel(k), Array.isArray(v)?v.join(', '):v)),
   ].join('');
+}
+function openInvDetail(itemId){
+  const it=partnerItemById(itemId); if(!it) return;
+  const rows=partnerDetailRows(it);
   $('popupRoot').innerHTML=`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Lead details">
     <button class="xbtn" id="popupX" aria-label="Close">✕</button>
     <h2>${esc(it.title)}</h2><div class="rows">${rows||'<div class="empty">No further detail recorded.</div>'}</div><button class="bigbtn" id="popupBack" style="margin-top:14px">← Back</button><div class="toast" id="toast"></div></div></div>`;
@@ -2449,25 +2523,34 @@ function vBatchSelect(){
    list picker's idiom over /api/partner/lists — a create-new
    form first, then the existing lists. It opens from the
    partner lead browsers and LIVE Opps; the item it saves is
-   the partner pipeline item under the card. */
-async function openPartnerListPicker(itemId){
-  state.ppicker={itemId};
+   the partner pipeline item under the card. Route entry
+   (2026-12-09): opened from the contact popup's "Add to
+   call list" / "Add to email list", the picker is scoped to
+   that route — the create form suggests the route's list
+   name and carries the route's tag (Call or Email), the way
+   the OppHQ picker does, and its Back returns to the contact
+   popup instead of closing. One picker, route-aware on
+   entry; Save elsewhere opens it general. */
+async function openPartnerListPicker(itemId, kind=null){
+  state.ppicker={itemId, kind:kind||null, fromContact:!!kind};
   if(state.plists===null||state.plistsTenant!==state.tenant) await loadPartnerLists();
   renderPartnerListPicker('');
 }
 function renderPartnerListPicker(msg){
   const p=state.ppicker; if(!p) return;
   const rows=(state.plists||[]).map(x=>`<button class="row" data-ppick-list="${esc(x.id)}"><span>${esc(x.name||'Saved list')}</span><b>${((x.counts||{}).total)||0} saved</b></button>`).join('');
+  const routeTag=p.kind==='call'?'Call':p.kind==='email'?'Email':'';
   $('popupRoot').innerHTML=`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Add to saved list">
     <button class="xbtn" id="popupX" aria-label="Close">✕</button>
     <h2>Add to saved list</h2>
     <div>
       <div style="font-weight:700; margin-bottom:8px">Create a new list</div>
-      <input class="field" id="newPListName" placeholder="List name" aria-label="New list name">
+      <input class="field" id="newPListName" ${p.kind?`value="${esc(suggestedListName(p.kind))}"`:''} placeholder="List name" aria-label="New list name">
+      <input class="field" id="newPListTag" ${routeTag?`value="${esc(routeTag)}"`:''} placeholder="Tag (optional)" aria-label="Tag (optional)">
       <button class="bigbtn primary" id="createPListAddBtn">New list</button>
     </div>
     ${rows?`<div class="rows" style="margin-top:16px">${rows}</div>`:''}
-    <button class="bigbtn" id="popupBack" style="margin-top:14px">← Back</button>
+    ${p.fromContact?`<button class="bigbtn" id="ppickerBack" style="margin-top:14px">← Back</button>`:`<button class="bigbtn" id="popupBack" style="margin-top:14px">← Back</button>`}
     <div class="toast" id="toast">${msg?esc(msg):''}</div></div></div>`;
 }
 async function ppickList(listId){
@@ -2484,8 +2567,11 @@ async function ppickList(listId){
 async function createPListAndAdd(){
   const p=state.ppicker; if(!p) return;
   const name=($('newPListName')?.value||'').trim();
+  const tag=($('newPListTag')?.value||'').trim();
+  const body={tenant:state.tenant, name};
+  if(tag) body.tag=tag;
   try{
-    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/lists',{method:'POST', body:JSON.stringify({tenant:state.tenant, name})});
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/lists',{method:'POST', body:JSON.stringify(body)});
     await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/lists/'+encodeURIComponent(r.list.id)+'/items?tenant='+encodeURIComponent(state.tenant),{method:'POST', body:JSON.stringify({itemId:p.itemId})});
     state.plists=null; await loadPartnerLists();
     renderPartnerListPicker('Added to '+(name||'your new list'));
@@ -2690,11 +2776,15 @@ function invRowHtml(it){
      Regene's queue rows render through queueRowHtml and carry
      no save control, as his one write stays the rating. */
   const saveBtn=`<button class="feedbtn" data-psave="${esc(it.id)}">Save</button>`;
+  /* Contact and More info ride every group (2026-12-09):
+     the working and archived rows carry the same pair the
+     Approved rows gained, through the one builder. */
+  const itemActs=approvedItemActs(it);
   const acts=(g==='working'
-    ? `<button class="feedbtn primary" data-pdecide="approve" data-pitem="${esc(it.id)}">Approve</button><button class="feedbtn" data-pdecide="archive" data-pitem="${esc(it.id)}">Archive</button>`
+    ? `<button class="feedbtn primary" data-pdecide="approve" data-pitem="${esc(it.id)}">Approve</button><button class="feedbtn" data-pdecide="archive" data-pitem="${esc(it.id)}">Archive</button>${itemActs}`
     : g==='approved'
-    ? `${approvedItemActs(it)}<button class="feedbtn" data-pdecide="archive" data-pitem="${esc(it.id)}">Archive</button><button class="feedbtn" data-pdecide="reopen" data-pitem="${esc(it.id)}">Move back</button>`
-    : `<button class="feedbtn" data-pdecide="reopen" data-pitem="${esc(it.id)}">Move back</button>`)+saveBtn;
+    ? `${itemActs}<button class="feedbtn" data-pdecide="archive" data-pitem="${esc(it.id)}">Archive</button><button class="feedbtn" data-pdecide="reopen" data-pitem="${esc(it.id)}">Move back</button>`
+    : `${itemActs}<button class="feedbtn" data-pdecide="reopen" data-pitem="${esc(it.id)}">Move back</button>`)+saveBtn;
   return `<div class="row leadbtn"><span class="lt">${esc(it.title)}</span>${meta?`<span class="lm">${esc(meta)}</span>`:''}<span class="invacts">${acts}</span></div>`;
 }
 /* The Undo offer under a decided browser card (2026-12-09):
@@ -2762,29 +2852,58 @@ function vInvFeed(){
   }
   const owner=it.nextActionOwner==='partner'?'You':it.nextActionOwner==='haydenworks'?'HaydenWorks':'';
   const meta=[it.stage?('Stage: '+it.stage):'', it.nextAction?('Next: '+it.nextAction):'', owner].filter(Boolean).join(' · ');
-  panel(`<h1 class="title">${esc(label)}</h1>${viewToggle}
-  <div class="feedpos">${state.pfeedIndex+1} of ${groupItems.length} · ${groupItems.length-state.pfeedIndex-1} left</div>
-  <div class="feedstage"><div class="feedcard" id="invCard">
+  /* Card parity (Hayden, 2026-12-09): the card face carries
+     NO button row — the OppHQ feed's placement rule. Gestures
+     decide and navigate, as they already did; the one quiet
+     control on the face is More info. Expanding the card in
+     place shows the item's full record and carries what the
+     face used to: Contact (only when the record carries a
+     contact value), Save, and the Collapse / Approve /
+     Archive row at the bottom, mirroring the feed's expanded
+     card. While expanded the drag wiring stays off, so the
+     expansion is a reading surface exactly as on the feed;
+     collapsing or deciding resumes the deck. The Previous /
+     Next / Approve / Archive / Save row the face carried was
+     the list view's furniture, and it stays on the list rows,
+     which keep every control they had. */
+  const card=state.pfeedExpanded
+    ? `<div class="feedcard expanded" id="invCard">
+    <div class="feedscroll">
+      <div class="feedtitle">${esc(it.title)}</div>
+      <div class="rows" style="margin-top:14px">${partnerDetailRows(it)}</div>
+    </div>
+    <div class="stack" style="margin-top:16px">
+      ${partnerContactRoutes(it).length?`<button class="bigbtn primary" data-pcontact="${esc(it.id)}">Contact</button>`:''}
+      <button class="bigbtn" data-psave="${esc(it.id)}">Save</button>
+    </div>
+    <div class="feeddecide"><button class="feedbtn" data-pcollapse="1">Collapse</button><button class="feedbtn primary" data-pdecide="approve" data-pitem="${esc(it.id)}">Approve</button><button class="feedbtn" data-pdecide="archive" data-pitem="${esc(it.id)}">Archive</button></div>
+  </div>`
+    : `<div class="feedcard" id="invCard">
     <div class="feedtitle">${esc(it.title)}</div>
     ${meta?`<div class="feedmeta">${esc(meta)}</div>`:''}
-    <div class="feeddecide invdecide"><button class="feedbtn" data-pfeednav="prev">Previous</button><button class="feedbtn primary" data-pdecide="approve" data-pitem="${esc(it.id)}">Approve</button><button class="feedbtn" data-pdecide="archive" data-pitem="${esc(it.id)}">Archive</button><button class="feedbtn" data-psave="${esc(it.id)}">Save</button><button class="feedbtn" data-pfeednav="next">Next</button></div>
-  </div></div>
+    <button class="feedmore" data-pmore="1">More info</button>
+  </div>`;
+  panel(`<h1 class="title">${esc(label)}</h1>${viewToggle}
+  <div class="feedpos">${state.pfeedIndex+1} of ${groupItems.length} · ${groupItems.length-state.pfeedIndex-1} left</div>
+  <div class="feedstage">${card}</div>
   ${pfeedUndoHtml()}
   ${errHtml}`, corners('invmenu'), true);
   /* The directional edge glow layer rides this screen too
      (panel() cleared it; the decide drag lights it), exactly
      as on the Opportunities feed. */
   renderFeedGlow(true);
-  wireInvCard();
+  if(!state.pfeedExpanded) wireInvCard();
 }
 function invFeedNav(delta){
   const items=(inventoryItems(state.pfeedLane)||[]).filter(it=>invGroupOf(it)==='working');
   if(!items.length) return;
+  state.pfeedExpanded=false;
   state.pfeedIndex=Math.min(items.length-1, Math.max(0, state.pfeedIndex+delta));
   render();
 }
 async function submitPipelineDecision(itemId, decision){
   if(!itemId||state.pfeedBusy) return;
+  state.pfeedExpanded=false;
   state.pfeedBusy=true; state.pfeedErr='';
   try{
     await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/actions',{method:'POST',headers:{'Idempotency-Key':crypto.randomUUID()},body:JSON.stringify({
@@ -2815,8 +2934,9 @@ async function submitPipelineDecision(itemId, decision){
    differs is only what the partner data shape forces: the
    decision path is the audited partner actions path
    (pipeline_decide), never the lead pipeline, and there is
-   no demo, no tap zones, and no swipe toggle. The buttons on
-   the card carry the same actions for anyone not swiping,
+   no demo, no tap zones, and no swipe toggle. The card face
+   carries no buttons (card parity, 2026-12-09): the same
+   actions live in the expanded card and on the list rows,
    and a press on a control never starts a drag (the feed's
    own rule). Release direction is a pure function so the
    gesture map is pinned by execution, not by reading: right
@@ -2905,8 +3025,8 @@ function wireSwipeCard(card,opts){
 }
 /* The inventory and Demo Leads browsers: full decision
    gestures. Past the threshold a horizontal release decides
-   through the same submitPipelineDecision the card's buttons
-   use, a vertical release navigates, and the action registers
+   through the same submitPipelineDecision the expanded
+   card's buttons use, a vertical release navigates, and the action registers
    only once the card has flown off or settled, as on the
    feed (down settles first). The glow is live: vInvFeed
    renders the glow layer on this screen. */
@@ -2958,6 +3078,7 @@ function wireQueueCard(){
 async function submitPipelineUndo(){
   const u=state.pfeedUndo;
   if(!u||state.pfeedBusy) return;
+  state.pfeedExpanded=false;
   state.pfeedBusy=true; state.pfeedErr='';
   try{
     await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/actions',{method:'POST',headers:{'Idempotency-Key':crypto.randomUUID()},body:JSON.stringify({
@@ -5437,8 +5558,8 @@ document.addEventListener('click',e=>{
   if(b.dataset.pnav){ openPartnerItem(b.dataset.pnav); return }
   if(b.dataset.pnotifs!==undefined){ openNotifs('home'); return }
   if(b.dataset.invopen){ openOpportunities(); return }
-  if(b.dataset.invmenu){ state.pfeedLane=b.dataset.invmenu; state.pfeedIndex=0; state.pfeedErr=''; loadPipelineKind(BROWSER_KIND_BY_LANE[state.pfeedLane]||'inventory_lead').then(()=>{ if(state.screen==='invmenu') render(); }); return go('invmenu'); }
-  if(b.dataset.invfeed){ state.pfeedGroup=b.dataset.invfeed; state.pfeedIndex=0; state.pfeedErr=''; return go('invfeed'); }
+  if(b.dataset.invmenu){ state.pfeedLane=b.dataset.invmenu; state.pfeedIndex=0; state.pfeedErr=''; state.pfeedExpanded=false; loadPipelineKind(BROWSER_KIND_BY_LANE[state.pfeedLane]||'inventory_lead').then(()=>{ if(state.screen==='invmenu') render(); }); return go('invmenu'); }
+  if(b.dataset.invfeed){ state.pfeedGroup=b.dataset.invfeed; state.pfeedIndex=0; state.pfeedErr=''; state.pfeedExpanded=false; return go('invfeed'); }
   if(b.dataset.pdecide){ submitPipelineDecision(b.dataset.pitem, b.dataset.pdecide); return }
   if(b.dataset.pundo){ submitPipelineUndo(); return }
   /* The restructured menu's controls (2026-12-09): partner
@@ -5447,6 +5568,13 @@ document.addEventListener('click',e=>{
   if(b.dataset.psave){ openPartnerListPicker(b.dataset.psave); return }
   if(b.dataset.pcontact){ openInvContact(b.dataset.pcontact); return }
   if(b.dataset.pdetail){ openInvDetail(b.dataset.pdetail); return }
+  if(b.dataset.pcontactSplit!==undefined){ state.pcontactSplit=Number(b.dataset.pcontactSplit); partnerContactPopup(); return }
+  if(b.dataset.pcontactList!==undefined){ openPartnerContactList(Number(b.dataset.pcontactList)); return }
+  if(b.id==='ppickerBack'){ state.pcontactSplit=null; partnerContactPopup(); return }
+  if(b.dataset.pmore){ state.pfeedExpanded=true; render(); return }
+  if(b.dataset.pcollapse){ state.pfeedExpanded=false; render(); return }
+  if(b.dataset.lomore){ state.loExpanded=true; render(); return }
+  if(b.dataset.locollapse){ state.loExpanded=false; render(); return }
   if(b.dataset.ppickList){ ppickList(b.dataset.ppickList); return }
   if(b.id==='createPListAddBtn'){ createPListAndAdd(); return }
   if(b.dataset.navscreen){ state.batchSel=[]; state.batchItems={}; if(state.plists===null||state.plistsTenant!==state.tenant){ loadPartnerLists().then(()=>{ if(state.screen==='batchselect') render(); }); } return go(b.dataset.navscreen); }
@@ -5467,7 +5595,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.seatopen){ state.seatOpenKey=state.seatOpenKey===b.dataset.seatopen?null:b.dataset.seatopen; render(); return }
   if(b.dataset.viewauction){ state.bidsOpenId=b.dataset.viewauction; state.pauctions=null; loadPartnerAuctions(true).then(()=>{ if(state.screen==='manageauctions') render(); }); return go('manageauctions'); }
   if(b.dataset.seatterr){ return go('territory'); }
-  if(b.dataset.gotoopps){ state.loTerritory=b.dataset.gotoopps; state.loIndustry=b.dataset.gotoind||''; state.loIndex=0; loadPipelineKind('sales_candidate'); return go('liveopps'); }
+  if(b.dataset.gotoopps){ state.loTerritory=b.dataset.gotoopps; state.loIndustry=b.dataset.gotoind||''; state.loIndex=0; state.loExpanded=false; loadPipelineKind('sales_candidate'); return go('liveopps'); }
   if(b.id==='naCreateBtn'){ submitNewAuction(); return }
   if(b.dataset.bidsfor){ state.bidsOpenId=state.bidsOpenId===b.dataset.bidsfor?null:b.dataset.bidsfor; render(); return }
   if(b.dataset.endauction){ if(state.endConfirmId===b.dataset.endauction){ submitAuctionManage(b.dataset.endauction, 'end'); } else { state.endConfirmId=b.dataset.endauction; render(); } return }
@@ -5475,7 +5603,7 @@ document.addEventListener('click',e=>{
   if(b.id==='bidSubmitBtn'){ submitBid(); return }
   if(b.dataset.pfeednav){ invFeedNav(b.dataset.pfeednav==='next'?1:-1); return }
   if(b.dataset.qfeednav){ queueFeedNav(b.dataset.qfeednav==='next'?1:-1); return }
-  if(b.id==='invViewToggle'){ state.pfeedView=state.pfeedView==='list'?'cards':'list'; state.pfeedErr=''; render(); return }
+  if(b.id==='invViewToggle'){ state.pfeedView=state.pfeedView==='list'?'cards':'list'; state.pfeedErr=''; state.pfeedExpanded=false; render(); return }
   if(b.dataset.terr){ state.tsel=b.dataset.terr; state.lockConfirm=false; state.lockErr=''; return go('tdetail'); }
   if(b.id==='lockStartBtn'){ const inp=$('lockIndustry'); state.lockIndustry=inp?inp.value:''; if(!state.lockIndustry.trim()){ state.lockErr='Name the industry for this lock-in.'; render(); return } state.lockErr=''; state.lockConfirm=true; render(); return }
   if(b.id==='lockBackBtn'){ state.lockConfirm=false; state.lockErr=''; render(); return }
@@ -6415,8 +6543,8 @@ document.addEventListener('change',e=>{
   if(e.target.id==='assetStageSel'){state.assetStage=e.target.value; render();}
   if(e.target.id==='assetTypeSel'){state.assetType=e.target.value; render();}
   if(e.target.id==='runStatusSel'){runStatusPick(e.target.value);}
-  if(e.target.id==='loTerritorySel'){state.loTerritory=e.target.value; state.loIndustry=''; state.loIndex=0; state.loErr=''; render();}
-  if(e.target.id==='loIndustrySel'){state.loIndustry=e.target.value; state.loIndex=0; state.loErr=''; render();}
+  if(e.target.id==='loTerritorySel'){state.loTerritory=e.target.value; state.loIndustry=''; state.loIndex=0; state.loErr=''; state.loExpanded=false; render();}
+  if(e.target.id==='loIndustrySel'){state.loIndustry=e.target.value; state.loIndex=0; state.loErr=''; state.loExpanded=false; render();}
   if(e.target.id==='loStatusSel'){submitSeatStatus(e.target.dataset.lostatus, e.target.value);}
   if(e.target.id==='naTerritorySel'){state.naTerritory=e.target.value; state.naIndustry=''; state.naErr=''; render();}
   if(e.target.id==='naIndustrySel'){state.naIndustry=e.target.value; state.naErr=''; render();}
