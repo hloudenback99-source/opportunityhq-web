@@ -5705,8 +5705,14 @@ document.addEventListener('click',e=>{
   if(b.id==='floorFeedBtn'){openFloorFeed(); return}
   if(b.dataset.gatecat){ state.chooseCat=b.dataset.gatecat; state.chooseSearch=''; go('choose'); return }
   if(b.id==='gateBackBtn'){ state.chooseCat=null; state.chooseSearch=''; go('choosegate'); return }
-  if(b.dataset.panelback) return go(b.dataset.panelback);
-  if(b.dataset.back) return go(b.dataset.back);
+  /* Picker entry (2026-12-10, back fix): a Back target of 'choose'
+     routes through enterPicker(), so a gate admin returns to the
+     gate instead of the raw list. The Floor Feed Back and the
+     Notifications Back (opened from the picker or the gate) are
+     the live cases; every other back target is unchanged, and a
+     non-gate user still lands on the plain list. */
+  if(b.dataset.panelback){ if(b.dataset.panelback==='choose'){ enterPicker(); return } return go(b.dataset.panelback); }
+  if(b.dataset.back){ if(b.dataset.back==='choose'){ enterPicker(); return } return go(b.dataset.back); }
   if(b.dataset.hq){selectTenant(b.dataset.hq); return}
   if(b.dataset.pnav){ openPartnerItem(b.dataset.pnav); return }
   if(b.dataset.pnotifs!==undefined){ openNotifs('home'); return }
