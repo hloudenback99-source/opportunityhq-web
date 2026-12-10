@@ -638,6 +638,7 @@ const state={
   runList:null, runItems:[], runIndex:0, runDoneCount:0, runSkipCount:0, runBusy:false, runErr:'', runMsg:'',
   notifItems:null, notifUnread:0, notifTenant:'all', notifType:'all', notifView:'active',
   floorItems:null, floorTenant:'all', floorFamily:'all', floorErr:'',
+  floorView:'stream', orbFailed:false, orbBooted:false, orbLastTap:null,
   notifFrom:'choose', notifFetchedUnread:null, confirmReportId:null,
   pfeedLane:null, pfeedGroup:'working', pfeedIndex:0, pfeedView:'cards', pfeedErr:'', pfeedBusy:false, pfeedSwipeAt:0, pfeedUndo:null, pfeedExpanded:false,
   ntIndex:0, ntSwipeAt:0, loTerritory:'', loIndustry:'', loIndex:0, loErr:'', loSwipeAt:0, loExpanded:false,
@@ -5320,6 +5321,7 @@ function vSearch(){
 function render(){
   if(state.screen!=='feed') stopFeedChrome();
   if(state.screen!=='engine') stopEnginePoll();
+  if(state.screen!=='floor') stopOrb();
   ({login:vLogin,create:vCreate,forgot:vForgot,setpassword:vSetPassword,choose:vChoose,home:vHome,opps:vOpps,feed:vFeed,list:vList,detail:vDetail,insights:vInsights,help:vHelp,search:vSearch,lists:vLists,listdetail:vListDetail,listrun:vListRun,notifs:vNotifs,floor:vFloor,engine:vEngine,territory:vTerritory,tdetail:vTerritoryDetail,candidates:vCandidates,territorymap:vTerritoryMap,discovery:vDiscovery,demoleads:vDemoLeads,handoffs:vHandoffs,queue:vQueue,qdetail:vQueueDetail,calibration:vCalibration,ledger:vLedger,reference:vReference,assets:vAssets,gatorleads:vGatorLeads,pmlleads:vPmlLeads,assetfoundry:vAssetFoundry,clients:vMichaelClients,inventory:vInventory,pinsights:vPartnerInsights,affiliates:vAffiliates,pprofile:vPartnerProfile,pengine:vPartnerEngine,pshell:vPartnerShell,invchoose:vInvChoose,invmenu:vInvMenu,invfeed:vInvFeed,more:vMore,opphub:vOppHub,auctionshub:vAuctionsHub,newterritory:vNewTerritory,liveopps:vLiveOpps,manageopps:vManageOpps,seatinventory:vSeatInventory,plists:vPartnerLists,plistdetail:vPartnerListDetail,batchselect:vBatchSelect,parchived:vPartnerArchived,newauction:vNewAuction,manageauctions:vManageAuctions,bidder:vBidder,loading:vLoading,error:vError}[state.screen]||vLogin)();
   tickCountdowns();
 }
@@ -6185,6 +6187,7 @@ const FLOOR_FAMILY_FILTERS=[['all','All events'],['leads','Leads'],['scans','Sca
 const FLOOR_PILL_STATES=['found','staged','approved','contacted','replied','booked'];
 function openFloorFeed(){
   state.floorTenant='all'; state.floorFamily='all'; state.floorItems=null; state.floorErr='';
+  state.floorView='stream'; state.orbFailed=false; state.orbBooted=false; state.orbLastTap=null;
   go('floor');
   loadFloor();
 }
@@ -6200,6 +6203,7 @@ async function loadFloor(){
     state.floorErr='The Floor Feed could not load right now. Try again in a moment.';
   }
   if(state.screen==='floor') render();
+  if(state.screen==='floor'&&state.floorView==='orb') loadOrbData();
 }
 function floorPills(ev){
   const chain=Array.isArray(ev.statusChain)?ev.statusChain:[];
@@ -6209,11 +6213,163 @@ function floorPills(ev){
   const archived=reached.has('archived')?`<span class="fpill on">archived</span>`:'';
   return `<div class="fpills">${pills}${archived}</div>`;
 }
+/* ---- Floor Feed orb (Godot test surface, Hayden, 2026-12-10) ----
+   Blueprint GODOT-IN-HW-WEBAPPS-BLUEPRINT-2026-12-10, Phase 0
+   proof, Route B hosting: the orb is a Godot module embedded in
+   an iframe whose boot page (orb-module.html) is a static file
+   on this shell's own origin: Supabase Storage serves HTML as
+   text/plain with nosniff, so the boot page cannot execute from
+   the storage URL; the boot page instead loads its engine,
+   wasm, and pack cross-origin from the shared project's public
+   storage (godot-modules/floor-feed/v1/). The shell stays in
+   charge: it fetches the board
+   and the floor events with the admin session, maps each lead's
+   operator status to an orb state through the ONE table below,
+   and posts the payload to the module. The module holds no keys,
+   makes no network calls, and writes nothing; a dot tap comes
+   back as a message and is received and logged only (the summary
+   card is a later phase). Fallback is a visible notice, never a
+   blank panel: if the module errors or does not signal boot
+   within the load window, the panel says so and the Stream view
+   stays one dropdown change away. Admin-only by construction:
+   this whole screen renders only from the admin-gated picker
+   entry, and demo mode never reaches it. */
+const ORB_MODULE_URL='orb-module.html';
+const ORB_LOAD_TIMEOUT_MS=45000;
+const ORB_REFRESH_MS=30000;
+/* The one status -> orb-state mapping (orb addendum, 2026-12-09:
+   dot color is the feed's pill state). All 18 canonical operator
+   statuses (lib/status-machine.mjs) are mapped deliberately:
+   new is freshly staged; reviewing is the feed approval, and
+   contact_planned and nurture sit with it in the shell's own
+   Approved grouping; outreach_attempted, outreach_sent, and
+   engaged are contact made (engaged's attested conversation is
+   the chain's contacted state in Phase 1, where no reply events
+   are written yet); interested is the prospect's own response,
+   so replied; qualified and everything past it toward funding is
+   booked, funded included; every status in the shell's Archives
+   grouping is archived. */
+const ORB_STATE_BY_STATUS=Object.freeze({
+  new:'staged',
+  reviewing:'approved',
+  contact_planned:'approved',
+  interested:'replied',
+  outreach_attempted:'contacted',
+  outreach_sent:'contacted',
+  engaged:'contacted',
+  qualified:'booked',
+  application_started:'booked',
+  submitted_to_provider:'booked',
+  funded:'booked',
+  funded_elsewhere:'archived',
+  nurture:'approved',
+  passed:'archived',
+  disqualified:'archived',
+  closed_lost:'archived',
+  closed:'archived',
+  expired:'archived',
+});
+let orbTimer=null, orbBootTimer=null;
+function stopOrb(){
+  if(orbTimer){ clearInterval(orbTimer); orbTimer=null; }
+  if(orbBootTimer){ clearTimeout(orbBootTimer); orbBootTimer=null; }
+}
+function startOrb(){
+  stopOrb();
+  state.orbFailed=false; state.orbBooted=false;
+  orbBootTimer=setTimeout(()=>{
+    orbBootTimer=null;
+    if(state.screen==='floor'&&state.floorView==='orb'&&!state.orbBooted){ state.orbFailed=true; render(); }
+  },ORB_LOAD_TIMEOUT_MS);
+  orbTimer=setInterval(()=>{
+    if(state.screen==='floor'&&state.floorView==='orb'&&!state.demoMode) loadOrbData();
+    else stopOrb();
+  },ORB_REFRESH_MS);
+  loadOrbData();
+}
+function postOrbData(payload){
+  const frame=$('orbFrame');
+  if(frame&&frame.contentWindow) frame.contentWindow.postMessage({type:'orb-data', payload}, window.location.origin);
+}
+async function loadOrbData(){
+  if(state.screen!=='floor'||state.floorView!=='orb'||state.demoMode) return;
+  /* The lead read is the shell's own tenant-scoped path, the same
+     /api/leads call loadTenantData makes, run for the selected
+     tenant (or every non-partner HQ when the filter is All
+     tenants; partner HQs hold no leads). A tenant that fails to
+     load leaves the other tenants' dots standing. */
+  const slugs=state.floorTenant==='all'
+    ?(state.tenants||[]).filter(t=>t.type!=='partner').map(t=>t.tenant)
+    :[state.floorTenant];
+  const dots=[]; const seen=new Set();
+  await Promise.all(slugs.map(async slug=>{
+    try{
+      const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/leads?tenant='+encodeURIComponent(slug));
+      for(const row of (r.leads||[])){
+        const l=toLead(row);
+        if(!l.id||seen.has(l.id)) continue;
+        seen.add(l.id);
+        dots.push({id:l.id, state:ORB_STATE_BY_STATUS[l.status]||'staged'});
+      }
+    }catch(e){ /* one HQ failing leaves the others' dots standing */ }
+  }));
+  /* Flares and volume ride the same admin floor-events read the
+     stream uses: events naming a board record (sourceRef is the
+     lead's source record id, the id toLead carries) flare its
+     dot; volume counts the trailing hour in the fetched page. */
+  let events=[]; let volume=0;
+  try{
+    const params=new URLSearchParams({tenant:state.floorTenant,family:'all',limit:'100'});
+    const data=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/floor-events?'+params.toString());
+    const hourAgo=Date.now()-3600000;
+    for(const ev of (data.events||[])){
+      const at=ev.createdAt?new Date(ev.createdAt).getTime():0;
+      if(at&&at>=hourAgo) volume++;
+      if(ev.sourceRef&&seen.has(ev.sourceRef)) events.push({recordId:ev.sourceRef, type:ev.eventType, at:ev.createdAt||null});
+    }
+  }catch(e){ /* flares are an enhancement; the dots stand without them */ }
+  if(state.screen!=='floor'||state.floorView!=='orb') return;
+  postOrbData({tenant:state.floorTenant, dots, events, volume});
+}
+function orbPanelHtml(){
+  const frame=state.orbFailed
+    ?`<p class="err">The orb module could not load. The stream below is unchanged.</p>`
+    :`<iframe id="orbFrame" src="${ORB_MODULE_URL}" title="Floor Feed orb, Godot test surface" style="display:block;width:100%;height:440px;border:0;border-radius:16px;background:#04060c"></iframe>`;
+  return `<div class="card">
+    <p class="strong" style="margin:0">Floor Feed orb, Godot test surface</p>
+    <p class="muted" style="margin:6px 0 10px">One dot per lead on the selected board, colored by pipeline state. Fresh floor activity flares its dot; the core brightens with the last hour's event volume.</p>
+    ${frame}
+  </div>`;
+}
+/* Module messages: the boot handshake clears the load timeout
+   and triggers a fresh payload; a dot tap is received and logged
+   only in this phase. Origin is checked exactly; anything else
+   is ignored. */
+window.addEventListener('message',e=>{
+  if(e.origin!==window.location.origin) return;
+  const d=e.data||{};
+  if(d.type==='orb-booted'){
+    state.orbBooted=true;
+    if(orbBootTimer){ clearTimeout(orbBootTimer); orbBootTimer=null; }
+    if(state.screen==='floor'&&state.floorView==='orb') loadOrbData();
+  }
+  if(d.type==='orb-tap'){
+    state.orbLastTap=d.id||null;
+    try{ console.debug('Floor Feed orb: dot tapped', state.orbLastTap); }catch(_){ }
+  }
+});
+document.addEventListener('error',e=>{
+  if(e.target&&e.target.id==='orbFrame'&&state.screen==='floor'&&state.floorView==='orb'&&!state.orbFailed){
+    state.orbFailed=true; render();
+  }
+},true);
 function vFloor(){
   const tenantOpts=`<option value="all"${state.floorTenant==='all'?' selected':''}>All tenants</option>`+(state.tenants||[]).map(t=>`<option value="${esc(t.tenant)}"${state.floorTenant===t.tenant?' selected':''}>${esc(t.name||tenantMeta(t.tenant).name)}</option>`).join('');
   const familyOpts=FLOOR_FAMILY_FILTERS.map(([v,l])=>`<option value="${v}"${state.floorFamily===v?' selected':''}>${l}</option>`).join('');
+  const viewOpts=[['stream','Stream'],['orb','Orb (test)']].map(([v,l])=>`<option value="${v}"${state.floorView===v?' selected':''}>${l}</option>`).join('');
   let body='';
-  if(state.floorErr) body=`<p class="err">${esc(state.floorErr)}</p>`;
+  if(state.floorView==='orb') body=orbPanelHtml();
+  else if(state.floorErr) body=`<p class="err">${esc(state.floorErr)}</p>`;
   else if(state.floorItems==null) body=`<p class="muted">Loading the floor…</p>`;
   else if(!state.floorItems.length) body=`<p class="muted">Nothing on the floor yet for this view. New work appears here as it happens.</p>`;
   else body=state.floorItems.map(ev=>`<div class="card">
@@ -6224,6 +6380,7 @@ function vFloor(){
   <div class="notiffilters">
     <select class="field notifselect" id="floorTenantSel" aria-label="Tenant filter">${tenantOpts}</select>
     <select class="field notifselect" id="floorFamilySel" aria-label="Event family filter">${familyOpts}</select>
+    <select class="field notifselect" id="floorViewSel" aria-label="View">${viewOpts}</select>
   </div>${body}`, cornersLite('choose'));
 }
 
@@ -6531,6 +6688,7 @@ document.addEventListener('change',e=>{
   if(e.target.id==='notifTypeSel'){state.notifType=e.target.value; loadNotifs(false);}
   if(e.target.id==='floorTenantSel'){state.floorTenant=e.target.value; loadFloor();}
   if(e.target.id==='floorFamilySel'){state.floorFamily=e.target.value; loadFloor();}
+  if(e.target.id==='floorViewSel'){state.floorView=e.target.value; if(state.floorView==='orb'){startOrb();} else {stopOrb(); loadFloor();} render();}
   if(e.target.id==='notifViewSel'){state.notifView=e.target.value; loadNotifs(false);}
   if(e.target.id==='feedTypeSel'){closeUndoPanel(); state.feedType=e.target.value; state.feedIndex=0; state.feedExpanded=false; state.feedErr=''; render();}
   if(e.target.id==='feedAreaSel'){closeUndoPanel(); state.feedArea=e.target.value; state.feedIndex=0; state.feedExpanded=false; state.feedErr=''; render();}
