@@ -622,7 +622,7 @@ const state={
   tenant:null,
   user:null,
   tenants:[],
-  chooseType:'all',
+  chooseType:'all', chooseSearch:'', chooseCat:null,
   lastOppView:null,
   lastInsightsView:null,
   lastSearch:'',
@@ -792,7 +792,8 @@ async function bootstrap(){
     if(state.tenants.length===1){ await selectTenant(state.tenants[0].tenant); return; }
     refreshBell();
     state.chooseType='all';
-    go('choose');
+    state.chooseSearch='';
+    enterPicker();
   }catch(e){
     state.busy=false;
     ACCESS_TOKEN=null; DATA=null; state.tenants=[]; state.tenant=null;
@@ -829,7 +830,19 @@ async function showChoose(){
   }catch(e){ /* keep the existing list */ }
   refreshBell();
   state.chooseType='all';
-  go('choose');
+  state.chooseSearch='';
+  enterPicker();
+}
+/* Picker entry (Hayden, 2026-12-10): bootstrap and Switch HQ both
+   land here. The gate admin (an admin role on two or more of the
+   picker's entries) lands on the category gate; everyone else
+   lands on the list exactly as before. The gate's category and
+   search reset on every entry, so neither carries into a later
+   visit. */
+function enterPicker(){
+  state.chooseCat=null;
+  state.chooseSearch='';
+  go(pickerGateAdmin()?'choosegate':'choose');
 }
 const info=()=>DATA[state.tenant];
 const leads=()=> (DATA[state.tenant].leads||[]);
@@ -895,6 +908,11 @@ function go(screen,fromPop){
      to the screen that opened it, so a screen change closes it
      and it can never float over the new screen. */
   if(screen!==prev) state.appStatusOpen=false;
+  /* The picker search is a one-visit tool: entering Choose from
+     another screen always starts with an empty query, even when
+     the route back bypasses showChoose (for example, the panel
+     Back float returning from Notifications). */
+  if(screen==='choose'&&prev!=='choose') state.chooseSearch='';
   if(screen==='login') navStack=[];
   if(!fromPop&&screen!==prev&&!NAV_NO_HISTORY.has(screen)){
     if(navStack[navStack.length-1]!==screen){
@@ -1461,7 +1479,105 @@ function statusText(s){
 function isAdmin(){
   return (state.tenants||[]).some(t=>t.role==='admin');
 }
+function chooseTenantName(t){
+  return t.name||tenantMeta(t.tenant).name;
+}
+function chooseTenantMatches(t){
+  const q=(state.chooseSearch||'').trim().toLowerCase();
+  if(!q) return true;
+  const typeLabel=HQ_TYPE_LABELS[t.type]||'';
+  return [chooseTenantName(t), t.tenant||'', t.type||'', typeLabel]
+    .some(value=>String(value).toLowerCase().includes(q));
+}
+function chooseShownTenants(){
+  return state.tenants.filter(t=>
+    (state.chooseType==='all'||t.type===state.chooseType)&&chooseTenantMatches(t));
+}
+/* One HQ row, shared by the picker list and the gate's category
+   lists, so a category list reads exactly like the picker list it
+   came from. */
+function chooseHqRowsHtml(shown){
+  return shown.map(t=>{
+    const name=chooseTenantName(t);
+    // Meta line: "<Type> · <Status>" when the /api/me entry carries a
+    // type; the status alone when it does not (exactly as before); the
+    // type alone when status is absent.
+    const typeLabel=HQ_TYPE_LABELS[t.type]||'';
+    const st=[typeLabel,statusText(t.status)].filter(Boolean).join(' · ');
+    // The badge exists only for a real count above zero: no badge at
+    // zero, and none when the API did not send a count at all.
+    const badge=(typeof t.newLeads==='number'&&t.newLeads>0)?`<span class="badge">${t.newLeads} new</span>`:'';
+    const meta=(st||badge)?`<span class="hqmeta">${st?`<span class="hqstatus">${esc(st)}</span>`:''}${badge}</span>`:'';
+    return `<button class="bigbtn hqbtn" data-hq="${esc(t.tenant)}"><span class="hqname">${esc(name)}</span>${meta}</button>`;
+  }).join('');
+}
+function chooseHqListHtml(){
+  const shown=chooseShownTenants();
+  if(!shown.length) return '<div class="empty">No HQs match your search.</div>';
+  return chooseHqRowsHtml(shown);
+}
+/* Typing in the picker search updates ONLY this list region. The
+   search input itself is deliberately not rebuilt, so its DOM
+   element, focus, and caret stay exactly where the user left them.
+   The region carries the same id on the plain picker and on the
+   gate's Search All list, so this one typing path drives both:
+   with a gate category chosen it re-renders the category list,
+   otherwise the picker list. */
+function updateChooseList(){
+  const list=$('chooseHqList');
+  if(list) list.innerHTML=state.chooseCat?chooseCatListHtml():chooseHqListHtml();
+}
+/* TerritoryHQ seat of record (Hayden, 2026-12-10): the partner
+   tenant whose console IS the TerritoryHQ seat. The scoped config
+   (production/config/tenants.json) carries no territory kind: the
+   seat's entry there is type 'partner', like the other partner
+   seats, told apart only by its territory sync keys, which the
+   shell never sees; the /api/me entries carry only the tenant
+   type. So the gate names the seat by slug here. If a second
+   territory seat is ever provisioned, it joins this constant the
+   day its config lands. */
+const TERRITORY_SEAT_SLUG='tyler';
+/* Admin gate (Hayden, 2026-12-10): an identity holding an admin
+   role on two or more of the picker's entries is an admin across
+   the HQ set (in practice Hayden). His picker lands on the gate
+   below instead of the raw list. A partner who is admin of only
+   their own HQ holds one admin entry, and every client, operator,
+   and viewer session holds none: no gate, the picker exactly as
+   it was. */
+function pickerGateAdmin(){
+  return (state.tenants||[]).filter(t=>t.role==='admin').length>=2;
+}
+/* The gate's category membership over the /api/me entries:
+   OppHQs are the opportunity tenants; PartnerHQs are the partner
+   tenants except the territory seat; TerritoryHQs are the
+   territory seat alone; 'all' (Search All) is the whole list. */
+function chooseCatEntries(cat){
+  const ts=state.tenants||[];
+  if(cat==='opportunity') return ts.filter(t=>t.type==='opportunity');
+  if(cat==='partner') return ts.filter(t=>t.type==='partner'&&t.tenant!==TERRITORY_SEAT_SLUG);
+  if(cat==='territory') return ts.filter(t=>t.tenant===TERRITORY_SEAT_SLUG);
+  return ts;
+}
+/* The gate screen (Hayden, 2026-12-10): the admin's picker
+   landing. Four category buttons, then the Floor Feed entry
+   (it lives on the picker, and the gate is the picker landing
+   now; same admin rendering rule as the list) and Log out. */
+function vChooseGate(){
+  const floorBtn=isAdmin()?`<div class="stack"><button class="bigbtn" id="floorFeedBtn">Floor Feed</button></div>`:'';
+  panel(`<h1 class="title">Choose your HQ</h1>
+  <div class="stack">
+    <button class="bigbtn" data-gatecat="opportunity">OppHQs</button>
+    <button class="bigbtn" data-gatecat="partner">PartnerHQs</button>
+    <button class="bigbtn" data-gatecat="territory">TerritoryHQs</button>
+    <button class="bigbtn" data-gatecat="all">Search All</button>
+  </div>${floorBtn}
+  <button class="quiet" id="logoutBtn">Log out</button>`, null, true);
+}
 function vChoose(){
+  /* Admin gate flow (Hayden, 2026-12-10): with a gate category
+     chosen, the list is the gate's, rendered by vChooseList. The
+     type-dropdown flow below is the non-gate picker, unchanged. */
+  if(state.chooseCat) return vChooseList();
   /* Type filter (Hayden, 2026-12-03): when the user's HQs span more
      than one known type, a dropdown under the title filters the list
      to one type. It is a <select>, not a chip row, per the canonical
@@ -1475,23 +1591,44 @@ function vChoose(){
   const presentTypes=[...new Set(state.tenants.map(t=>t.type).filter(t=>HQ_TYPE_LABELS[t]))];
   if(state.chooseType!=='all'&&!presentTypes.includes(state.chooseType)) state.chooseType='all';
   const typeFilter=presentTypes.length>1?`<select class="field" id="chooseTypeSel" aria-label="HQ type filter"><option value="all"${state.chooseType==='all'?' selected':''}>All types</option>${presentTypes.map(t=>`<option value="${t}"${state.chooseType===t?' selected':''}>${HQ_TYPE_LABELS[t]}</option>`).join('')}</select>`:'';
-  const shown=state.chooseType==='all'?state.tenants:state.tenants.filter(t=>t.type===state.chooseType);
-  const hqs=shown.map(t=>{
-    const name=t.name||tenantMeta(t.tenant).name;
-    // Meta line: "<Type> · <Status>" when the /api/me entry carries a
-    // type; the status alone when it does not (exactly as before); the
-    // type alone when status is absent.
-    const typeLabel=HQ_TYPE_LABELS[t.type]||'';
-    const st=[typeLabel,statusText(t.status)].filter(Boolean).join(' · ');
-    // The badge exists only for a real count above zero: no badge at
-    // zero, and none when the API did not send a count at all.
-    const badge=(typeof t.newLeads==='number'&&t.newLeads>0)?`<span class="badge">${t.newLeads} new</span>`:'';
-    const meta=(st||badge)?`<span class="hqmeta">${st?`<span class="hqstatus">${esc(st)}</span>`:''}${badge}</span>`:'';
-    return `<button class="bigbtn hqbtn" data-hq="${esc(t.tenant)}"><span class="hqname">${esc(name)}</span>${meta}</button>`;
-  }).join('');
+  /* Picker search (Hayden, 2026-12-10): a state-backed text field
+     under the title. It composes with the type dropdown: an HQ must
+     pass both filters to appear. Demo mode never reaches this
+     signed-in picker search. */
+  const search=state.demoMode?'':`<input class="field" id="chooseSearchInput" type="text" placeholder="Search HQs" aria-label="Search HQs" value="${esc(state.chooseSearch||'')}">`;
   const floorBtn=isAdmin()?`<div class="stack"><button class="bigbtn" id="floorFeedBtn">Floor Feed</button></div>`:'';
-  panel(`<h1 class="title">Choose your HQ</h1>${typeFilter}<div class="stack">${hqs}</div>${floorBtn}
+  panel(`<h1 class="title">Choose your HQ</h1>${search}${typeFilter}<div class="stack" id="chooseHqList">${chooseHqListHtml()}</div>${floorBtn}
   <button class="quiet" id="logoutBtn">Log out</button>`, null, true);
+}
+/* The gate category list's entries (Hayden, 2026-12-10): the
+   chosen category's set from chooseCatEntries, with Search All
+   composing the one picker search over it: its category is 'all',
+   so the query filters the whole scoped list through the same
+   chooseTenantMatches the plain picker uses. The other categories
+   carry no search field and are never query-filtered. */
+function chooseCatShownTenants(){
+  const shown=chooseCatEntries(state.chooseCat);
+  return state.chooseCat==='all'?shown.filter(chooseTenantMatches):shown;
+}
+/* A gate category list's rows: the picker's own row rendering
+   (chooseHqRowsHtml) over the category set. An empty Search All
+   result reads the picker's one honest empty line; an empty
+   category (it carries no search) reads as an empty list. */
+function chooseCatListHtml(){
+  const shown=chooseCatShownTenants();
+  if(!shown.length) return state.chooseCat==='all'?'<div class="empty">No HQs match your search.</div>':'';
+  return chooseHqRowsHtml(shown);
+}
+/* A gate category list (Hayden, 2026-12-10): no type dropdown
+   here, the gate replaced it. Search All carries the picker
+   search field above its list, in the same list region
+   (id chooseHqList) the plain picker uses, so the one typing
+   path (updateChooseList) drives both lists. Back returns to
+   the gate. */
+function vChooseList(){
+  const search=state.chooseCat==='all'?`<input class="field" id="chooseSearchInput" type="text" placeholder="Search HQs" aria-label="Search HQs" value="${esc(state.chooseSearch||'')}">`:'';
+  panel(`<h1 class="title">Choose your HQ</h1>${search}<div class="stack" id="chooseHqList">${chooseCatListHtml()}</div>
+  <button class="quiet" id="gateBackBtn">← Back</button>`, null, true);
 }
 function vHome(){
   const v=info();
@@ -5322,7 +5459,19 @@ function render(){
   if(state.screen!=='feed') stopFeedChrome();
   if(state.screen!=='engine') stopEnginePoll();
   if(state.screen!=='floor') stopOrb();
-  ({login:vLogin,create:vCreate,forgot:vForgot,setpassword:vSetPassword,choose:vChoose,home:vHome,opps:vOpps,feed:vFeed,list:vList,detail:vDetail,insights:vInsights,help:vHelp,search:vSearch,lists:vLists,listdetail:vListDetail,listrun:vListRun,notifs:vNotifs,floor:vFloor,engine:vEngine,territory:vTerritory,tdetail:vTerritoryDetail,candidates:vCandidates,territorymap:vTerritoryMap,discovery:vDiscovery,demoleads:vDemoLeads,handoffs:vHandoffs,queue:vQueue,qdetail:vQueueDetail,calibration:vCalibration,ledger:vLedger,reference:vReference,assets:vAssets,gatorleads:vGatorLeads,pmlleads:vPmlLeads,assetfoundry:vAssetFoundry,clients:vMichaelClients,inventory:vInventory,pinsights:vPartnerInsights,affiliates:vAffiliates,pprofile:vPartnerProfile,pengine:vPartnerEngine,pshell:vPartnerShell,invchoose:vInvChoose,invmenu:vInvMenu,invfeed:vInvFeed,more:vMore,opphub:vOppHub,auctionshub:vAuctionsHub,newterritory:vNewTerritory,liveopps:vLiveOpps,manageopps:vManageOpps,seatinventory:vSeatInventory,plists:vPartnerLists,plistdetail:vPartnerListDetail,batchselect:vBatchSelect,parchived:vPartnerArchived,newauction:vNewAuction,manageauctions:vManageAuctions,bidder:vBidder,loading:vLoading,error:vError}[state.screen]||vLogin)();
+  /* A full render rebuilds the panel. If it interrupts typing in
+     the picker search (for example, refreshed picker data), keep
+     the query in state above and restore the new input's focus and
+     caret here. Ordinary typing does not come through this path:
+     its handler updates only the HQ list region. */
+  const active=document.activeElement;
+  const pickerSearchFocus=state.screen==='choose'&&active?.id==='chooseSearchInput'
+    ? {start:active.selectionStart, end:active.selectionEnd}:null;
+  ({login:vLogin,create:vCreate,forgot:vForgot,setpassword:vSetPassword,choose:vChoose,choosegate:vChooseGate,home:vHome,opps:vOpps,feed:vFeed,list:vList,detail:vDetail,insights:vInsights,help:vHelp,search:vSearch,lists:vLists,listdetail:vListDetail,listrun:vListRun,notifs:vNotifs,floor:vFloor,engine:vEngine,territory:vTerritory,tdetail:vTerritoryDetail,candidates:vCandidates,territorymap:vTerritoryMap,discovery:vDiscovery,demoleads:vDemoLeads,handoffs:vHandoffs,queue:vQueue,qdetail:vQueueDetail,calibration:vCalibration,ledger:vLedger,reference:vReference,assets:vAssets,gatorleads:vGatorLeads,pmlleads:vPmlLeads,assetfoundry:vAssetFoundry,clients:vMichaelClients,inventory:vInventory,pinsights:vPartnerInsights,affiliates:vAffiliates,pprofile:vPartnerProfile,pengine:vPartnerEngine,pshell:vPartnerShell,invchoose:vInvChoose,invmenu:vInvMenu,invfeed:vInvFeed,more:vMore,opphub:vOppHub,auctionshub:vAuctionsHub,newterritory:vNewTerritory,liveopps:vLiveOpps,manageopps:vManageOpps,seatinventory:vSeatInventory,plists:vPartnerLists,plistdetail:vPartnerListDetail,batchselect:vBatchSelect,parchived:vPartnerArchived,newauction:vNewAuction,manageauctions:vManageAuctions,bidder:vBidder,loading:vLoading,error:vError}[state.screen]||vLogin)();
+  if(pickerSearchFocus){
+    const input=$('chooseSearchInput');
+    if(input){ input.focus(); input.setSelectionRange(pickerSearchFocus.start, pickerSearchFocus.end); }
+  }
   tickCountdowns();
 }
 
@@ -5554,6 +5703,8 @@ document.addEventListener('click',e=>{
   if(b.id==='retryBtn'){state.fatalErr=''; go('login'); return}
   if(b.id==='logoutBtn'){attemptLogout(); return}
   if(b.id==='floorFeedBtn'){openFloorFeed(); return}
+  if(b.dataset.gatecat){ state.chooseCat=b.dataset.gatecat; state.chooseSearch=''; go('choose'); return }
+  if(b.id==='gateBackBtn'){ state.chooseCat=null; state.chooseSearch=''; go('choosegate'); return }
   if(b.dataset.panelback) return go(b.dataset.panelback);
   if(b.dataset.back) return go(b.dataset.back);
   if(b.dataset.hq){selectTenant(b.dataset.hq); return}
@@ -6681,6 +6832,7 @@ function exitDemo(){
   go('login');
 }
 document.addEventListener('input',e=>{
+  if(e.target.id==='chooseSearchInput'){state.chooseSearch=e.target.value; updateChooseList();}
   if(e.target.id==='searchInput'){state.lastSearch=e.target.value; render(); const si=$('searchInput'); if(si){si.focus(); si.setSelectionRange(si.value.length,si.value.length)}}
 });
 document.addEventListener('change',e=>{
