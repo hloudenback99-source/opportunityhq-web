@@ -1950,19 +1950,74 @@ async function submitSeatStatus(itemId, status){
    it, a phone route shows the number and calls it, a profile
    route opens it. Values display under their actions, as on
    the lead detail (2026-12-08). */
-function openSeatContact(itemId){
-  const it=(seatLeads()||[]).find(x=>x.id===itemId); if(!it) return;
-  const bag={...(it.evidence||{}), ...(it.contact||{})};
-  const keys=Object.keys(bag).filter(k=>/email|phone|profile|facebook|linkedin/i.test(k)&&typeof bag[k]==='string'&&bag[k].trim());
-  const btns=keys.length?keys.map(k=>{
-    const val=bag[k].trim();
-    const href=/email/i.test(k)?('mailto:'+val):/phone/i.test(k)?('tel:'+val.replace(/[^+\d]/g,'')):val;
-    const label=/email/i.test(k)?'Email':/phone/i.test(k)?'Call':'Open profile';
-    return `<a class="bigbtn" href="${esc(href)}"${/^https?:/i.test(href)?' target="_blank" rel="noopener"':''}>${esc(label)}</a><div class="contactval">${esc(val)}</div>`;
-  }).join(''):'<div class="empty">No contact yet.</div>';
+function partnerContactRoutes(it){
+  const bag={...((it&&it.evidence)||{}), ...((it&&it.contact)||{})};
+  return Object.keys(bag)
+    .filter(k=>/email|phone|profile|facebook|linkedin/i.test(k)&&typeof bag[k]==='string'&&bag[k].trim())
+    .map(k=>{
+      const val=bag[k].trim();
+      const href=/email/i.test(k)?('mailto:'+val):/phone/i.test(k)?('tel:'+val.replace(/[^+\d]/g,'')):val;
+      const label=/email/i.test(k)?'Email':/phone/i.test(k)?'Call':'Open profile';
+      return {key:k, value:val, href, label};
+    });
+}
+function partnerContactPopup(it){
+  const routes=partnerContactRoutes(it);
+  const btns=routes.length?routes.map(r=>`<a class="bigbtn" href="${esc(r.href)}"${/^https?:/i.test(r.href)?' target="_blank" rel="noopener"':''}>${esc(r.label)}</a><div class="contactval">${esc(r.value)}</div>`).join(''):'<div class="empty">No contact yet.</div>';
   $('popupRoot').innerHTML=`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Contact">
     <button class="xbtn" id="popupX" aria-label="Close">✕</button>
     <h2>Contact</h2><div class="stack">${btns}</div><button class="bigbtn" id="popupBack" style="margin-top:14px">← Back</button><div class="toast" id="toast"></div></div></div>`;
+}
+function openSeatContact(itemId){
+  const it=(seatLeads()||[]).find(x=>x.id===itemId); if(!it) return;
+  partnerContactPopup(it);
+}
+/* Approved-card actions (Hayden, 2026-12-09): every Approved
+   partner card carries Contact and More info. Contact rides
+   the partner contact popup above and renders only when the
+   record carries a contact value (no dead buttons); More info
+   always renders and opens the item detail popup below. The
+   one builder serves every decide-mode browser row, so the
+   Approved lists agree wherever they render. */
+function approvedItemActs(it){
+  return `${partnerContactRoutes(it).length?`<button class="feedbtn primary" data-pcontact="${esc(it.id)}">Contact</button>`:''}<button class="feedbtn" data-pdetail="${esc(it.id)}">More info</button>`;
+}
+function partnerItemById(itemId){
+  for(const kind of Object.keys(state.pipe||{})){
+    const items=state.pipe[kind]&&state.pipe[kind].items;
+    if(Array.isArray(items)){ const hit=items.find(x=>x.id===itemId); if(hit) return hit; }
+  }
+  return null;
+}
+function openInvContact(itemId){
+  const it=partnerItemById(itemId); if(!it) return;
+  partnerContactPopup(it);
+}
+/* The partner item detail (2026-12-09): pipeline items have no
+   detail screen of their own, so More info renders the item's
+   full record in the popup idiom the contact popup uses — the
+   stage and next step, the contact values, and every evidence
+   field the read model carries, in the shared evRow rows. */
+function evKeyLabel(k){
+  const s=String(k).replace(/([a-z0-9])([A-Z])/g,'$1 $2').replace(/[_-]+/g,' ');
+  return s.charAt(0).toUpperCase()+s.slice(1);
+}
+function openInvDetail(itemId){
+  const it=partnerItemById(itemId); if(!it) return;
+  const ev=it.evidence||{};
+  const owner=it.nextActionOwner==='partner'?'You':it.nextActionOwner==='haydenworks'?'HaydenWorks':it.nextActionOwner;
+  const rows=[
+    evRow('Status', it.stage),
+    evRow('Next step', it.nextAction),
+    evRow('Next step owner', owner),
+    ...partnerContactRoutes(it).map(r=>evRow(r.label==='Call'?'Phone':r.label, r.value)),
+    ...Object.entries(ev)
+      .filter(([k,v])=>k!=='lane'&&v!=null&&v!==''&&!(Array.isArray(v)&&!v.length))
+      .map(([k,v])=>evRow(evKeyLabel(k), Array.isArray(v)?v.join(', '):v)),
+  ].join('');
+  $('popupRoot').innerHTML=`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Lead details">
+    <button class="xbtn" id="popupX" aria-label="Close">✕</button>
+    <h2>${esc(it.title)}</h2><div class="rows">${rows||'<div class="empty">No further detail recorded.</div>'}</div><button class="bigbtn" id="popupBack" style="margin-top:14px">← Back</button><div class="toast" id="toast"></div></div></div>`;
 }
 /* Archived (2026-12-09): Tyler's archived seat leads,
    separated by territory — one section per territory, with
@@ -2638,7 +2693,7 @@ function invRowHtml(it){
   const acts=(g==='working'
     ? `<button class="feedbtn primary" data-pdecide="approve" data-pitem="${esc(it.id)}">Approve</button><button class="feedbtn" data-pdecide="archive" data-pitem="${esc(it.id)}">Archive</button>`
     : g==='approved'
-    ? `<button class="feedbtn" data-pdecide="archive" data-pitem="${esc(it.id)}">Archive</button><button class="feedbtn" data-pdecide="reopen" data-pitem="${esc(it.id)}">Move back</button>`
+    ? `${approvedItemActs(it)}<button class="feedbtn" data-pdecide="archive" data-pitem="${esc(it.id)}">Archive</button><button class="feedbtn" data-pdecide="reopen" data-pitem="${esc(it.id)}">Move back</button>`
     : `<button class="feedbtn" data-pdecide="reopen" data-pitem="${esc(it.id)}">Move back</button>`)+saveBtn;
   return `<div class="row leadbtn"><span class="lt">${esc(it.title)}</span>${meta?`<span class="lm">${esc(meta)}</span>`:''}<span class="invacts">${acts}</span></div>`;
 }
@@ -3632,10 +3687,10 @@ async function submitCountyPick(){
     render();
   }
 }
-function leadCardHtml(it){
+function leadCardHtml(it, acts=''){
   const owner=it.nextActionOwner==='partner'?'You':it.nextActionOwner==='haydenworks'?'HaydenWorks':'';
   const meta=[it.nextAction?('Next: '+it.nextAction):'', owner].filter(Boolean).join(' · ');
-  return `<div class="row leadbtn"><span class="lt">${esc(it.title)}</span>${meta?`<span class="lm">${esc(meta)}</span>`:''}<button class="feedbtn" data-materials="${esc(it.stage||'')}">Materials</button></div>`;
+  return `<div class="row leadbtn"><span class="lt">${esc(it.title)}</span>${meta?`<span class="lm">${esc(meta)}</span>`:''}${acts}<button class="feedbtn" data-materials="${esc(it.stage||'')}">Materials</button></div>`;
 }
 function vDemoLeads(){
   const pick=countyPick();
@@ -3881,7 +3936,7 @@ function invListHtml(items,emptyAll,noun){
   const opts=INV_GROUPS.map(([k,l])=>`<option value="${k}"${g===k?' selected':''}>${l} (${counts[k]})</option>`).join('');
   const shown=items.filter(it=>invGroupOf(it)===g);
   const emptyGroup={working:`No ${noun} in the working list yet.`,approved:`No approved ${noun} yet.`,archived:`No archived ${noun} yet.`}[g];
-  const rows=shown.length?`<div class="rows">${shown.map(leadCardHtml).join('')}</div>`:`<div class="empty">${emptyGroup}</div>`;
+  const rows=shown.length?`<div class="rows">${shown.map(it=>leadCardHtml(it, g==='approved'?approvedItemActs(it):'')).join('')}</div>`:`<div class="empty">${emptyGroup}</div>`;
   return `<div class="notiffilters"><select class="field notifselect" id="invGroupSel" aria-label="Lead group">${opts}</select></div>
   ${rows}`;
 }
@@ -4224,10 +4279,18 @@ function vList(){
   const rich=state.oppView==='approved'||state.oppView==='archives';
   const items=ls.length? ls.map(l=>{
     const amt=rich?amountText(l.amount):'';
+    const meta=`${esc(l.area)} · ${typeLabel(l)} · ${esc(statusLabel(l.status))}${amt?' · '+esc(amt):''}${rich?' · '+esc(postedLabel(l)):''}${l.pendingSync?' · Saving':''}`;
+    /* Approved and Archives rows (Hayden, 2026-12-09): each
+       card carries Contact and More info. Contact rides the
+       existing contact popup (data-lcontact sets the selection
+       and calls openContact); More info rides the same
+       data-lead path the row itself used, into the lead
+       detail. The other list views keep the plain row. */
+    if(rich) return `<div class="row leadbtn"><span class="lt">${esc(l.title)}</span><span class="lm">${meta}</span><span class="invacts"><button class="feedbtn primary" data-lcontact="${esc(l.id)}">Contact</button><button class="feedbtn" data-lead="${esc(l.id)}">More info</button></span></div>`;
     return `
     <button class="row leadbtn" data-lead="${esc(l.id)}">
       <span class="lt">${esc(l.title)}</span>
-      <span class="lm">${esc(l.area)} · ${typeLabel(l)} · ${esc(statusLabel(l.status))}${amt?' · '+esc(amt):''}${rich?' · '+esc(postedLabel(l)):''}${l.pendingSync?' · Saving':''}</span>
+      <span class="lm">${meta}</span>
     </button>`;}).join('') : `<div class="empty">Nothing here yet.</div>`;
   panel(`<h1 class="title">${title}</h1><div class="rows">${items}</div>`, corners('opps'), true);
 }
@@ -5382,6 +5445,8 @@ document.addEventListener('click',e=>{
      saved lists, Tyler's Start tree, auctions, and the bidder
      page. */
   if(b.dataset.psave){ openPartnerListPicker(b.dataset.psave); return }
+  if(b.dataset.pcontact){ openInvContact(b.dataset.pcontact); return }
+  if(b.dataset.pdetail){ openInvDetail(b.dataset.pdetail); return }
   if(b.dataset.ppickList){ ppickList(b.dataset.ppickList); return }
   if(b.id==='createPListAddBtn'){ createPListAndAdd(); return }
   if(b.dataset.navscreen){ state.batchSel=[]; state.batchItems={}; if(state.plists===null||state.plistsTenant!==state.tenant){ loadPartnerLists().then(()=>{ if(state.screen==='batchselect') render(); }); } return go(b.dataset.navscreen); }
@@ -5446,6 +5511,7 @@ document.addEventListener('click',e=>{
   if(b.id==='feedCollapseBtn'){state.feedExpanded=false; render(); return}
   if(b.id==='feedContactBtn'){const fl=feedCurrent(); if(fl){state.selected=fl.id; openContact();} return}
   if(b.dataset.county){state.oppView='county'; state.county=b.dataset.county; return go('list')}
+  if(b.dataset.lcontact){state.selected=b.dataset.lcontact; openContact(); return}
   if(b.dataset.lead){state.selected=b.dataset.lead; state.detailBack=state.screen==='feed'?'feed':'list'; return go('detail')}
   if(b.dataset.insight){state.lastInsightsView=b.dataset.insight; return go('insights')}
   if(b.dataset.status){setStatus(b.dataset.status); return}
