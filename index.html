@@ -642,7 +642,7 @@ const state={
   pfeedLane:null, pfeedGroup:'working', pfeedIndex:0, pfeedView:'cards', pfeedErr:'', pfeedBusy:false, pfeedSwipeAt:0, pfeedUndo:null,
   ntIndex:0, ntSwipeAt:0, loTerritory:'', loIndustry:'', loIndex:0, loErr:'', loSwipeAt:0,
   plists:null, plistsTenant:null, plistId:null, plistItems:null, plistManage:false, peditListId:null, pconfirmDeleteListId:null, ppicker:null,
-  batchSel:[], batchItems:{}, seatOpenKey:null, pauctions:null, pauctionsTenant:null, bidsOpenId:null, endConfirmId:null,
+  batchSel:[], batchItems:{}, seatOpenKey:null, pauctions:null,pauctionsErr:'', pauctionsTenant:null, bidsOpenId:null, endConfirmId:null,
   naTerritory:'', naIndustry:'', naErr:'', naMsg:'',
   bidderId:null, bidder:null, bidderErr:'', bidderMsg:'', bidderBusy:false,
   engineFor:undefined, engineMap:null,
@@ -2041,6 +2041,10 @@ function vSeatInventory(){
     panel(`<h1 class="title">Inventory</h1><div class="empty">Loading.</div>`, corners('opphub'), true);
     return;
   }
+  if(state.pauctionsErr){
+    panel(`<h1 class="title">Inventory</h1><div class="empty">${esc(state.pauctionsErr)}</div>`, corners('opphub'), true);
+    return;
+  }
   const cards=seatInventoryCards();
   if(!cards.length){
     panel(`<h1 class="title">Inventory</h1><div class="empty">No territory inventory yet. Cards appear here as territories and industries are recorded.</div>`, corners('opphub'), true);
@@ -2085,11 +2089,24 @@ function vSeatInventory(){
 async function loadPartnerAuctions(force){
   if(!state.tenant) return;
   if(!force&&state.pauctions&&state.pauctionsTenant===state.tenant) return;
+  state.pauctionsErr='';
   try{
     const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/auctions?tenant='+encodeURIComponent(state.tenant));
     state.pauctions=r.auctions||[];
     state.pauctionsTenant=state.tenant;
-  }catch(e){ if(state.pauctions===null) state.pauctions=[]; }
+  }catch(e){
+    state.pauctionsErr=(e&&e.status===501)?'Auctions are not connected yet.':'Auctions could not be loaded. Try again.';
+    if(state.pauctions===null) state.pauctions=[];
+  }
+  /* The screens that read this store (Manage Auctions, Seat
+     Inventory, New Auction) render once at navigation with the
+     store still null, which is their Loading state; this loader
+     settles them when the read lands, on success and on failure
+     alike, the loadTerritoryMap pattern. Without the settle the
+     Loading state never clears (live defect, 2026-12-09: both
+     screens hung indefinitely on the migrated Escambia record,
+     whose read itself was sound). */
+  if(['manageauctions','seatinventory','newauction'].includes(state.screen)) render();
 }
 function bidderLink(publicId){
   return window.location.origin+window.location.pathname+'?auction='+encodeURIComponent(publicId);
@@ -2199,6 +2216,10 @@ function vManageAuctions(){
   const auctions=state.pauctions;
   if(auctions===null){
     panel(`<h1 class="title">Manage Auctions</h1><div class="empty">Loading.</div>`, corners('auctionshub'), true);
+    return;
+  }
+  if(state.pauctionsErr){
+    panel(`<h1 class="title">Manage Auctions</h1><div class="empty">${esc(state.pauctionsErr)}</div>`, corners('auctionshub'), true);
     return;
   }
   const terrs=seatTerritories();
@@ -4064,7 +4085,7 @@ function openPartnerItem(key){
   if(item.screen==='auctionshub'){ state.pauctions=null; loadPartnerAuctions(); return go('auctionshub'); }
   if(item.screen==='liveopps'){ state.loIndex=0; loadPipelineKind('sales_candidate'); return go('liveopps'); }
   if(item.screen==='manageopps') return go('manageopps');
-  if(item.screen==='seatinventory'){ loadPipelineKind('sales_candidate'); state.pauctions=null; loadPartnerAuctions(); return go('seatinventory'); }
+  if(item.screen==='seatinventory'){ loadPipelineKind('sales_candidate').then(()=>{ if(state.screen==='seatinventory') render(); }); state.pauctions=null; loadPartnerAuctions(); return go('seatinventory'); }
   if(item.screen==='plists'){ state.plistManage=false; state.peditListId=null; state.pconfirmDeleteListId=null; loadPartnerLists().then(()=>{ if(state.screen==='plists') render(); }); return go('plists'); }
   if(item.screen==='parchived'){ loadPipelineKind('sales_candidate'); return go('parchived'); }
   if(item.screen==='newauction'){ state.naErr=''; state.naMsg=''; loadPipelineKind('sales_candidate'); state.pauctions=null; loadPartnerAuctions(); return go('newauction'); }
