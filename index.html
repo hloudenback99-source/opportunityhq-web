@@ -417,6 +417,80 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
 .orbhover .oh-s{color:var(--muted); font-size:12px; margin-top:2px}
 .orbhover.touch{pointer-events:auto; cursor:pointer}
 .orbmini{display:block; margin:10px auto 4px}
+/* Picker clearance (defect fix, Hayden, 2026-12-10): on the
+   picker screens (the gate, the plain list, a gate category
+   list) the trailing controls are full-width buttons (the Floor
+   Feed button; Log out, whose .quiet box is block and so spans
+   the content width) at the panel's foot. The fixed float stack
+   at the viewport's bottom right (the App Status cluster at
+   bottom:16 and the Concierge float riding above it at
+   bottom:84, its top edge about 129px up; 112px on the phone
+   tier) can rest ON those buttons whenever the panel's foot
+   lands in the floats' band: the picker panel is short, so on
+   short or narrow viewports it often cannot scroll its last
+   controls clear (when the panel fits the viewport there is no
+   scroll at all, and centering parks the foot where it lands;
+   the panel's own hover animation then moves it in and out of
+   the band, which is why the overlap came and went). The
+   panel's standing 48px bottom padding was calibrated against
+   the cluster alone (visual fix pass D3), not the full stack.
+   The picker panels therefore carry 140px of bottom padding:
+   more than the whole stack's height, so the last control's
+   bottom edge always rests above the Concierge's top edge, at
+   rest, mid-animation, and at full scroll, on every tier. */
+.panel.panel-picker{padding-bottom:140px}
+/* Floor Feed orb dashboard (layout ruling, Hayden, 2026-12-10):
+   the Orb view is the full dashboard, not a card on the Floor
+   Feed screen. The panel sheds its card chrome (no background,
+   border, shadow, or padding, and no hover bob: the field must
+   sit still under the pointer) and widens to the dashboard
+   measure; inside it the field fills the panel edge to edge
+   and the controls ride the field. */
+.panel.panel-dash{width:min(1180px,100%); padding:0; background:none; border:0; box-shadow:none; backdrop-filter:none}
+.panel.enter.panel-dash{animation:rise .38s ease both}
+.orbdash{position:relative; height:calc(100dvh - 44px); min-height:520px; border-radius:14px; overflow:hidden; background:#04060c}
+.orbdash #orbStage{position:absolute; inset:0}
+.orbdash .orbcanvas{position:absolute; inset:0; width:100%; height:100%; border-radius:0}
+.orbdash .err{margin:16px}
+.orbdash-top{position:absolute; top:12px; left:12px; right:12px; z-index:6; display:flex; align-items:center; gap:8px; pointer-events:none}
+.orbdash-top>*{pointer-events:auto}
+.orbdash-title{margin:0 auto 0 4px; font-size:19px; font-weight:760; letter-spacing:-.3px; text-shadow:0 1px 10px rgba(0,0,0,.7)}
+.orbdash-top select.field{background:rgba(12,22,38,.88)}
+/* The stream tab: a slim tab docked on the field's left edge.
+   The stream itself is an overlay panel sliding in from the
+   left over the live field; the canvas box never changes size,
+   so the field does not re-layout under it (the shell still
+   calls the library's resize on the toggle, which re-reads the
+   unchanged box). */
+.orbtab{
+  position:absolute; left:0; top:50%; transform:translateY(-50%); z-index:6;
+  writing-mode:vertical-rl; padding:16px 9px; border-radius:0 12px 12px 0;
+  background:linear-gradient(180deg,var(--btn2),var(--btn)); color:var(--ink);
+  border:1px solid var(--line); border-left:0;
+  font-size:14px; font-weight:700; letter-spacing:.8px; cursor:pointer;
+  box-shadow:0 10px 26px rgba(0,0,0,.4);
+}
+.orbstream{
+  position:absolute; left:0; top:0; bottom:0; z-index:7; width:min(400px,86%);
+  display:flex; flex-direction:column;
+  background:rgba(10,17,30,.97); border-right:1px solid var(--line);
+  transform:translateX(-105%); visibility:hidden;
+  transition:transform .28s ease, visibility 0s linear .28s;
+}
+.orbstream.open{transform:translateX(0); visibility:visible; transition:transform .28s ease}
+.orbstream-head{display:flex; align-items:center; gap:8px; padding:12px 12px 10px; border-bottom:1px solid var(--line)}
+.orbstream-head .strong{margin-right:auto; font-size:16px}
+.orbstream-x{display:inline-block; margin:0; padding:6px 10px; font-size:15px; text-decoration:none}
+.orbstream-body{flex:1 1 auto; min-height:0; overflow-y:auto; padding:12px}
+.orbstream-body .card{margin-bottom:12px}
+.orbdash-cap{
+  position:absolute; left:50%; bottom:12px; transform:translateX(-50%); z-index:5;
+  width:min(560px,calc(100% - 190px)); text-align:center; pointer-events:none;
+  text-shadow:0 1px 8px rgba(0,0,0,.8);
+}
+@media (prefers-reduced-motion: reduce){
+  .orbstream{transition:none}
+}
 .feedpos{text-align:center; color:var(--muted); font-size:15px; font-weight:650; margin-bottom:12px}
 .feedcard{
   background:rgba(22,35,58,.55); border:1px solid var(--line); border-radius:14px;
@@ -643,6 +717,17 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
      scrollable, instead of a near-full-width card laid over
      the feed title and filter row. */
   .undopanel{top:auto; bottom:84px; right:16px; width:auto; max-height:calc(100dvh - 180px); overflow-y:auto}
+  /* Orb dashboard, phone tier: the field fills the smaller
+     view (the body padding is 14px here), the stream tab is a
+     left-edge chip at the standard float padding, clear of the
+     bottom-left Back float and the bottom-right cluster, and
+     the expanded stream takes most of the width. The caption
+     lifts above the float stack instead of hiding behind it. */
+  .orbdash{height:calc(100dvh - 28px); min-height:440px}
+  .orbtab{padding:10px 7px; font-size:13px}
+  .orbstream{width:88%}
+  .orbdash-cap{bottom:118px; width:calc(100% - 120px)}
+  .orbdash-top{flex-wrap:wrap}
 }
 </style>
 </head>
@@ -700,7 +785,7 @@ const state={
   detailList:null, detailItems:[],
   runList:null, runItems:[], runIndex:0, runDoneCount:0, runSkipCount:0, runBusy:false, runErr:'', runMsg:'',
   notifItems:null, notifUnread:0, notifTenant:'all', notifType:'all', notifView:'active',
-  floorItems:null, floorTenant:'all', floorFamily:'all', floorErr:'',
+  floorItems:null, floorTenant:'all', floorFamily:'all', floorErr:'', floorStreamOpen:false,
   floorView:'stream', orbFailed:false, orbLastTap:null, orbRecords:{}, orbHoverId:null, orbHoverTouch:false,
   notifFrom:'choose', notifFetchedUnread:null, confirmReportId:null,
   pfeedLane:null, pfeedGroup:'working', pfeedIndex:0, pfeedView:'cards', pfeedErr:'', pfeedBusy:false, pfeedSwipeAt:0, pfeedUndo:null, pfeedExpanded:false,
@@ -1009,6 +1094,14 @@ window.addEventListener('popstate',()=>{
    cut pass, 2026-12-03. Help lives on HQ Home and in the
    Concierge, and the badge only restated them.) */
 let panelBackTarget=null;
+/* A view can also ask panel() for one extra class on the panel
+   element itself (the picker's clearance modifier, the Floor
+   Feed orb's dashboard modifier). Same consume pattern as the
+   back target: the view sets it immediately before its panel()
+   call, panel() applies and clears it, and bare() clears it
+   too, so a modifier can never leak onto a later screen. */
+let panelClassNext='';
+function panelClass(cls){ panelClassNext=cls||''; return ''; }
 function corners(backTarget){
   panelBackTarget=backTarget||null;
   return '';
@@ -1024,7 +1117,8 @@ function renderPanelBack(){
   root.innerHTML=target?`<button class="panel-back-float" data-panelback="${target}">← Back</button>`:'';
 }
 function panel(html,cornersHtml,concierge){
-  $('panel').className='panel enter';
+  $('panel').className='panel enter'+(panelClassNext?' '+panelClassNext:'');
+  panelClassNext='';
   $('panel').innerHTML=html+(cornersHtml||'');
   renderPanelBack();
   renderConcierge(concierge);
@@ -1041,6 +1135,7 @@ function panel(html,cornersHtml,concierge){
 function bare(html,cornersHtml,concierge){
   $('panel').className='feedwrap enter';
   $('panel').innerHTML=html+(cornersHtml||'');
+  panelClassNext='';
   panelBackTarget=null;
   renderPanelBack();
   renderConcierge(concierge);
@@ -1634,6 +1729,7 @@ function chooseCatEntries(cat){
    now; same admin rendering rule as the list) and Log out. */
 function vChooseGate(){
   const floorBtn=isAdmin()?`<div class="stack"><button class="bigbtn" id="floorFeedBtn">Floor Feed</button></div>`:'';
+  panelClass('panel-picker');
   panel(`<h1 class="title">Choose your HQ</h1>
   <div class="stack">
     <button class="bigbtn" data-gatecat="opportunity">OppHQs</button>
@@ -1667,6 +1763,7 @@ function vChoose(){
      signed-in picker search. */
   const search=state.demoMode?'':`<input class="field" id="chooseSearchInput" type="text" placeholder="Search HQs" aria-label="Search HQs" value="${esc(state.chooseSearch||'')}">`;
   const floorBtn=isAdmin()?`<div class="stack"><button class="bigbtn" id="floorFeedBtn">Floor Feed</button></div>`:'';
+  panelClass('panel-picker');
   panel(`<h1 class="title">Choose your HQ</h1>${search}${typeFilter}<div class="stack" id="chooseHqList">${chooseHqListHtml()}</div>${floorBtn}
   <button class="quiet" id="logoutBtn">Log out</button>`, null, true);
 }
@@ -1708,6 +1805,7 @@ function chooseCatListHtml(){
    go to the gate). */
 function vChooseList(){
   const search=state.chooseCat==='all'?`<input class="field" id="chooseSearchInput" type="text" placeholder="Search HQs" aria-label="Search HQs" value="${esc(state.chooseSearch||'')}">`:'';
+  panelClass('panel-picker');
   panel(`<h1 class="title">Choose your HQ</h1>${search}<div class="stack" id="chooseHqList">${chooseCatListHtml()}</div>`, corners('choosegate'), true);
 }
 function vHome(){
@@ -6053,6 +6151,8 @@ document.addEventListener('click',e=>{
   if(b.id==='retryBtn'){state.fatalErr=''; go('login'); return}
   if(b.id==='logoutBtn'){attemptLogout(); return}
   if(b.id==='floorFeedBtn'){openFloorFeed(); return}
+  if(b.id==='floorStreamTab'){setFloorStreamOpen(!state.floorStreamOpen); return}
+  if(b.id==='floorStreamClose'){setFloorStreamOpen(false); return}
   if(b.dataset.gatecat){ state.chooseCat=b.dataset.gatecat; state.chooseSearch=''; go('choose'); return }
   /* The gate category list's floating Back (Standard 6,
      2026-12-10): its panelback target is 'choosegate', and the
@@ -8031,7 +8131,7 @@ const FLOOR_FAMILY_FILTERS=[['all','All events'],['leads','Leads'],['scans','Sca
 const FLOOR_PILL_STATES=['found','staged','approved','contacted','replied','booked'];
 function openFloorFeed(){
   state.floorTenant='all'; state.floorFamily='all'; state.floorItems=null; state.floorErr='';
-  state.floorView='stream'; state.orbFailed=false; state.orbLastTap=null;
+  state.floorView='stream'; state.floorStreamOpen=false; state.orbFailed=false; state.orbLastTap=null;
   go('floor');
   loadFloor();
 }
@@ -8211,7 +8311,7 @@ function mountOrb(){
   }catch(e){
     orbInst=null; orbCanvasEl=null; state.orbFailed=true;
     const stage=$('orbStage');
-    if(stage) stage.innerHTML=`<p class="err">The orb module could not load. The stream below is unchanged.</p>`;
+    if(stage) stage.innerHTML=`<p class="err">The orb module could not load. The Stream tab still has the full feed.</p>`;
     return;
   }
   if(orbPayload) orbInst.setData(orbPayload);
@@ -8287,15 +8387,67 @@ async function loadOrbData(){
   orbPayload={records:libRecords, events, volume};
   if(orbInst){ orbInst.setData(orbPayload); updateOrbThinNote(); }
 }
-function orbPanelHtml(){
+/* The orb dashboard (layout ruling, Hayden, 2026-12-10): the
+   Orb view is the full dashboard. The canvas fills the panel
+   edge to edge (the panel itself sheds its card chrome via the
+   panel-dash modifier), the tenant and View controls ride the
+   field's top edge, the caption and the thinning note ride its
+   foot, and the stream lives behind a slim tab docked on the
+   field's left edge: the tab expands the stream as an overlay
+   sliding in from the left, over the field, which stays live
+   and keeps animating behind it. The overlay never resizes the
+   canvas (it is absolutely positioned over the field), so the
+   field does not re-layout under it; the toggle still calls
+   the library's resize, which re-reads the unchanged box and
+   leaves every dot where it was. The stream body inside the
+   overlay is the stream view's own body (floorStreamBodyHtml),
+   so the tab shows exactly what the Stream view shows for the
+   same filters. */
+function floorDashHtml(tenantOpts, familyOpts, viewOpts){
   const stage=state.orbFailed
-    ?`<p class="err">The orb module could not load. The stream below is unchanged.</p>`
-    :`<canvas id="orbCanvas" class="orbcanvas" aria-label="Floor Feed orb"></canvas><div id="orbHoverRoot"></div><p class="muted" id="orbThinNote" style="margin:8px 0 0"></p>`;
-  return `<div class="card">
-    <p class="strong" style="margin:0">Floor Feed orb</p>
-    <p class="muted" style="margin:6px 0 10px">One dot per lead on the selected board: the closer to the core, the hotter its stage; color is pipeline state. Fresh floor activity flares its dot; the core brightens with the last hour's event volume.</p>
+    ?`<p class="err">The orb module could not load. The Stream tab still has the full feed.</p>`
+    :`<canvas id="orbCanvas" class="orbcanvas" aria-label="Floor Feed orb"></canvas>`;
+  const open=!!state.floorStreamOpen;
+  return `<div class="orbdash">
     <div id="orbStage">${stage}</div>
+    <div id="orbHoverRoot"></div>
+    <div class="orbdash-top">
+      <h1 class="orbdash-title">Floor Feed</h1>
+      <select class="field notifselect" id="floorTenantSel" aria-label="Tenant filter">${tenantOpts}</select>
+      <select class="field notifselect" id="floorViewSel" aria-label="View">${viewOpts}</select>
+    </div>
+    <button class="orbtab" id="floorStreamTab" aria-expanded="${open?'true':'false'}" aria-controls="floorStreamPanel">Stream</button>
+    <div class="orbstream${open?' open':''}" id="floorStreamPanel" aria-hidden="${open?'false':'true'}">
+      <div class="orbstream-head">
+        <span class="strong">Stream</span>
+        <select class="field notifselect" id="floorFamilySel" aria-label="Event family filter">${familyOpts}</select>
+        <button class="quiet orbstream-x" id="floorStreamClose" aria-label="Close stream">✕</button>
+      </div>
+      <div class="orbstream-body">${floorStreamBodyHtml()}</div>
+    </div>
+    <div class="orbdash-cap">
+      <p class="muted" style="margin:0">One dot per lead on the selected board: the closer to the core, the hotter its stage; color is pipeline state. Fresh floor activity flares its dot; the core brightens with the last hour's event volume.</p>
+      <p class="muted" id="orbThinNote" style="margin:4px 0 0"></p>
+    </div>
   </div>`;
+}
+/* The stream tab toggle: a DOM-only flip, never a render (a
+   render would rebuild the canvas and restart the field). The
+   open state lives in state.floorStreamOpen so a render driven
+   by a filter change or a data refresh rebuilds the overlay in
+   the state the user left it. Opening the tab with no stream
+   items loaded yet loads them (loadFloor re-renders, and the
+   overlay comes back open from state). The library resize call
+   is the layout-change contract: the overlay does not shrink
+   the canvas, so the resize re-reads the same box and the field
+   does not re-layout under the tab. */
+function setFloorStreamOpen(open){
+  state.floorStreamOpen=!!open;
+  const p=$('floorStreamPanel'), t=$('floorStreamTab');
+  if(p){ p.classList.toggle('open', state.floorStreamOpen); p.setAttribute('aria-hidden', state.floorStreamOpen?'false':'true'); }
+  if(t){ t.setAttribute('aria-expanded', state.floorStreamOpen?'true':'false'); }
+  if(state.floorStreamOpen&&state.floorItems==null) loadFloor();
+  if(orbInst) orbInst.resize();
 }
 /* ---- Orb interaction (Hayden's interaction spec, 2026-12-10) ----
    Selection and hover live here in the shell, never in the
@@ -8406,29 +8558,40 @@ async function openOrbRecord(id){
   state.selected=id; state.detailBack='list'; go('detail');
 }
 
+/* The stream body, shared verbatim by the Stream view and by
+   the stream overlay on the orb dashboard: the same cards for
+   the same filters, so the tab never shows a second stream. */
+function floorStreamBodyHtml(){
+  if(state.floorErr) return `<p class="err">${esc(state.floorErr)}</p>`;
+  if(state.floorItems==null) return `<p class="muted">Loading the floor…</p>`;
+  if(!state.floorItems.length) return `<p class="muted">Nothing on the floor yet for this view. New work appears here as it happens.</p>`;
+  return state.floorItems.map(ev=>`<div class="card">
+    <div class="row"><span class="strong">${esc(ev.actorLabel||'')}</span><span class="muted">${esc(ev.tenantName||ev.tenant||'')} · ${esc(relTime(ev.createdAt))}</span></div>
+    <p style="margin:6px 0 0">${esc(ev.summary||'')}</p>${floorPills(ev)}
+  </div>`).join('');
+}
 function vFloor(){
   const tenantOpts=`<option value="all"${state.floorTenant==='all'?' selected':''}>All tenants</option>`+(state.tenants||[]).map(t=>`<option value="${esc(t.tenant)}"${state.floorTenant===t.tenant?' selected':''}>${esc(t.name||tenantMeta(t.tenant).name)}</option>`).join('');
   const familyOpts=FLOOR_FAMILY_FILTERS.map(([v,l])=>`<option value="${v}"${state.floorFamily===v?' selected':''}>${l}</option>`).join('');
   const viewOpts=[['stream','Stream'],['orb','Orb (test)']].map(([v,l])=>`<option value="${v}"${state.floorView===v?' selected':''}>${l}</option>`).join('');
-  let body='';
-  if(state.floorView==='orb') body=orbPanelHtml();
-  else if(state.floorErr) body=`<p class="err">${esc(state.floorErr)}</p>`;
-  else if(state.floorItems==null) body=`<p class="muted">Loading the floor…</p>`;
-  else if(!state.floorItems.length) body=`<p class="muted">Nothing on the floor yet for this view. New work appears here as it happens.</p>`;
-  else body=state.floorItems.map(ev=>`<div class="card">
-    <div class="row"><span class="strong">${esc(ev.actorLabel||'')}</span><span class="muted">${esc(ev.tenantName||ev.tenant||'')} · ${esc(relTime(ev.createdAt))}</span></div>
-    <p style="margin:6px 0 0">${esc(ev.summary||'')}</p>${floorPills(ev)}
-  </div>`).join('');
+  /* Orb view (layout ruling, 2026-12-10): the full dashboard.
+     The panel sheds its card chrome (panel-dash), the field
+     fills it edge to edge, and the stream rides the left-edge
+     tab. The orb mounts after the panel lands (the territory
+     map's pattern): the canvas element only exists once the
+     panel's HTML is in the document. */
+  if(state.floorView==='orb'){
+    panelClass('panel-dash');
+    panel(floorDashHtml(tenantOpts, familyOpts, viewOpts), cornersLite('choose'));
+    mountOrb();
+    return;
+  }
   panel(`<h1 class="title">Floor Feed</h1>
   <div class="notiffilters">
     <select class="field notifselect" id="floorTenantSel" aria-label="Tenant filter">${tenantOpts}</select>
     <select class="field notifselect" id="floorFamilySel" aria-label="Event family filter">${familyOpts}</select>
     <select class="field notifselect" id="floorViewSel" aria-label="View">${viewOpts}</select>
-  </div>${body}`, cornersLite('choose'));
-  /* The orb mounts after the panel lands (the territory map's
-     pattern): the canvas element only exists once the panel's
-     HTML is in the document. */
-  if(state.floorView==='orb') mountOrb();
+  </div>${floorStreamBodyHtml()}`, cornersLite('choose'));
 }
 
 /* ---- Notifications center (Hayden, 2026-12-01) ----
@@ -8736,7 +8899,7 @@ document.addEventListener('change',e=>{
   if(e.target.id==='notifTypeSel'){state.notifType=e.target.value; loadNotifs(false);}
   if(e.target.id==='floorTenantSel'){state.floorTenant=e.target.value; loadFloor();}
   if(e.target.id==='floorFamilySel'){state.floorFamily=e.target.value; loadFloor();}
-  if(e.target.id==='floorViewSel'){state.floorView=e.target.value; if(state.floorView==='orb'){startOrb();} else {stopOrb(); loadFloor();} render();}
+  if(e.target.id==='floorViewSel'){state.floorView=e.target.value; if(state.floorView==='orb'){startOrb();} else {state.floorStreamOpen=false; stopOrb(); loadFloor();} render();}
   if(e.target.id==='notifViewSel'){state.notifView=e.target.value; loadNotifs(false);}
   if(e.target.id==='feedTypeSel'){closeUndoPanel(); state.feedType=e.target.value; state.feedIndex=0; state.feedExpanded=false; state.feedErr=''; render();}
   if(e.target.id==='feedAreaSel'){closeUndoPanel(); state.feedArea=e.target.value; state.feedIndex=0; state.feedExpanded=false; state.feedErr=''; render();}
