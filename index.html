@@ -20,11 +20,29 @@
      the --cyan accent. */
   --glow-up:#1fe2ff; --glow-approve:#3ddc84; --glow-archive:#ff5252; --glow-down:#b388ff;
 }
+/* Standard 9 sizing alignment (Hayden, 2026-12-10, DEC-0186):
+   this shell's chrome carries the shared sizing token values
+   published in CANONICAL-UI-STANDARDS.md (sourced from the
+   engine console's and the Affiliate Hub's shipped sizing):
+   page column 430px, page padding 28px 18px 48px, card radius
+   and popup radius 14px, card padding 18px, card gap 14px,
+   buttons 11px 14px / radius 10px / 15px, fields 11px 12px /
+   radius 10px / 15px, ghost buttons 8px 10px / 13px, no fixed
+   control heights (content-sized, padding-derived), Concierge
+   padding 9px 14px, cluster font 13px, type base 16px / row
+   15px / note 13px / meta 12px / eyebrow 11px / title 22px.
+   Contested tokens keep this shell's shipped values until
+   Hayden rules: popup width and padding, popup anchor,
+   tile padding, section font, Concierge font and offsets,
+   cluster padding, the Back floats' padding and placement,
+   demo banner padding, and the phone breakpoint (480px).
+   The notifications bell carries no token in the set and is
+   unchanged. */
 *{box-sizing:border-box}
 html{height:100%}
 body{
   margin:0; color:var(--ink); font-family:Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-  font-size:18px; line-height:1.45;
+  font-size:16px; line-height:1.45;
   background:
     radial-gradient(900px 600px at 18% 8%, rgba(31,226,255,.14), transparent 60%),
     radial-gradient(800px 700px at 85% 90%, rgba(215,179,106,.10), transparent 60%),
@@ -55,13 +73,16 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 /* Visual fix pass (2026-12-02, D3): the bottom padding was
    sized so the old corner ? badge lived entirely inside it and
    could never cover a control or a value. The badge is gone
-   (cut pass, 2026-12-03); the padding stays, so panel content
-   still ends clear of the fixed Back and Concierge floats. */
+   (cut pass, 2026-12-03). Standard 9 (2026-12-10): the panel
+   padding is now the shared --page-pad token (28px 18px 48px);
+   with the body's own bottom padding the content end still
+   lands clear of the fixed Back and Concierge floats, which
+   are shorter now that no control carries a fixed height. */
 .panel{
-  position:relative; width:min(560px,100%); background:var(--card);
-  border:1px solid var(--line); border-radius:28px;
+  position:relative; width:min(430px,100%); background:var(--card);
+  border:1px solid var(--line); border-radius:14px;
   box-shadow:0 30px 80px rgba(0,0,0,.5), 0 4px 18px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.05);
-  padding:38px 30px 76px; backdrop-filter:blur(10px);
+  padding:28px 18px 48px; backdrop-filter:blur(10px);
   animation:hover 7s ease-in-out infinite;
 }
 @keyframes hover{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
@@ -76,20 +97,20 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
   .panel,.panel.enter{animation:none}
 }
 h1.title{
-  font-size:clamp(26px,6vw,34px); line-height:1.15; letter-spacing:-.5px;
+  font-size:22px; line-height:1.15; letter-spacing:-.5px;
   margin:0 0 26px; font-weight:760; text-align:center;
 }
 h1.title .tag{
   display:inline-block; vertical-align:middle; margin-left:10px; padding:4px 12px;
-  font-size:13px; font-weight:700; letter-spacing:.6px; color:#0a1420;
+  font-size:11px; font-weight:700; letter-spacing:.6px; color:#0a1420;
   background:var(--gold); border-radius:999px;
 }
 .stack{display:flex; flex-direction:column; gap:14px}
 .bigbtn{
-  width:100%; min-height:64px; padding:16px 20px; text-align:center;
+  width:100%; padding:11px 14px; text-align:center;
   background:linear-gradient(180deg,var(--btn2),var(--btn));
-  border:1px solid var(--line); border-radius:20px; color:var(--ink);
-  font-size:19px; font-weight:650; transition:transform .12s ease, border-color .12s ease;
+  border:1px solid var(--line); border-radius:10px; color:var(--ink);
+  font-size:15px; font-weight:650; transition:transform .12s ease, border-color .12s ease;
 }
 .bigbtn:hover{transform:translateY(-2px); border-color:rgba(31,226,255,.55)}
 .bigbtn:active{transform:translateY(0)}
@@ -105,14 +126,14 @@ a.bigbtn{display:block;text-decoration:none}
    the webapp replaces Notion visually and no button ever
    redirects to Notion, so they are gone from the shell (the
    console nav data stays in config and the API, back-end only). */
-.consoleintro{text-align:center; color:var(--muted); font-size:17px; line-height:1.5; margin:-6px 0 24px}
+.consoleintro{text-align:center; color:var(--muted); font-size:16px; line-height:1.5; margin:-6px 0 24px}
 /* PartnerHQ Mirror (Increment 1, 2026-12-08): the surface-driven
    console. The state line carries the partner's operational state
    from dated sources (never the registry Status field); building
    and gated nav items carry a muted state tag on the button, so
    an unbuilt surface reads as unbuilt before it is tapped. */
-.pstateline{border:1px solid rgba(148,184,255,.35); border-radius:14px; padding:14px 16px; font-size:17px; line-height:1.5; text-align:left; margin:0 0 8px}
-.pstateline .psrc{display:block; color:var(--muted); font-size:14px; margin-top:6px}
+.pstateline{border:1px solid rgba(148,184,255,.35); border-radius:14px; padding:14px 16px; font-size:16px; line-height:1.5; text-align:left; margin:0 0 8px}
+.pstateline .psrc{display:block; color:var(--muted); font-size:13px; margin-top:6px}
 .navstate{color:var(--muted); font-size:15px; font-weight:500}
 .sect{margin:28px 0 14px; font-size:20px; font-weight:720; text-align:center}
 /* Collapsible console sections (Hayden, 2026-12-08): the partner
@@ -155,20 +176,20 @@ a.bigbtn{display:block;text-decoration:none}
 .hqbtn{display:flex; flex-direction:column; align-items:center; gap:6px}
 .hqbtn .hqname{font-size:20px; font-weight:750; line-height:1.2}
 .hqbtn .hqmeta{display:flex; align-items:center; gap:10px}
-.hqbtn .hqstatus{font-size:14px; color:var(--muted); font-weight:550}
+.hqbtn .hqstatus{font-size:13px; color:var(--muted); font-weight:550}
 .badge{
   display:inline-block; padding:3px 11px; border-radius:999px;
-  background:var(--cyan); color:#04121a; font-size:13px; font-weight:800; letter-spacing:.3px;
+  background:var(--cyan); color:#04121a; font-size:11px; font-weight:800; letter-spacing:.3px;
 }
 .field{
-  width:100%; min-height:60px; padding:15px 18px; margin:0 0 14px;
-  background:#0c1626; border:1px solid var(--line); border-radius:18px; color:var(--ink); font-size:18px;
+  width:100%; padding:11px 12px; margin:0 0 14px;
+  background:#0c1626; border:1px solid var(--line); border-radius:10px; color:var(--ink); font-size:15px;
 }
 .field::placeholder{color:#7186a0}
 textarea.field{min-height:110px; resize:vertical}
 .quiet{
   display:block; margin:20px auto 0; background:none; border:0; color:var(--muted);
-  font-size:15px; padding:10px 14px; text-decoration:underline; text-underline-offset:4px;
+  font-size:13px; padding:8px 10px; text-decoration:underline; text-underline-offset:4px;
 }
 /* Reveal password (Hayden, 2026-11-25): every password field
    (Login, Create account, Set a new password) sits in a wrapper
@@ -180,7 +201,7 @@ textarea.field{min-height:110px; resize:vertical}
 .pwfield{position:relative}
 .pwfield .field{padding-right:88px}
 .pwreveal{
-  position:absolute; right:8px; top:30px; transform:translateY(-50%);
+  position:absolute; right:8px; top:23px; transform:translateY(-50%);
   min-height:44px; padding:8px 14px; background:none; border:0; color:var(--muted);
   font-size:15px; font-weight:600; text-decoration:underline; text-underline-offset:4px; cursor:pointer;
 }
@@ -190,21 +211,32 @@ textarea.field{min-height:110px; resize:vertical}
    case at reading size, centered like the .demo line they
    replace. The salmon color stays inline at the render site,
    exactly as before. */
-.msg{margin:18px 0 0; text-align:center; font-size:17px; line-height:1.45}
+.msg{margin:18px 0 0; text-align:center; font-size:16px; line-height:1.45}
 
-.rows{display:flex; flex-direction:column; gap:12px}
+.rows{display:flex; flex-direction:column; gap:14px}
 .row{
   display:flex; justify-content:space-between; align-items:center; gap:16px;
-  padding:17px 20px; background:rgba(22,35,58,.55); border:1px solid var(--line); border-radius:18px;
-  font-size:17px; width:100%; text-align:left; color:var(--ink);
+  padding:18px; background:rgba(22,35,58,.55); border:1px solid var(--line); border-radius:14px;
+  font-size:15px; width:100%; text-align:left; color:var(--ink);
 }
 button.row:hover{border-color:rgba(31,226,255,.55)}
 .row b{font-weight:750; text-align:right}
-.row .sub{display:block; font-size:14px; color:var(--muted); font-weight:500; margin-top:2px}
+.row .sub{display:block; font-size:13px; color:var(--muted); font-weight:500; margin-top:2px}
 .leadbtn{justify-content:flex-start; flex-direction:column; align-items:stretch; gap:4px}
-.leadbtn .lt{font-size:19px; font-weight:700}
-.leadbtn .lm{font-size:15px; color:var(--muted)}
-.empty{text-align:center; color:var(--muted); padding:26px 6px; font-size:17px}
+.leadbtn .lt{font-size:15px; font-weight:700}
+.leadbtn .lm{font-size:13px; color:var(--muted)}
+.empty{text-align:center; color:var(--muted); padding:26px 6px; font-size:16px}
+/* Help Desk flow (simplified flow standard, 2026-12-10): the
+   session-type choices are rows; the picked one carries the
+   accent ring. The step line and field labels sit quietly above
+   their controls. Sizes ride the Standard 9 tokens: the step
+   line and the field label are the label register
+   (--label-font 13px, --label-gap 12px 0 6px). */
+.hdchoice[aria-pressed="true"]{border-color:var(--cyan); box-shadow:0 0 0 2px rgba(31,226,255,.45)}
+.hdstep{font-size:13px; color:var(--muted); font-weight:600; margin:18px 0 4px}
+.hdlabel{display:block; font-size:13px; color:var(--muted); font-weight:600; margin:12px 0 6px}
+.hdbtns{display:flex; gap:12px; margin-top:12px}
+.hdbtns .bigbtn{flex:1; margin-top:0}
 .saved{text-align:center; font-size:19px; font-weight:700; padding:4px 0 16px}
 .searchbox{margin-bottom:16px}
 .overlay{position:fixed; inset:0; background:rgba(2,6,14,.55); display:flex; align-items:center; justify-content:center; padding:20px; z-index:50}
@@ -213,8 +245,8 @@ button.row:hover{border-color:rgba(31,226,255,.55)}
    whose content outgrows a phone screen scrolls inside its own
    frame instead of pushing its top (and its close control) off
    the screen. The overlay itself never scrolls. */
-.popup{position:relative; width:min(420px,100%); max-height:calc(100dvh - 40px); overflow-y:auto; -webkit-overflow-scrolling:touch; background:rgba(18,28,46,.97); border:1px solid var(--line); border-radius:24px; padding:30px 24px 26px; box-shadow:0 30px 80px rgba(0,0,0,.55); animation:rise .25s ease both}
-.popup h2{margin:0 0 20px; text-align:center; font-size:24px}
+.popup{position:relative; width:min(420px,100%); max-height:calc(100dvh - 40px); overflow-y:auto; -webkit-overflow-scrolling:touch; background:rgba(18,28,46,.97); border:1px solid var(--line); border-radius:14px; padding:30px 24px 26px; box-shadow:0 30px 80px rgba(0,0,0,.55); animation:rise .25s ease both}
+.popup h2{margin:0 0 20px; text-align:center; font-size:22px}
 .contactval{margin-top:-8px; text-align:center; color:var(--muted); font-size:16px; font-weight:600; overflow-wrap:anywhere}
 .xbtn{position:absolute; top:12px; right:12px; width:42px; height:42px; border-radius:50%; background:rgba(22,35,58,.9); border:1px solid var(--line); color:var(--ink); font-size:18px}
 /* Standard 6 close (Hayden, 2026-12-10): inside a .popup the ✕
@@ -232,7 +264,7 @@ button.row:hover{border-color:rgba(31,226,255,.55)}
 .toast{text-align:center; color:var(--cyan); font-size:15px; font-weight:650; margin-top:14px; min-height:20px}
 .concierge-float{
   position:fixed; right:16px; bottom:84px; z-index:40;
-  min-height:52px; padding:14px 22px; border-radius:999px;
+  padding:9px 14px; border-radius:999px;
   background:linear-gradient(180deg,#25c8e8,#17a8c8); color:#04121a;
   border:1px solid rgba(215,179,106,.55);
   font-size:17px; font-weight:780;
@@ -254,12 +286,12 @@ button.row:hover{border-color:rgba(31,226,255,.55)}
 .appcluster-row{display:flex; gap:8px}
 .appbtn{
   display:inline-flex; align-items:center; gap:8px;
-  min-height:44px; padding:10px 16px; border-radius:999px;
+  padding:10px 16px; border-radius:999px;
   background:rgba(18,28,46,.94); border:1px solid var(--line); color:var(--ink);
-  font-size:15px; font-weight:700; cursor:pointer;
+  font-size:13px; font-weight:700; cursor:pointer;
   box-shadow:0 10px 26px rgba(0,0,0,.4);
 }
-.appbtn svg{width:18px; height:18px; flex:none}
+.appbtn svg{width:16px; height:16px; flex:none}
 .appdot{width:11px; height:11px; border-radius:50%; background:#8fa3ba; flex:none}
 .appdot.operational{background:#2fbf71}
 .appdot.updating{background:#f2b13c}
@@ -323,18 +355,18 @@ button.row:hover{border-color:rgba(31,226,255,.55)}
    one pulse ring (see pulseEngineChanges). A leg that has never
    reported renders with no data-state at all: built and waiting,
    never broken. */
-.englegs{display:flex; flex-direction:column; gap:12px}
+.englegs{display:flex; flex-direction:column; gap:14px}
 .engleg{
   --engglow:transparent;
-  padding:17px 20px; background:rgba(22,35,58,.55); border:1px solid var(--line); border-radius:18px;
+  padding:18px; background:rgba(22,35,58,.55); border:1px solid var(--line); border-radius:14px;
 }
 .engleg .enghead{display:flex; justify-content:space-between; align-items:center; gap:14px}
-.engleg .engname{font-size:18px; font-weight:750}
+.engleg .engname{font-size:15px; font-weight:750}
 .engleg .engsum{font-size:15px; color:var(--muted); margin-top:4px}
 .engleg .engnote{font-size:15px; margin-top:6px}
 .engleg .engage{font-size:13px; color:var(--muted); margin-top:6px}
 .engstate{
-  flex:none; padding:3px 11px; border-radius:999px; font-size:13px; font-weight:800; letter-spacing:.3px;
+  flex:none; padding:3px 11px; border-radius:999px; font-size:11px; font-weight:800; letter-spacing:.3px;
   background:rgba(120,160,190,.18); color:var(--muted);
 }
 .engleg[data-state="queued"]{--engglow:rgba(31,226,255,.35); border-color:rgba(31,226,255,.45); animation:engbreathe 4.5s ease-in-out infinite}
@@ -352,7 +384,7 @@ button.row:hover{border-color:rgba(31,226,255,.55)}
 .engleg.engpulse{animation:engpulse 1.2s ease}
 @keyframes engbreathe{0%,100%{box-shadow:0 0 0 rgba(0,0,0,0)}50%{box-shadow:0 0 22px var(--engglow)}}
 @keyframes engpulse{0%{box-shadow:0 0 0 0 var(--engglow)}100%{box-shadow:0 0 0 24px rgba(0,0,0,0)}}
-.engfresh{text-align:center; color:var(--muted); font-size:14px; margin:0 0 16px}
+.engfresh{text-align:center; color:var(--muted); font-size:13px; margin:0 0 16px}
 .engconns{margin-top:16px}
 .engconns .row{font-size:15px}
 @media (prefers-reduced-motion: reduce){
@@ -367,28 +399,28 @@ button.row:hover{border-color:rgba(31,226,255,.55)}
 .chip.on{border-color:var(--cyan); color:var(--cyan); font-weight:750}
 .feedfilters{display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-start; gap:8px; margin-bottom:12px}
 .feedfilters .chip{min-height:36px; padding:6px 12px; font-size:14px}
-select.field.feedselect{width:auto; min-height:36px; padding:6px 10px; margin:0; font-size:14px; border-radius:12px}
+select.field.feedselect{width:auto; min-height:36px; padding:6px 10px; margin:0; font-size:14px; border-radius:10px}
 /* Notifications filter dropdowns (cut pass, 2026-12-03): the
    canonical filter standard makes every multi-option filter a
    select; these sit in one wrapping row above the list. */
 .notiffilters{display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px}
-select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0; font-size:15px; border-radius:12px}
+select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0; font-size:15px; border-radius:10px}
 /* Floor Feed cards (admin stream, 2026-12-09): one card per
    event; the pill chain shows the canonical journey states with
    reached states lit and unreached states muted. */
 .fpills{display:flex; flex-wrap:wrap; gap:6px; margin-top:8px}
-.fpill{border:1px solid var(--border); border-radius:999px; padding:3px 10px; font-size:12.5px; font-weight:650; color:var(--muted)}
+.fpill{border:1px solid var(--border); border-radius:999px; padding:3px 10px; font-size:12px; font-weight:650; color:var(--muted)}
 .fpill.on{background:var(--accent); border-color:var(--accent); color:#fff}
 .orbcanvas{display:block; width:100%; height:440px; border:0; border-radius:16px; background:#04060c}
 .orbhover{position:fixed; z-index:60; pointer-events:none; background:rgba(18,28,46,.97); border:1px solid var(--line); border-radius:12px; padding:8px 12px; box-shadow:0 12px 32px rgba(0,0,0,.5); max-width:260px}
-.orbhover .oh-t{font-weight:700; font-size:13.5px}
-.orbhover .oh-s{color:var(--muted); font-size:12.5px; margin-top:2px}
+.orbhover .oh-t{font-weight:700; font-size:13px}
+.orbhover .oh-s{color:var(--muted); font-size:12px; margin-top:2px}
 .orbhover.touch{pointer-events:auto; cursor:pointer}
 .orbmini{display:block; margin:10px auto 4px}
 .feedpos{text-align:center; color:var(--muted); font-size:15px; font-weight:650; margin-bottom:12px}
 .feedcard{
-  background:rgba(22,35,58,.55); border:1px solid var(--line); border-radius:22px;
-  padding:26px 22px; touch-action:none; cursor:grab; user-select:none; -webkit-user-select:none;
+  background:rgba(22,35,58,.55); border:1px solid var(--line); border-radius:14px;
+  padding:18px; touch-action:none; cursor:grab; user-select:none; -webkit-user-select:none;
   animation:cardin .25s ease backwards; will-change:transform;
 }
 @keyframes cardin{from{opacity:0; transform:scale(.96)}to{opacity:1; transform:scale(1)}}
@@ -399,7 +431,7 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
 .feedp{position:absolute; border-radius:50%}
 .feedcard:active{cursor:grabbing}
 .feedchips{display:flex; gap:8px; margin-bottom:14px}
-.feedtitle{font-size:24px; font-weight:760; line-height:1.2}
+.feedtitle{font-size:22px; font-weight:760; line-height:1.2}
 .feedmeta{font-size:16px; color:var(--muted); margin-top:8px}
 .feedamount{font-size:20px; font-weight:750; color:var(--gold); margin-top:10px}
 .feedintent{font-size:16px; margin:16px 0 0; white-space:pre-wrap}
@@ -433,7 +465,7 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
 .sr-only{position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0}
 .feed-back-float{
   position:fixed; left:16px; bottom:16px; z-index:40;
-  min-height:52px; padding:14px 22px; border-radius:999px;
+  padding:14px 22px; border-radius:999px;
   background:linear-gradient(180deg,var(--btn2),var(--btn)); color:var(--ink);
   border:1px solid var(--line);
   font-size:17px; font-weight:700;
@@ -447,7 +479,7 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
    while scrolling on every panel screen that has a back. */
 .panel-back-float{
   position:fixed; left:16px; bottom:16px; z-index:40;
-  min-height:52px; padding:14px 22px; border-radius:999px;
+  padding:14px 22px; border-radius:999px;
   background:linear-gradient(180deg,var(--btn2),var(--btn)); color:var(--ink);
   border:1px solid var(--line);
   font-size:17px; font-weight:700;
@@ -474,7 +506,7 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
 .feedbtn{
   min-height:48px; padding:12px 10px; text-align:center;
   background:linear-gradient(180deg,var(--btn2),var(--btn));
-  border:1px solid var(--line); border-radius:16px; color:var(--ink);
+  border:1px solid var(--line); border-radius:10px; color:var(--ink);
   font-size:17px; font-weight:650; cursor:pointer;
 }
 .feedbtn.primary{background:linear-gradient(180deg,#25c8e8,#17a8c8); color:#04121a; border-color:transparent; font-weight:780}
@@ -490,9 +522,9 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
    its meta lines. It is a real button, so a press on it never
    starts a card drag (the drag wiring bails on buttons). */
 .feedmore{
-  display:block; margin:14px auto 0; padding:8px 14px;
+  display:block; margin:14px auto 0; padding:8px 10px;
   background:none; border:0; color:var(--muted);
-  font-size:15px; font-weight:600; text-decoration:underline; text-underline-offset:4px; cursor:pointer;
+  font-size:13px; font-weight:600; text-decoration:underline; text-underline-offset:4px; cursor:pointer;
 }
 /* Feed list view (Hayden, 2026-11-25): rows reuse the .row /
    .leadbtn list styling; Advanced mode hangs the full field
@@ -567,10 +599,10 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
 .undorow{
   display:flex; align-items:center; justify-content:space-between; gap:12px;
   padding:12px 14px; margin-bottom:10px;
-  background:rgba(22,35,58,.55); border:1px solid var(--line); border-radius:16px;
+  background:rgba(22,35,58,.55); border:1px solid var(--line); border-radius:14px;
 }
-.undorow .ut{display:block; font-size:16px; font-weight:650; line-height:1.25}
-.undorow .um{display:block; font-size:13px; color:var(--muted); margin-top:2px}
+.undorow .ut{display:block; font-size:15px; font-weight:650; line-height:1.25}
+.undorow .um{display:block; font-size:12px; color:var(--muted); margin-top:2px}
 .undorow .uctl{display:flex; align-items:center; gap:10px; flex-shrink:0}
 .undorow .ustate{font-size:13px; color:var(--muted); font-weight:600}
 .uact{
@@ -585,21 +617,22 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
 .hdlink{display:block; text-decoration:none; margin-bottom:14px}
 @media (max-width:480px){
   body{padding:14px 10px}
-  .panel{padding:30px 20px 76px; border-radius:24px}
-  .bigbtn{font-size:18px; min-height:60px}
-  /* Mobile float sizing (Hayden, 2026-11-25): on phone widths
-     the floating controls shrink: the Undo cluster buttons, the
-     feed Back float, and the Concierge float all get smaller
-     padding, font, and min-height, and the Concierge collapses
-     to just the chat bubble (its label span hides; the button
-     keeps its aria-label). Desktop and tablet keep the base
+  /* Mobile float sizing (Hayden, 2026-11-25; Standard 9 pass,
+     2026-12-10): on phone widths the Undo cluster buttons and
+     the Back floats get smaller padding and font, the App
+     Status cluster keeps its held phone padding at the settled
+     13px cluster font, and the Concierge collapses to just the
+     chat bubble (its label span hides; the button keeps its
+     aria-label) at its held phone font size. Controls carry no
+     min-height at any width (Standard 9 --control-h), so no
+     shrink rule sets one. Desktop and tablet keep the base
      rules above untouched. */
-  .concierge-float{min-height:44px; padding:10px 14px; font-size:16px}
+  .concierge-float{font-size:16px}
   .concierge-float{bottom:68px}
   .concierge-label{display:none}
-  .appbtn{min-height:40px; padding:8px 13px; font-size:14px}
-  .feed-back-float{min-height:44px; padding:10px 16px; font-size:15px}
-  .panel-back-float{min-height:44px; padding:10px 16px; font-size:15px}
+  .appbtn{padding:8px 13px}
+  .feed-back-float{padding:10px 16px; font-size:15px}
+  .panel-back-float{padding:10px 16px; font-size:15px}
   .bell-float{width:44px; height:44px; font-size:19px}
   .undo-main,.undo-chev{min-height:40px; font-size:14px}
   .undo-main{padding:8px 12px}
@@ -676,6 +709,7 @@ const state={
   batchSel:[], batchItems:{}, seatOpenKey:null, pauctions:null,pauctionsErr:'', pauctionsTenant:null, bidsOpenId:null, endConfirmId:null,
   naTerritory:'', naIndustry:'', naErr:'', naMsg:'',
   bidderId:null, bidder:null, bidderErr:'', bidderMsg:'', bidderBusy:false,
+  hdData:null, hdTenant:null, hdErr:'', hdNotice:'', hdFlow:null, hdCancelArm:null, hdCancelLateFor:null, hdBusy:false,
   engineFor:undefined, engineMap:null,
   appStatus:null, appStatusOpen:false,
   demoMode:false, demoNotifs:null,
@@ -1703,7 +1737,7 @@ function vHome(){
       panel(`<h1 class="title">${esc(v.name)}</h1>
       <div class="empty">Your PartnerHQ is being set up. Your record will appear here once it is connected.</div>
       <div class="stack">
-        <button class="bigbtn" data-nav="help">Help</button>
+        <button class="bigbtn" data-nav="help">Help Desk</button>
       </div>
       <button class="quiet" data-nav="choose">Switch HQ</button>`, null, true);
       return;
@@ -1713,7 +1747,7 @@ function vHome(){
       panel(`<h1 class="title">${esc(p.name||v.name)}</h1>
       <div class="empty">Your PartnerHQ console is being updated. Your full console will appear here shortly.</div>
       <div class="stack">
-        <button class="bigbtn" data-nav="help">Help</button>
+        <button class="bigbtn" data-nav="help">Help Desk</button>
       </div>
       <button class="quiet" data-nav="choose">Switch HQ</button>`, null, true);
       return;
@@ -1820,7 +1854,7 @@ function vHome(){
     ${state.engineFor?`<button class="bigbtn" data-nav="engine">AI Engine</button>`:''}
     ${listsOnFor(state.tenant)?`<button class="bigbtn" data-nav="lists">Saved Lists${listsPendingTotal()>0?` <span class="count">(${listsPendingTotal()})</span>`:''}</button>`:''}
     <button class="bigbtn" data-nav="insights">Insights</button>
-    <button class="bigbtn" data-nav="help">Help</button>
+    <button class="bigbtn" data-nav="help">Help Desk</button>
     ${state.demoMode?'':`<button class="bigbtn" data-nav="search">Search</button>`}
   </div>
   ${state.demoMode?`<button class="quiet" data-demo-exit="1">Exit demo</button>`:`<button class="quiet" data-nav="choose">Switch HQ</button>`}`, null, true);
@@ -4178,7 +4212,7 @@ function vAssets(){
     const shown=state.assets.filter(a=>(stageSel==='all'||a.stage===stageSel)&&(typeSel==='all'||a.kind===typeSel));
     const rows=shown.map(a=>{
       const meta=[ASSET_KIND_LABELS[a.kind]||a.kind, a.stage||'', a.type||'', a.deliveredAt?('Delivered '+pDateText(a.deliveredAt)):''].filter(Boolean).join(' · ');
-      return `<div class="row" style="flex-direction:column;align-items:stretch;gap:6px"><span style="font-size:17px;font-weight:650">${esc(a.title)}</span><span style="font-size:14px;color:var(--muted)">${esc(meta)}</span>${a.preview?`<span style="font-size:15px">${esc(a.preview)}</span>`:''}</div>`;
+      return `<div class="row" style="flex-direction:column;align-items:stretch;gap:6px"><span style="font-size:15px;font-weight:650">${esc(a.title)}</span><span style="font-size:13px;color:var(--muted)">${esc(meta)}</span>${a.preview?`<span style="font-size:15px">${esc(a.preview)}</span>`:''}</div>`;
     }).join('');
     body=`<div class="notiffilters"><select class="field notifselect" id="assetStageSel" aria-label="Stage filter">${stageOpts}</select><select class="field notifselect" id="assetTypeSel" aria-label="Type filter">${typeOpts}</select></div>
     <div class="rows">${rows||'<div class="empty">No assets match that stage and type.</div>'}</div>`;
@@ -4417,7 +4451,7 @@ function openPartnerItem(key){
   const item=partnerItem(key);
   if(!item) return go('home');
   state.pitem=key;
-  if(item.screen==='help'){ state.ticketId=null; state.loginErr=''; loadConfig().catch(()=>{}); go('help'); loadPastRequests(); return; }
+  if(item.screen==='help'){ state.ticketId=null; state.loginErr=''; loadConfig().catch(()=>{}); go('help'); loadPastRequests(); loadHelpDesk(); return; }
   if(item.screen==='profile') return go('pprofile');
   if(item.screen==='engine') return go('pengine');
   if(item.screen==='territory') return go('territory');
@@ -5467,28 +5501,292 @@ function vEngine(){
   panel(body, corners('home'), true);
 }
 function vHelp(){
-  const booking=CONFIG?.helpDeskBookingUrl
-    ? `<a class="bigbtn" href="${esc(CONFIG.helpDeskBookingUrl)}" target="_blank" rel="noopener" style="display:block;text-decoration:none;margin-top:14px">Book a Help Desk call</a>`:'';
-  /* Help carries no ticket form (cut pass, 2026-12-03): the
-     Concierge popup is the one intake. Help keeps the Help Desk
-     booking door and owns the Past requests list, which
-     loadPastRequests fills in below. The Report button beside the
-     booking door (2026-12-08) opens the shared bug form, the same
-     one the cluster's Report button opens next to the Concierge. */
-  const partnerHelpDesk=tenantEntry(state.tenant)?.type==='partner'?(()=>{
-    const hd=info()?info().helpDesk:null;
-    const balance=hd?`<div class="row"><span>Credit balance</span><b>${esc(String(hd.balanceCredits))} credits</b></div>`:'';
-    const history=hd&&(hd.history||[]).length?`<div class="rows">${hd.history.map(h=>`<div class="row"><span>${esc(h.summary||'')}</span><b>${h.credits!=null?esc(String(h.credits)):''}</b></div>`).join('')}</div>`:'';
-    return `<h2 class="sect">Help Desk</h2>
-  <p class="consoleintro">Your Help Desk balance is personal: one balance follows you across every HaydenWorks HQ. A standard 30-minute session reserves 1 credit when you book. An extended session reserves 2 credits, an emergency standard session reserves 2, and an emergency extended session reserves 3. Cancel or reschedule free up to 4 business hours before the session; a late cancel or no-show uses the reserved credits.</p>
-  ${balance}${history}`;
-  })():'';
-  panel(`<h1 class="title">Help</h1>
-  ${booking}
-  ${partnerHelpDesk}
+  /* The Help screen IS the Help Desk screen (simplified flow
+     standard, 2026-12-10): the standard's four cards in order.
+     Below them it keeps the Report button and the Past requests
+     list, which are Help's own furniture (the Concierge popup is
+     the one intake; the list has lived here since the cut pass,
+     2026-12-03). Arriving here loads the Help Desk payload for
+     signed-in users; demo never calls and renders the honest
+     disabled states. Help carries no ticket form. */
+  if(!state.demoMode&&state.tenant&&state.hdTenant!==state.tenant){ state.hdTenant=state.tenant; loadHelpDesk(); }
+  const hd=state.demoMode?null:(state.hdData||(info()?info().helpDesk:null));
+  panel(`<h1 class="title">Help Desk</h1>
+  ${state.hdNotice?`<div class="saved">${esc(state.hdNotice)}</div>`:''}
+  ${state.hdErr?`<p class="msg" style="color:#ff9d9d">${esc(state.hdErr)}</p>`:''}
+  <h2 class="sect">Your next session</h2>
+  ${hdSessionsHtml(hd)}
+  <h2 class="sect">Book a session</h2>
+  ${hdFlowHtml(hd)}
+  <h2 class="sect">Your credits</h2>
+  ${hdCreditsHtml(hd)}
+  <p class="consoleintro" style="margin-top:22px">Your Help Desk balance is personal: one balance follows you across every HaydenWorks HQ. A standard 30-minute session reserves 1 credit when you book. An extended session reserves 2 credits, an emergency standard session reserves 2, and an emergency extended session reserves 3. Cancel or reschedule free up to 4 business hours before the session; a late cancel or no-show uses the reserved credits.</p>
   <button class="bigbtn" id="helpReportBtn" style="display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-top:14px">${BUG_ICON} Report a bug or suggestion</button>
   <div id="helpPast"></div>
   ${state.loginErr?`<p class="msg" style="color:#ff9d9d">${esc(state.loginErr)}</p>`:''}`, corners('home'), true);
+}
+/* Help Desk (simplified flow standard, Hayden, 2026-12-10):
+   one door labeled "Help Desk" (the home entry, the partner
+   fallback entries, and the Concierge popup button), one screen,
+   one three-step in-app flow. The screen is the standard's four
+   cards in order: Your next session, Book a session, Your
+   credits, and the credit rules paragraph. The server owns the
+   ledger, the free-window verdicts, and the backstage Calendly
+   booking; this screen displays what the server returns and
+   never computes a window or a balance itself. When booking is
+   not configured, the Book card renders its honest disabled
+   state instead of vanishing, in demo mode too. User-facing
+   errors are plain words (HD_PLAIN), never a raw code. */
+const HD_KINDS=[
+  {kind:'standard', label:'Standard session', detail:'Up to 30 minutes', cost:1},
+  {kind:'extended', label:'Extended session', detail:'Up to 60 minutes', cost:2},
+  {kind:'emergency_standard', label:'Emergency session', detail:'My business is blocked · Up to 30 minutes · Priority in the queue', cost:2},
+  {kind:'emergency_extended', label:'Emergency session, extended', detail:'My business is blocked · Up to 60 minutes · Priority in the queue', cost:3},
+];
+const HD_PLAIN={
+  insufficient_credits:'Your credit balance cannot cover this session yet.',
+  booking_not_configured:'Help Desk booking is not available right now.',
+  help_desk_not_configured:'Help Desk is not available right now.',
+  booking_failed:'We could not book that time. Please pick another time.',
+  invalid_start_time:'That time is not available. Please pick another time.',
+  invalid_session_kind:'That session type is not available.',
+  booking_not_found:'That session could not be found.',
+  booking_not_active:'That session is no longer booked.',
+  tenant_writes_disabled:'Booking is paused for this HQ right now. Please try again later.',
+  idempotency_key_mismatch:'That request was already sent with different details. Please start again.',
+};
+const hdPlain=code=>HD_PLAIN[code]||'Something went wrong. Please try again.';
+const hdKindLabel=k=>({standard:'Standard session', extended:'Extended session', emergency_standard:'Emergency session', emergency_extended:'Emergency session, extended'})[k]||'Help Desk session';
+const hdCreditWord=n=>n===1?'credit':'credits';
+const hdMoney=cents=>'$'+(cents%100===0?String(cents/100):(cents/100).toFixed(2));
+function hdWhen(iso){
+  const d=new Date(iso); if(Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString(undefined,{weekday:'long', month:'short', day:'numeric'})+' at '+d.toLocaleTimeString(undefined,{hour:'numeric', minute:'2-digit'});
+}
+async function hdApi(path, opts={}){
+  const r=await fetch(path,{...opts, headers:{'Content-Type':'application/json', ...(ACCESS_TOKEN?{Authorization:'Bearer '+ACCESS_TOKEN}:{}), ...(opts.headers||{})}});
+  let j={}; try{ j=await r.json(); }catch{}
+  return {status:r.status, body:j};
+}
+/* Load (or reload) this HQ's Help Desk payload: the person's
+   balance, sessions, and history from the wired reader. A failure
+   or a 501 leaves hdData null and the screen renders its honest
+   unavailable states; nothing is invented. Demo never calls. */
+async function loadHelpDesk(){
+  if(state.demoMode||!state.tenant) return;
+  const slug=state.tenant;
+  try{
+    const r=await hdApi('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/help-desk?tenant='+encodeURIComponent(slug));
+    if(state.tenant!==slug) return;
+    state.hdData=r.status===200?r.body:null;
+    if(info()&&state.hdData) info().helpDesk=state.hdData;
+  }catch(e){
+    if(state.tenant===slug) state.hdData=null;
+  }
+  if(state.screen==='help'&&state.tenant===slug) render();
+}
+function hdSessions(){ return (state.hdData&&Array.isArray(state.hdData.sessions))?state.hdData.sessions:[]; }
+function hdHarvest(){
+  const f=state.hdFlow; if(!f) return;
+  const p=$('hdPurpose'), b=$('hdBrand'), d=$('hdDesc'), pr=$('hdPriority');
+  if(p) f.purpose=p.value; if(b) f.brand=b.value; if(d) f.description=d.value; if(pr) f.priority=pr.value;
+}
+function hdStartFlow(mode, bookingId){
+  const session=bookingId?hdSessions().find(s=>s.bookingId===bookingId):null;
+  state.hdErr=''; state.hdNotice=''; state.hdCancelArm=null; state.hdCancelLateFor=null;
+  state.hdFlow={
+    mode, bookingId:bookingId||null,
+    kind:session?session.sessionKind:null,
+    step:mode==='reschedule'?2:1,
+    purpose:'', brand:(info()&&info().name)||'', description:'', priority:'2',
+    times:null, avail:null, startTime:null, idem:crypto.randomUUID(),
+  };
+  if(mode==='reschedule') hdLoadTimes();
+  render();
+}
+async function hdLoadTimes(){
+  const f=state.hdFlow; if(!f||!f.kind) return;
+  f.times=null; f.avail=null;
+  try{
+    const r=await hdApi('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/help-desk/availability?tenant='+encodeURIComponent(state.tenant)+'&kind='+encodeURIComponent(f.kind));
+    if(state.hdFlow!==f) return;
+    if(r.status!==200){ state.hdErr=hdPlain(r.body&&r.body.error); f.avail={bookingAvailable:false}; }
+    else f.avail=r.body;
+    f.times=f.avail&&Array.isArray(f.avail.times)?f.avail.times:[];
+  }catch(e){
+    if(state.hdFlow!==f) return;
+    state.hdErr='Something went wrong. Please try again.'; f.avail={bookingAvailable:false}; f.times=[];
+  }
+  if(state.screen==='help') render();
+}
+async function hdConfirmFlow(){
+  const f=state.hdFlow; if(!f||state.hdBusy) return;
+  state.hdBusy=true; state.hdErr='';
+  try{
+    const path=f.mode==='reschedule'?'https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/help-desk/reschedule':'https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/help-desk/book';
+    const payload=f.mode==='reschedule'
+      ? {tenant:state.tenant, bookingId:f.bookingId, newStartTime:f.startTime}
+      : {tenant:state.tenant, sessionKind:f.kind, startTime:f.startTime,
+         intake:{purpose:f.purpose, brand:f.brand, description:f.description, priority:f.priority},
+         timezone:(Intl.DateTimeFormat().resolvedOptions().timeZone||'America/Chicago')};
+    const r=await hdApi(path,{method:'POST', headers:{'Idempotency-Key':f.idem}, body:JSON.stringify(payload)});
+    if(r.status===200||r.status===201){
+      state.hdFlow=null;
+      state.hdNotice=f.mode==='reschedule'?'Your session was moved.':'Your session is booked.';
+      if(r.body&&r.body.warning) state.hdNotice+=' '+r.body.warning;
+      state.hdData=null;
+      await loadHelpDesk();
+    }else{
+      state.hdErr=hdPlain(r.body&&r.body.error);
+      if(r.body&&r.body.error==='insufficient_credits'&&f.step===3) f.step=2;
+    }
+  }catch(e){ state.hdErr='Something went wrong. Please try again.'; }
+  state.hdBusy=false;
+  if(state.screen==='help') render();
+}
+async function hdCancelSession(bookingId){
+  if(state.hdBusy) return;
+  const session=hdSessions().find(s=>s.bookingId===bookingId);
+  if(state.hdCancelArm!==bookingId){ state.hdCancelArm=bookingId; state.hdErr=''; render(); return; }
+  state.hdBusy=true; state.hdErr='';
+  const confirmLate=(session&&session.inFreeWindow===false)||state.hdCancelLateFor===bookingId;
+  try{
+    const r=await hdApi('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/help-desk/cancel',{method:'POST', headers:{'Idempotency-Key':crypto.randomUUID()}, body:JSON.stringify({tenant:state.tenant, bookingId, confirmLate})});
+    if(r.status===200){
+      state.hdCancelArm=null; state.hdCancelLateFor=null;
+      state.hdNotice='Your session was cancelled.';
+      if(r.body&&r.body.warning) state.hdNotice+=' '+r.body.warning;
+      state.hdData=null;
+      await loadHelpDesk();
+    }else if(r.body&&r.body.lateCancel){
+      /* The server is the backstop: it says this cancel is late,
+         so the standing rule shows and the next tap confirms it. */
+      const credits=r.body.credits!=null?r.body.credits:(session?session.credits:0);
+      state.hdCancelLateFor=bookingId;
+      state.hdErr='This session starts in under 4 business hours, so cancelling now uses the '+credits+' '+hdCreditWord(credits)+' held for it.';
+    }else{
+      state.hdErr=hdPlain(r.body&&r.body.error);
+    }
+  }catch(e){ state.hdErr='Something went wrong. Please try again.'; }
+  state.hdBusy=false;
+  if(state.screen==='help') render();
+}
+function hdSessionsHtml(hd){
+  if(state.demoMode) return `<div class="empty">Demo mode: sign in to see your sessions.</div>`;
+  if(!hd) return `<div class="empty">Help Desk is not available right now.</div>`;
+  const sessions=hdSessions();
+  if(!sessions.length) return `<div class="empty">No sessions booked.</div>`;
+  return sessions.map(s=>{
+    const armed=state.hdCancelArm===s.bookingId;
+    const lateArmed=armed&&(s.inFreeWindow===false||state.hdCancelLateFor===s.bookingId);
+    let actions='';
+    if(armed&&lateArmed){
+      actions=`<p class="consoleintro">This session starts in under 4 business hours, so cancelling now uses the ${s.credits} ${hdCreditWord(s.credits)} held for it.</p>
+      <div class="hdbtns"><button class="bigbtn" data-hdcancelkeep="1">Keep it</button><button class="bigbtn primary" data-hdcancel="${esc(s.bookingId)}">Use ${s.credits} ${hdCreditWord(s.credits)} and cancel</button></div>`;
+    }else if(armed){
+      actions=`<p class="consoleintro">Cancel this session? The ${s.credits} ${hdCreditWord(s.credits)} held for it will be released.</p>
+      <div class="hdbtns"><button class="bigbtn" data-hdcancelkeep="1">Keep it</button><button class="bigbtn primary" data-hdcancel="${esc(s.bookingId)}">Yes, cancel</button></div>`;
+    }else{
+      actions=`<div class="hdbtns"><button class="bigbtn" data-hdresched="${esc(s.bookingId)}">Reschedule</button><button class="bigbtn" data-hdcancel="${esc(s.bookingId)}">Cancel</button></div>`;
+    }
+    return `<div class="row"><span>${esc(hdKindLabel(s.sessionKind))}<span class="sub">${esc(hdWhen(s.scheduledFor))}</span></span><b>${s.credits} ${hdCreditWord(s.credits)} held</b></div>${actions}`;
+  }).join('');
+}
+function hdFlowHtml(hd){
+  const f=state.hdFlow;
+  if(state.demoMode){
+    return `<p class="consoleintro">Demo mode: booking is off in the demo. Sign in to book a session.</p>
+    <button class="bigbtn" disabled style="opacity:.55">Book a session</button>`;
+  }
+  if(!f){
+    if(!hd||hd.bookingAvailable!==true) return `<div class="empty">Help Desk booking is not available right now.</div>`;
+    return `<button class="bigbtn primary" id="hdStartBtn">Book a session</button>`;
+  }
+  if(f.step===1){
+    const kinds=HD_KINDS.map(k=>`<button class="row hdchoice" data-hdkind="${k.kind}" aria-pressed="${f.kind===k.kind}"><span>${k.label}<span class="sub">${k.detail}</span></span><b>${k.cost} ${hdCreditWord(k.cost)}</b></button>`).join('');
+    return `<div class="hdstep">Step 1 of 3</div>
+    <h3 style="margin:2px 0 10px">What do you need?</h3>
+    <div class="rows">${kinds}</div>
+    <label class="hdlabel" for="hdPurpose">What is this session for?</label>
+    <input class="field" id="hdPurpose" value="${esc(f.purpose)}" autocomplete="off">
+    <label class="hdlabel" for="hdBrand">Which brand or system does it relate to?</label>
+    <input class="field" id="hdBrand" value="${esc(f.brand)}" autocomplete="off">
+    <label class="hdlabel" for="hdDesc">Describe what you need</label>
+    <textarea class="field" id="hdDesc">${esc(f.description)}</textarea>
+    <label class="hdlabel" for="hdPriority">Priority</label>
+    <select class="field" id="hdPriority">
+      <option value="1"${f.priority==='1'?' selected':''}>1</option>
+      <option value="2"${f.priority==='2'?' selected':''}>2</option>
+      <option value="3"${f.priority==='3'?' selected':''}>3</option>
+    </select>
+    <div class="hdbtns">
+      <button class="bigbtn" data-hdcancelflow="1">Cancel</button>
+      <button class="bigbtn primary" id="hdToStep2"${f.kind?'':' disabled style="opacity:.55"'}>Continue</button>
+    </div>`;
+  }
+  if(f.step===2){
+    const a=f.avail;
+    const kindDef=HD_KINDS.find(k=>k.kind===f.kind);
+    let inner=''; let pickable=false;
+    if(!a||f.times===null){
+      inner=`<div class="empty">Loading open times.</div>`;
+    }else if(a.durationUnavailable){
+      inner=`<div class="empty">Booking for this session length is not available right now.</div>`;
+    }else if(a.bookingAvailable!==true){
+      inner=`<div class="empty">Help Desk booking is not available right now.</div>`;
+    }else{
+      const bal=a.balance||{available:0, held:0, cost:kindDef?kindDef.cost:0, covers:true};
+      const line=`<p class="consoleintro">You have ${bal.available} ${hdCreditWord(bal.available)}; this session holds ${bal.cost} ${hdCreditWord(bal.cost)}.</p>`;
+      if(bal.covers===false){
+        const packs=(hd&&hd.prices&&Array.isArray(hd.prices.packs)&&hd.prices.packs.length)?hd.prices.packs
+          :[{id:'pack-1', credits:1, priceCents:3000}, {id:'pack-5', credits:5, priceCents:15000}, {id:'pack-10', credits:10, priceCents:28500}, {id:'pack-25', credits:25, priceCents:67500}];
+        inner=line+`<p class="consoleintro">Your balance cannot cover this session yet. Credit packs:</p>
+        <div class="rows">${packs.map(p=>`<div class="row"><span>${p.credits} ${hdCreditWord(p.credits)}</span><b>${hdMoney(p.priceCents)}</b></div>`).join('')}</div>
+        <p class="consoleintro">Live purchase is not open yet. We will record your purchase and confirm by email.</p>`;
+      }else if(!f.times.length){
+        inner=line+`<div class="empty">No open times in the next two weeks. Please check back soon.</div>`;
+      }else{
+        pickable=true;
+        let lastDay=''; let btns='';
+        for(const t of f.times){
+          const day=new Date(t.startTime).toLocaleDateString(undefined,{weekday:'long', month:'short', day:'numeric'});
+          if(day!==lastDay){ btns+=`<div class="hdstep">${esc(day)}</div>`; lastDay=day; }
+          btns+=`<button class="row hdchoice" data-hdtime="${esc(t.startTime)}" aria-pressed="${f.startTime===t.startTime}"><span>${esc(new Date(t.startTime).toLocaleTimeString(undefined,{hour:'numeric', minute:'2-digit'}))}</span></button>`;
+        }
+        inner=line+btns;
+      }
+    }
+    return `<div class="hdstep">${f.mode==='reschedule'?'Move your session':'Step 2 of 3'}</div>
+    <h3 style="margin:2px 0 10px">Pick a time</h3>
+    ${inner}
+    <div class="hdbtns">
+      <button class="bigbtn" data-hdback="1">${f.mode==='reschedule'?'Cancel':'Back'}</button>
+      ${pickable?`<button class="bigbtn primary" id="hdToStep3"${f.startTime?'':' disabled style="opacity:.55"'}>Continue</button>`:''}
+    </div>`;
+  }
+  const k=HD_KINDS.find(x=>x.kind===f.kind)||{label:hdKindLabel(f.kind), cost:0};
+  const summary=f.mode==='reschedule'
+    ? `${k.label} · ${esc(hdWhen(f.startTime))} · your ${k.cost} ${hdCreditWord(k.cost)} hold carries across`
+    : `${k.label} · ${esc(hdWhen(f.startTime))} · ${k.cost} ${hdCreditWord(k.cost)} held`;
+  return `<div class="hdstep">${f.mode==='reschedule'?'Move your session':'Step 3 of 3'}</div>
+  <h3 style="margin:2px 0 10px">Confirm</h3>
+  <p class="consoleintro">${summary}</p>
+  <div class="hdbtns">
+    <button class="bigbtn" data-hdback="2">Back</button>
+    <button class="bigbtn primary" id="hdConfirmBtn">${state.hdBusy?'Saving':(f.mode==='reschedule'?'Confirm move':'Confirm booking')}</button>
+  </div>`;
+}
+function hdCreditsHtml(hd){
+  if(state.demoMode) return `<div class="empty">Demo mode: sign in to see your balance.</div>`;
+  if(!hd) return `<div class="empty">Help Desk is not available right now.</div>`;
+  const expiry=hd.nextExpiryAt?`<div class="row"><span>Next expiry</span><b>${esc(new Date(hd.nextExpiryAt).toLocaleDateString(undefined,{month:'short', day:'numeric', year:'numeric'}))}</b></div>`:'';
+  const history=(hd.history||[]).length?`<div class="rows" style="margin-top:12px">${hd.history.map(h=>`<div class="row"><span>${esc(h.summary||'')}<span class="sub">${h.occurredAt?esc(new Date(h.occurredAt).toLocaleDateString(undefined,{month:'short', day:'numeric', year:'numeric'})):''}</span></span><b>${h.credits!=null?esc(String(h.credits)):''}</b></div>`).join('')}</div>`:'';
+  return `<div class="rows">
+    <div class="row"><span>Credit balance</span><b>${esc(String(hd.balanceCredits))} ${hdCreditWord(hd.balanceCredits)}</b></div>
+    <div class="row"><span>Available</span><b>${esc(String(hd.availableCredits!=null?hd.availableCredits:hd.balanceCredits))}</b></div>
+    <div class="row"><span>On hold</span><b>${esc(String(hd.heldCredits!=null?hd.heldCredits:0))}</b></div>
+    ${expiry}
+  </div>${history}`;
 }
 function vSearch(){
   const q=(state.lastSearch||'').toLowerCase();
@@ -5638,12 +5936,12 @@ async function sendConcierge(){
   }
 }
 async function openConcierge(){
-  // The header button needs the same /api/config value the Help view
-  // uses; load it if this session has not yet. A null booking URL
-  // hides the button entirely: fail closed, never a dead link.
+  // The popup keeps the session's config warm for the rest of the
+  // app. The Help Desk door is in-app now (simplified flow
+  // standard, 2026-12-10): a button labeled "Help Desk" that
+  // routes to the Help Desk screen, never an external link.
   try{ await loadConfig(); }catch{}
-  const booking=CONFIG?.helpDeskBookingUrl;
-  const visit=booking?`<a class="bigbtn hdlink" href="${esc(booking)}" target="_blank" rel="noopener">Visit Help Desk</a>`:'';
+  const visit=`<button class="bigbtn" id="conciergeHelpDesk" style="width:100%">Help Desk</button>`;
   $('popupRoot').innerHTML=`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Concierge">
     <button class="xbtn" id="popupX" aria-label="Close">✕</button>
     <h2>💬 Concierge</h2>
@@ -5698,6 +5996,7 @@ async function attemptLogout(){
   state.undoActions=null; state.undoOpen=false; state.undoBusy=false;
   state.lists=null; state.listsTenant=null; state.editListId=null; state.confirmDeleteListId=null;
   state.runList=null; state.runItems=[]; state.notifItems=null; state.notifUnread=0; state.picker=null; state.contactSplit=null;
+  state.hdData=null; state.hdTenant=null; state.hdFlow=null; state.hdErr=''; state.hdNotice=''; state.hdCancelArm=null; state.hdCancelLateFor=null;
   closeContact();
   go('login');
 }
@@ -5837,9 +6136,21 @@ document.addEventListener('click',e=>{
     if(b.dataset.nav==='engine'){ openEngine(); return }
     if(b.dataset.nav==='lists'){ state.editListId=null; state.editItems=null; state.moveForItem=null; state.confirmDeleteListId=null; loadLists().then(()=>{ if(state.screen==='lists') render(); }); return go('lists'); }
     const map={opps:'opps',insights:'insights',help:'help',search:'search',create:'create',forgot:'forgot',territory:'territory',pinsights:'pinsights',affiliates:'affiliates'};
-    if(map[b.dataset.nav]==='help'){ state.ticketId=null; state.loginErr=''; if(!state.demoMode) loadConfig().catch(()=>{}); go('help'); loadPastRequests(); return; }
+    if(map[b.dataset.nav]==='help'){ state.ticketId=null; state.loginErr=''; if(!state.demoMode) loadConfig().catch(()=>{}); go('help'); loadPastRequests(); loadHelpDesk(); return; }
     return go(map[b.dataset.nav]||'home');
   }
+  if(b.id==='hdStartBtn'){ hdStartFlow('book'); return; }
+  if(b.dataset.hdkind){ hdHarvest(); if(state.hdFlow){ state.hdFlow.kind=b.dataset.hdkind; state.hdErr=''; render(); } return; }
+  if(b.id==='hdToStep2'){ hdHarvest(); if(state.hdFlow&&state.hdFlow.kind){ state.hdFlow.step=2; state.hdErr=''; hdLoadTimes(); render(); } return; }
+  if(b.dataset.hdtime){ if(state.hdFlow){ state.hdFlow.startTime=b.dataset.hdtime; state.hdErr=''; render(); } return; }
+  if(b.id==='hdToStep3'){ if(state.hdFlow&&state.hdFlow.startTime){ state.hdFlow.step=3; state.hdErr=''; render(); } return; }
+  if(b.dataset.hdback){ const f=state.hdFlow; if(f){ if(b.dataset.hdback==='2'){ f.step=2; } else if(f.mode==='reschedule'){ state.hdFlow=null; } else { f.step=1; } state.hdErr=''; render(); } return; }
+  if(b.dataset.hdcancelflow){ state.hdFlow=null; state.hdErr=''; render(); return; }
+  if(b.id==='hdConfirmBtn'){ hdConfirmFlow(); return; }
+  if(b.dataset.hdresched){ hdStartFlow('reschedule', b.dataset.hdresched); return; }
+  if(b.dataset.hdcancel){ hdCancelSession(b.dataset.hdcancel); return; }
+  if(b.dataset.hdcancelkeep){ state.hdCancelArm=null; state.hdCancelLateFor=null; render(); return; }
+  if(b.id==='conciergeHelpDesk'){ closePopup(); state.ticketId=null; state.loginErr=''; go('help'); loadPastRequests(); loadHelpDesk(); return; }
   if(b.dataset.view){state.oppView=b.dataset.view; state.lastOppView=b.dataset.view; return go('list')}
   if(b.dataset.feed){openFeed(b.dataset.feed); return}
   if(b.dataset.list){state.oppView=b.dataset.list; return go('list')}
@@ -6100,7 +6411,7 @@ function vLists(){
     const chip=deadlineChip(l);
     const marker=listStateMarker(l);
     return `<div class="row" style="flex-direction:column; align-items:stretch; gap:8px">
-      <span style="font-size:19px; font-weight:700">${esc(l.name||'Saved list')}</span>
+      <span style="font-size:15px; font-weight:700">${esc(l.name||'Saved list')}</span>
       ${l.tag?`<span><span class="badge">${esc(l.tag)}</span></span>`:''}
       ${l.description?`<span style="font-size:15px">${esc(l.description)}</span>`:''}
       <span style="font-size:15px; color:var(--muted)">${((l.counts||{}).pending)||0} to contact · ${((l.counts||{}).done)||0} done${kindsLabel(l)?' · '+esc(kindsLabel(l)):''}${marker?' · '+esc(marker):''}</span>
@@ -8178,7 +8489,7 @@ function vNotifs(){
       const unread=state.notifFetchedUnread&&state.notifFetchedUnread.has(n.id);
       return `<div class="row" style="flex-direction:column; align-items:stretch; gap:6px" data-notif-open="${esc(n.id)}">
       <span style="font-size:14px; color:var(--muted)">${unread?'<span class="notifdot"></span>':''}${esc(NOTIF_TYPE_LABELS[n.type]||n.type)}${n.tenantName?' · '+esc(n.tenantName):''} · ${esc(relTime(n.createdAt))}</span>
-      <span style="font-size:17px; font-weight:650">${esc(n.title)}</span>
+      <span style="font-size:15px; font-weight:650">${esc(n.title)}</span>
       ${n.body?`<span style="font-size:15px; color:var(--muted)">${esc(n.body)}</span>`:''}
       <span class="chips" style="margin:4px 0 0">
         <button class="chip" data-notif-archive="${esc(n.id)}">Archive</button>
@@ -8233,7 +8544,7 @@ async function openNotification(id){
     if(parts[0]==='feed'){ openFeed('all'); return; }
     if(parts[0]==='list'){ await loadLists(); go('lists'); return; }
   }
-  if(parts[0]==='tickets'){ go('help'); loadPastRequests(); return; }
+  if(parts[0]==='tickets'){ go('help'); loadPastRequests(); loadHelpDesk(); return; }
 }
 function closePopup(){ $('popupRoot').innerHTML=''; }
 function closeContact(){ closePopup(); }
