@@ -344,17 +344,17 @@ button.row:hover{border-color:rgba(31,226,255,.55)}
 }
 .badge.late{background:var(--glow-archive); color:#fff}
 .notifdot{display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--cyan); margin-right:8px; vertical-align:1px}
-/* AI Engine mini view (Phase 2B, 2026-12-03): compact leg cards
+/* Engine leg cards (Phase 2B, 2026-12-03): compact leg cards
    mirroring the engine map's state treatments (endpoint contract
    Section 5) in the shell's own idiom. Each leg card carries its
    state as data-state; the state drives the border and glow
    color through --engglow. idle rests plain, queued breathes
    softly, active glows steadily, and the notable states
    (finished, bugged, stuck, stopped, paused) hold a colored
-   marker chip; a fresh transition into a notable state fires
-   one pulse ring (see pulseEngineChanges). A leg that has never
-   reported renders with no data-state at all: built and waiting,
-   never broken. */
+   marker chip. A leg that has never reported renders with no
+   data-state at all: built and waiting, never broken. These
+   styles now serve the PartnerHQ Your Engine cards (the OppHQ
+   mini view that introduced them retired in Build B). */
 .englegs{display:flex; flex-direction:column; gap:14px}
 .engleg{
   --engglow:transparent;
@@ -448,7 +448,11 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
    and the controls ride the field. */
 .panel.panel-dash{width:min(1180px,100%); padding:0; background:none; border:0; box-shadow:none; backdrop-filter:none}
 .panel.enter.panel-dash{animation:rise .38s ease both}
-.orbdash{position:relative; height:calc(100dvh - 44px); min-height:520px; border-radius:14px; overflow:hidden; background:#04060c}
+/* Full-window orb (Build B, Hayden, 2026-12-12): the field is
+   the whole window, a fixed layer under every float and popup.
+   The panel that hosts it carries no chrome of its own
+   (panel-dash, above), so nothing frames the field. */
+.orbdash{position:fixed; inset:0; z-index:2; overflow:hidden; background:#04060c}
 .orbdash #orbStage{position:absolute; inset:0}
 .orbdash .orbcanvas{position:absolute; inset:0; width:100%; height:100%; border-radius:0}
 .orbdash .err{margin:16px}
@@ -491,6 +495,27 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
 @media (prefers-reduced-motion: reduce){
   .orbstream{transition:none}
 }
+/* HQ home over the orb field (Build B home merge, 2026-12-12):
+   the tenant's Start actions ride the field's top edge as one
+   compact cluster: the HQ title, the action row (the home's
+   usual buttons, shrunk to row pills over a translucent ground
+   so the field reads through), and Switch HQ under it. The
+   cluster is fixed, so it holds its place while the field
+   animates beneath it; the floats keep their own corners. */
+.homeorb-top{position:fixed; top:12px; left:50%; transform:translateX(-50%); z-index:6; width:min(620px,calc(100% - 24px)); text-align:center}
+.homeorb-title{margin:0 0 10px; font-size:22px; font-weight:760; letter-spacing:-.5px; text-shadow:0 1px 10px rgba(0,0,0,.75)}
+.homeorb-actions{display:flex; flex-wrap:wrap; gap:8px; justify-content:center}
+.homeorb-actions .bigbtn{width:auto; padding:9px 16px; background:rgba(16,28,48,.88); text-decoration:none}
+.homeorb-actions a.bigbtn{display:inline-block}
+.homeorb-top .quiet{text-shadow:0 1px 8px rgba(0,0,0,.8)}
+/* The Lead Profile (Build B, 2026-12-12): the one profile form
+   of a lead: a state-dot header, the status and strength pills,
+   the field rows, and the intent. It renders inside the orb
+   selection popup and as the feed's expanded card, so a lead
+   reads the same everywhere it opens. */
+.lp-head{display:flex; align-items:center; gap:9px}
+.lp-dot{width:11px; height:11px; border-radius:50%; flex:none}
+.lp-title{font-size:22px; font-weight:760; line-height:1.2}
 .feedpos{text-align:center; color:var(--muted); font-size:15px; font-weight:650; margin-bottom:12px}
 .feedcard{
   background:rgba(22,35,58,.55); border:1px solid var(--line); border-radius:14px;
@@ -717,13 +742,12 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
      scrollable, instead of a near-full-width card laid over
      the feed title and filter row. */
   .undopanel{top:auto; bottom:84px; right:16px; width:auto; max-height:calc(100dvh - 180px); overflow-y:auto}
-  /* Orb dashboard, phone tier: the field fills the smaller
-     view (the body padding is 14px here), the stream tab is a
+  /* Orb dashboard, phone tier: the field is the full window
+     at every tier (the fixed layer above); the stream tab is a
      left-edge chip at the standard float padding, clear of the
      bottom-left Back float and the bottom-right cluster, and
      the expanded stream takes most of the width. The caption
      lifts above the float stack instead of hiding behind it. */
-  .orbdash{height:calc(100dvh - 28px); min-height:440px}
   .orbtab{padding:10px 7px; font-size:13px}
   .orbstream{width:88%}
   .orbdash-cap{bottom:118px; width:calc(100% - 120px)}
@@ -787,7 +811,7 @@ const state={
   runList:null, runItems:[], runIndex:0, runDoneCount:0, runSkipCount:0, runBusy:false, runErr:'', runMsg:'',
   notifItems:null, notifUnread:0, notifTenant:'all', notifType:'all', notifView:'active',
   floorItems:null, floorTenant:'all', floorFamily:'all', floorErr:'', floorStreamOpen:false,
-  floorView:'stream', orbFailed:false, orbLastTap:null, orbRecords:{}, orbHoverId:null, orbHoverTouch:false,
+  orbFailed:false, orbLastTap:null, orbRecords:{}, orbHoverId:null, orbHoverTouch:false, homeFeedOpen:false,
   notifFrom:'choose', notifFetchedUnread:null, confirmReportId:null,
   pfeedLane:null, pfeedGroup:'working', pfeedIndex:0, pfeedView:'cards', pfeedErr:'', pfeedBusy:false, pfeedSwipeAt:0, pfeedUndo:null, pfeedExpanded:false,
   ntIndex:0, ntSwipeAt:0, loTerritory:'', loIndustry:'', loIndex:0, loErr:'', loSwipeAt:0, loExpanded:false,
@@ -796,9 +820,9 @@ const state={
   naTerritory:'', naIndustry:'', naErr:'', naMsg:'',
   bidderId:null, bidder:null, bidderErr:'', bidderMsg:'', bidderBusy:false,
   hdData:null, hdTenant:null, hdErr:'', hdNotice:'', hdFlow:null, hdCancelArm:null, hdCancelLateFor:null, hdBusy:false,
-  engineFor:undefined, engineMap:null,
+  engineFor:undefined,
   appStatus:null, appStatusOpen:false,
-  hwFeedState:null, hwAchievements:null, hwSettingsFor:null,
+  hwFeedState:null, hwAchievements:null, hwSettingsFor:null, hwSettingsDone:false,
   demoMode:false, demoNotifs:null,
   loginErr:'', createMsg:'', ticketId:null, busy:false, fatalErr:''
 };
@@ -960,7 +984,7 @@ async function selectTenant(slug){
     await loadTenantData(slug);
     state.lists=null; state.listsTenant=null;
     await loadLists();
-    state.engineFor=undefined; state.engineMap=null; stopEnginePoll();
+    state.engineFor=undefined; state.homeFeedOpen=false;
     refreshBell();
     go('home');
     refreshEngine();
@@ -1454,6 +1478,7 @@ async function loadHwfeedSettings(){
   if(state.demoMode||!ACCESS_TOKEN||!state.user) return;
   if(state.hwSettingsFor===state.user) return;
   state.hwSettingsFor=state.user;
+  state.hwSettingsDone=false;
   try{
     const feed=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/hwfeed');
     state.hwFeedState=feed.state||null;
@@ -1462,6 +1487,7 @@ async function loadHwfeedSettings(){
     const ach=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/hwfeed/achievements');
     state.hwAchievements=Array.isArray(ach.items)?ach.items:[];
   }catch(e){ state.hwAchievements=null; }
+  state.hwSettingsDone=true;
   if(state.screen==='pprofile') render();
 }
 async function toggleHwfeedEnabled(){
@@ -1482,10 +1508,17 @@ function hwfeedSettingsHtml(){
   loadHwfeedSettings();
   const st=state.hwFeedState;
   const enabled=!st||st.feedEnabled!==false;
-  const toggle=!st?`<div class="empty">HWFeed is not available right now.</div>`
+  /* While the load is in flight the block reads as loading,
+     never as failure (Build B nit, 2026-12-12): the error-shaped
+     lines below are reserved for a load that finished and
+     failed, which hwSettingsDone distinguishes. */
+  const loading=!state.hwSettingsDone;
+  const toggle=loading?`<div class="empty">Loading your feed settings…</div>`
+    :!st?`<div class="empty">HWFeed is not available right now.</div>`
     :`<div class="row"><span>HWFeed<br><span style="color:var(--muted);font-size:15px">The collective feed of finished HaydenWorks activity, in every HaydenWorks app. Turning it off here turns it off everywhere; the feed's own Ignore Feed control does the same.</span></span><button class="bigbtn" style="width:auto" data-hwfeed-toggle="1">${enabled?'On — turn off':'Off — turn on'}</button></div>`;
   const ach=state.hwAchievements;
-  const achHtml=ach===null?`<div class="empty">Your achievements could not load right now.</div>`
+  const achHtml=loading?`<div class="empty">Loading your achievements…</div>`
+    :ach===null?`<div class="empty">Your achievements could not load right now.</div>`
     :!ach.length?`<div class="empty">No achievements yet. Your finished milestones will be recorded here.</div>`
     :`<div class="rows">${ach.map(a=>`<div class="row"><span>${esc(a.headline||'')}<br><span style="color:var(--muted);font-size:15px">${esc(a.subjectLabel||'')}${a.createdAt?` · ${esc(appStatusWhen(a.createdAt)||'')}`:''}</span></span><b>${esc(a.lane||'')}</b></div>`).join('')}</div>`;
   return `<h2 class="sect">HWFeed</h2>
@@ -1575,14 +1608,16 @@ async function refreshBell(){
   renderBell();
 }
 
-/* AI Engine mini view (Phase 2B, 2026-12-03; endpoint contract:
-   ai-engine-builds/phase2-prep/HWHQ-ENDPOINT-CONTRACT.md). The
-   engine function is a sibling of this app's own function on the
-   same Supabase project, so its base is the configured Supabase
-   URL plus /functions/v1/engine, and the credential is the
-   session token the shell already holds. No tenant is ever
+/* AI Engine existence probe (Phase 2B, 2026-12-03; endpoint
+   contract: ai-engine-builds/phase2-prep/HWHQ-ENDPOINT-CONTRACT.md).
+   The engine function is a sibling of this app's own function on
+   the same Supabase project, so its base is the configured
+   Supabase URL plus /functions/v1/engine, and the credential is
+   the session token the shell already holds. No tenant is ever
    named to it: scope is proven server-side from the session,
-   and the index answer is filtered here to the HQ on screen. */
+   and the index answer is filtered here to the HQ on screen.
+   Since Build B (2026-12-12) the probe gates only the home's
+   external AI Engine link; the in-shell mini view is retired. */
 async function engineApi(path){
   const cfg=await loadConfig();
   if(!cfg.supabaseUrl||!ACCESS_TOKEN) throw Object.assign(new Error('engine_unavailable'),{status:0});
@@ -1593,9 +1628,11 @@ async function engineApi(path){
 }
 /* Probe the engine index for the HQ on screen. Fired when an HQ
    is picked (beside refreshBell), never from inside a render, so
-   it cannot loop. Any failure, including the function's 501
+   it cannot loop. The probe's only job now is existence (Build
+   B, 2026-12-12): it gates the home's AI Engine link to the
+   engine webapp. Any failure, including the function's 501
    not-configured state, leaves no entry point: a tenant with no
-   engine row renders no mini view and no placeholder, and an
+   engine row renders no link and no placeholder, and an
    engine belonging to another tenant is filtered out here even
    before the server-side scope proof is considered. */
 async function refreshEngine(){
@@ -1610,59 +1647,6 @@ async function refreshEngine(){
   }
   if(state.screen==='home') render();
 }
-const ENGINE_POLL_MS=30000;
-const ENGINE_NOTABLE=Object.freeze(['finished','bugged','stuck','stopped','paused']);
-let engineTimer=null;
-function stopEnginePoll(){
-  if(engineTimer){ clearInterval(engineTimer); engineTimer=null; }
-}
-/* Open the engine screen: load the map, then poll it every
-   ENGINE_POLL_MS while the screen stays open (the contract's
-   polling mode; the header shows the snapshot time, so the
-   freshness is honest). A 404 or 501 means the engine is gone
-   or unwired: the entry point clears and the user lands back
-   Home, silently, never with an error. Any other failure keeps
-   the last rendered map and the next poll retries. */
-async function openEngine(){
-  if(!state.engineFor){ go('home'); return; }
-  go('engine');
-  await loadEngineMap(true);
-  stopEnginePoll();
-  engineTimer=setInterval(()=>{ if(state.screen==='engine') loadEngineMap(false); else stopEnginePoll(); },ENGINE_POLL_MS);
-}
-async function loadEngineMap(first){
-  const entry=state.engineFor; if(!entry) return;
-  try{
-    const m=await engineApi('/'+encodeURIComponent(entry.engine_code)+'/map');
-    const prev=state.engineMap;
-    state.engineMap=m;
-    if(state.screen!=='engine') return;
-    render();
-    if(prev&&!first) pulseEngineChanges(prev,m);
-  }catch(e){
-    if(e.status===404||e.status===501){
-      state.engineFor=null; state.engineMap=null; stopEnginePoll();
-      if(state.screen==='engine') go('home');
-    }
-    /* Any other failure keeps the last map (or the loading
-       state on first load); the next poll retries. */
-  }
-}
-/* A leg that changed into a notable state since the last map
-   gets one pulse on its fresh card: a pulse the user sees
-   always corresponds to a real recorded transition. */
-function pulseEngineChanges(prev,next){
-  const before={};
-  for(const l of prev.legs||[]) before[l.leg_key]=l.state?l.state.state:null;
-  const changed=new Set();
-  for(const l of next.legs||[]){
-    const now=l.state?l.state.state:null;
-    if(now&&now!==before[l.leg_key]&&ENGINE_NOTABLE.includes(now)) changed.add(l.leg_key);
-  }
-  if(!changed.size) return;
-  document.querySelectorAll('.engleg').forEach(el=>{ if(changed.has(el.dataset.leg)) el.classList.add('engpulse'); });
-}
-
 function vLoading(){
   panel(`<h1 class="title">Loading</h1><div class="empty">One moment.</div>`);
 }
@@ -2044,20 +2028,36 @@ function vHome(){
      an Exit demo button, the console is the demo set (the
      opportunity, list, insight, and help entries; the bell
      carries the demo's notices, as live), and Exit demo
-     replaces Switch HQ. */
+     replaces Switch HQ. The demo never mounts an orb (Build B):
+     its home is exactly this console. */
   const tagName=state.demoMode?'Demo':(v.version&&v.version!=='full'?v.version.charAt(0).toUpperCase()+v.version.slice(1):'');
   const tag=tagName?`<span class="tag">${esc(tagName)}</span>`:'';
-  panel(`<h1 class="title">${esc(v.name)} OpportunityHQ${tag}</h1>
-  ${state.demoMode?`<div class="demobanner"><span>You are viewing a demo with sample data. Nothing here is a real lead.</span><button class="demobtn" data-demo-exit="1">Exit demo</button></div>`:''}
+  if(state.demoMode){
+    panel(`<h1 class="title">${esc(v.name)} OpportunityHQ${tag}</h1>
+  <div class="demobanner"><span>You are viewing a demo with sample data. Nothing here is a real lead.</span><button class="demobtn" data-demo-exit="1">Exit demo</button></div>
   <div class="stack">
     <button class="bigbtn primary" data-nav="opps">Opportunities</button>
-    ${state.engineFor?`<button class="bigbtn" data-nav="engine">AI Engine</button>`:''}
     ${listsOnFor(state.tenant)?`<button class="bigbtn" data-nav="lists">Saved Lists${listsPendingTotal()>0?` <span class="count">(${listsPendingTotal()})</span>`:''}</button>`:''}
     <button class="bigbtn" data-nav="insights">Insights</button>
     <button class="bigbtn" data-nav="help">Help Desk</button>
-    ${state.demoMode?'':`<button class="bigbtn" data-nav="search">Search</button>`}
   </div>
-  ${state.demoMode?`<button class="quiet" data-demo-exit="1">Exit demo</button>`:`<button class="quiet" data-nav="choose">Switch HQ</button>`}`, null, true);
+  <button class="quiet" data-demo-exit="1">Exit demo</button>`, null, true);
+    return;
+  }
+  /* The orb home (Build B home merge, Hayden, 2026-12-12):
+     entering an OpportunityHQ lands on its orb field. The
+     field is the full-window layer, the HQ's Start actions
+     ride its top edge as one compact cluster, and the left
+     tab carries the tenant's 'new' queue as a list overlay
+     (homeOrbHtml, with the orb machinery below). The panel
+     sheds its chrome (panel-dash), so the home is the field
+     and its controls, nothing else. The orb mounts after the
+     panel lands, the floor's pattern. */
+  panelClass('panel-dash');
+  panel(homeOrbHtml(v, tag), null, true);
+  mountOrb();
+  ensureOrbTimer();
+  loadOrbData();
 }
 /* The partner Start stack (PartnerHQ menu restructure,
    2026-12-09; migration 040): when the tenant's map carries a
@@ -5537,20 +5537,9 @@ function vFeed(){
   const chipsRow=`<div class="feedchips">${sw?`<span class="badge strength">${esc(sw)}</span>`:''}<span class="badge">New</span>${fresh(l)?'<span class="badge hot">Hot</span>':''}</div>`;
   const amt=amountText(l.amount);
   const card=state.feedExpanded
-    ? `<div class="feedcard expanded" id="feedCard">${chipsRow}
+    ? `<div class="feedcard expanded" id="feedCard">
       <div class="feedscroll">
-      <div class="feedtitle">${esc(l.title)}</div>
-      <div class="rows" style="margin-top:14px">
-        <div class="row"><span>County</span><b>${esc(l.area)}</b></div>
-        <div class="row"><span>Type</span><b>${typeLabel(l)}</b></div>
-        ${l.providerFit?`<div class="row"><span>Provider Fit</span><b>${esc(l.providerFit)}</b></div>`:''}
-        ${amt?`<div class="row"><span>Amount</span><b>${esc(amt)}</b></div>`:''}
-        <div class="row"><span>Contact</span><b>${esc(l.route)}</b></div>${contactValueRows(l)}
-        <div class="row"><span>Status</span><b>${esc(statusLabel(l.status))}${l.pendingSync?' · Saving':''}</b></div>
-        <div class="row"><span>Posted</span><b>${esc(postedLabel(l))}</b></div>
-        ${l.updatedAt?`<div class="row"><span>Updated</span><b>${esc(new Date(l.updatedAt).toLocaleDateString(undefined,{month:'short',day:'numeric'}))}</b></div>`:''}
-      </div>
-      ${l.intent?`<p class="feedintent">${esc(l.intent)}</p>`:''}
+      ${leadProfileHtml(l)}
       </div>
       <div class="stack" style="margin-top:16px">
         <button class="bigbtn primary" id="feedContactBtn">Contact</button>
@@ -5645,19 +5634,11 @@ function vInsights(){
     <div class="row"><span>Opportunities</span><b>${ls.length}</b></div>
   </div>`, corners('home'), true);
 }
-/* AI Engine screen (Phase 2B, read-only): the HQ's engine as a
-   compact leg map. The legs render in the map's own order with
-   the contract's state treatments in compact form (see the
-   .engleg styles): the state word as a chip, the leg's one-line
-   summary, the client note when the leg carries one, and the
-   last-movement age from its heartbeat and receipt times. A
-   leg whose state is null has never reported: it renders at
-   rest with a Waiting chip and no age, never as broken. The
-   wires between legs are a plain list under the legs, labelled
-   when the map labels them. One panel call whatever the state,
-   so the loading state and the loaded map share the chrome. */
-const ENGINE_STATE_LABELS=Object.freeze({idle:'Idle',queued:'Queued',active:'Active',finished:'Finished',bugged:'Bugged',stuck:'Stuck',stopped:'Stopped',paused:'Paused'});
-const ENGINE_STATUS_LABELS=Object.freeze({building:'Building',live:'Live',paused:'Paused',retired:'Retired'});
+/* The age helper the PartnerHQ Your Engine cards read their
+   receipt ages through (vPartnerEngine). The OppHQ AI Engine
+   mini view that also used it retired in Build B (2026-12-12):
+   the home's AI Engine entry is an external link to the engine
+   webapp now, and only this helper survives. */
 function engAge(iso){
   const t=new Date(iso).getTime();
   if(Number.isNaN(t)) return '';
@@ -5667,40 +5648,6 @@ function engAge(iso){
   const hrs=Math.round(mins/60);
   if(hrs<24) return hrs+'h ago';
   return Math.round(hrs/24)+'d ago';
-}
-function engMovedLabel(l){
-  if(!l.state) return '';
-  const times=[l.state.heartbeat_at,l.state.last_received_at].map(x=>x?new Date(x).getTime():NaN).filter(Number.isFinite);
-  if(!times.length) return '';
-  const age=engAge(new Date(Math.max(...times)).toISOString());
-  return age?'Last movement '+age:'';
-}
-function vEngine(){
-  const m=state.engineMap;
-  let body;
-  if(!m){
-    body=`<h1 class="title">AI Engine</h1><div class="empty">Loading your engine.</div>`;
-  }else{
-    const names={};
-    for(const l of m.legs||[]) names[l.leg_key]=l.display_name;
-    const legs=(m.legs||[]).map(l=>{
-      const st=l.state?l.state.state:null;
-      const age=engMovedLabel(l);
-      return `<div class="engleg" data-leg="${esc(l.leg_key)}"${st?` data-state="${esc(st)}"`:''}>
-      <div class="enghead"><span class="engname">${esc(l.display_name)}</span><span class="engstate">${esc(st?(ENGINE_STATE_LABELS[st]||st):'Waiting')}</span></div>
-      ${l.summary?`<div class="engsum">${esc(l.summary)}</div>`:''}
-      ${l.state&&l.state.note?`<div class="engnote">${esc(l.state.note)}</div>`:''}
-      ${age?`<div class="engage">${esc(age)}</div>`:''}
-    </div>`;
-    }).join('');
-    const conns=(m.connections||[]).length?`<div class="rows engconns">${(m.connections||[]).map(c=>`<div class="row"><span>${esc(names[c.from_leg_key]||c.from_leg_key)} → ${esc(names[c.to_leg_key]||c.to_leg_key)}</span>${c.label?`<b>${esc(c.label)}</b>`:''}</div>`).join('')}</div>`:'';
-    const snap=m.generated_at?new Date(m.generated_at):null;
-    const snapText=snap&&!Number.isNaN(snap.getTime())?snap.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}):'';
-    body=`<h1 class="title">${esc(m.engine.display_name)}</h1>
-  <p class="engfresh">${esc(ENGINE_STATUS_LABELS[m.engine.status]||m.engine.status)}${snapText?` · Updated ${esc(snapText)} · refreshes automatically`:''}</p>
-  <div class="englegs">${legs||'<div class="empty">Your engine is being built. Its parts will appear here as they are connected.</div>'}</div>${conns}`;
-  }
-  panel(body, corners('home'), true);
 }
 function vHelp(){
   /* The Help screen IS the Help Desk screen (simplified flow
@@ -6003,8 +5950,7 @@ function vSearch(){
 }
 function render(){
   if(state.screen!=='feed') stopFeedChrome();
-  if(state.screen!=='engine') stopEnginePoll();
-  if(state.screen!=='floor') stopOrb();
+  if(!orbSurface()) stopOrb();
   /* A full render rebuilds the panel. If it interrupts typing in
      the picker search (for example, refreshed picker data), keep
      the query in state above and restore the new input's focus and
@@ -6013,7 +5959,7 @@ function render(){
   const active=document.activeElement;
   const pickerSearchFocus=state.screen==='choose'&&active?.id==='chooseSearchInput'
     ? {start:active.selectionStart, end:active.selectionEnd}:null;
-  ({login:vLogin,create:vCreate,forgot:vForgot,setpassword:vSetPassword,choose:vChoose,choosegate:vChooseGate,home:vHome,opps:vOpps,feed:vFeed,list:vList,detail:vDetail,insights:vInsights,help:vHelp,search:vSearch,lists:vLists,listdetail:vListDetail,listrun:vListRun,notifs:vNotifs,floor:vFloor,engine:vEngine,territory:vTerritory,tdetail:vTerritoryDetail,candidates:vCandidates,territorymap:vTerritoryMap,discovery:vDiscovery,demoleads:vDemoLeads,handoffs:vHandoffs,queue:vQueue,qdetail:vQueueDetail,calibration:vCalibration,ledger:vLedger,reference:vReference,assets:vAssets,gatorleads:vGatorLeads,pmlleads:vPmlLeads,assetfoundry:vAssetFoundry,clients:vMichaelClients,inventory:vInventory,pinsights:vPartnerInsights,affiliates:vAffiliates,pprofile:vPartnerProfile,pengine:vPartnerEngine,pshell:vPartnerShell,invchoose:vInvChoose,invmenu:vInvMenu,invfeed:vInvFeed,more:vMore,opphub:vOppHub,auctionshub:vAuctionsHub,newterritory:vNewTerritory,liveopps:vLiveOpps,manageopps:vManageOpps,seatinventory:vSeatInventory,plists:vPartnerLists,plistdetail:vPartnerListDetail,batchselect:vBatchSelect,parchived:vPartnerArchived,newauction:vNewAuction,manageauctions:vManageAuctions,bidder:vBidder,loading:vLoading,error:vError}[state.screen]||vLogin)();
+  ({login:vLogin,create:vCreate,forgot:vForgot,setpassword:vSetPassword,choose:vChoose,choosegate:vChooseGate,home:vHome,opps:vOpps,feed:vFeed,list:vList,detail:vDetail,insights:vInsights,help:vHelp,search:vSearch,lists:vLists,listdetail:vListDetail,listrun:vListRun,notifs:vNotifs,floor:vFloor,territory:vTerritory,tdetail:vTerritoryDetail,candidates:vCandidates,territorymap:vTerritoryMap,discovery:vDiscovery,demoleads:vDemoLeads,handoffs:vHandoffs,queue:vQueue,qdetail:vQueueDetail,calibration:vCalibration,ledger:vLedger,reference:vReference,assets:vAssets,gatorleads:vGatorLeads,pmlleads:vPmlLeads,assetfoundry:vAssetFoundry,clients:vMichaelClients,inventory:vInventory,pinsights:vPartnerInsights,affiliates:vAffiliates,pprofile:vPartnerProfile,pengine:vPartnerEngine,pshell:vPartnerShell,invchoose:vInvChoose,invmenu:vInvMenu,invfeed:vInvFeed,more:vMore,opphub:vOppHub,auctionshub:vAuctionsHub,newterritory:vNewTerritory,liveopps:vLiveOpps,manageopps:vManageOpps,seatinventory:vSeatInventory,plists:vPartnerLists,plistdetail:vPartnerListDetail,batchselect:vBatchSelect,parchived:vPartnerArchived,newauction:vNewAuction,manageauctions:vManageAuctions,bidder:vBidder,loading:vLoading,error:vError}[state.screen]||vLogin)();
   if(pickerSearchFocus){
     const input=$('chooseSearchInput');
     if(input){ input.focus(); input.setSelectionRange(pickerSearchFocus.start, pickerSearchFocus.end); }
@@ -6234,6 +6180,9 @@ document.addEventListener('click',e=>{
   if(b.dataset.reveal){togglePwReveal(b); return}
   if(b.dataset.collapse!==undefined){toggleSection(b); return}
   if(b.dataset.orbOpen){openOrbRecord(b.dataset.orbOpen); return}
+  if(b.dataset.orbContact){orbProfileContact(b.dataset.orbContact); return}
+  if(b.dataset.orbDecide){orbProfileDecide(b.dataset.orbRec, b.dataset.orbDecide); return}
+  if(b.dataset.homeLead){openOrbCard(b.dataset.homeLead); return}
   if(state.screen==='feed'&&state.feedSwipeAt&&Date.now()-state.feedSwipeAt<250) return;
   if(state.screen==='invfeed'&&state.pfeedSwipeAt&&Date.now()-state.pfeedSwipeAt<250) return;
   if(state.screen==='liveopps'&&state.loSwipeAt&&Date.now()-state.loSwipeAt<250) return;
@@ -6258,6 +6207,8 @@ document.addEventListener('click',e=>{
   if(b.id==='floorFeedBtn'){openFloorFeed(); return}
   if(b.id==='floorStreamTab'){setFloorStreamOpen(!state.floorStreamOpen); return}
   if(b.id==='floorStreamClose'){setFloorStreamOpen(false); return}
+  if(b.id==='homeFeedTab'){setHomeFeedOpen(!state.homeFeedOpen); return}
+  if(b.id==='homeFeedClose'){setHomeFeedOpen(false); return}
   if(b.dataset.gatecat){ state.chooseCat=b.dataset.gatecat; state.chooseSearch=''; go('choose'); return }
   /* The gate category list's floating Back (Standard 6,
      2026-12-10): its panelback target is 'choosegate', and the
@@ -6338,7 +6289,6 @@ document.addEventListener('click',e=>{
   if(b.dataset.rate){ submitRating(b.dataset.rate); return }
   if(b.dataset.nav){
     if(b.dataset.nav==='choose'){ showChoose(); return }
-    if(b.dataset.nav==='engine'){ openEngine(); return }
     if(b.dataset.nav==='lists'){ state.editListId=null; state.editItems=null; state.moveForItem=null; state.confirmDeleteListId=null; loadLists().then(()=>{ if(state.screen==='lists') render(); }); return go('lists'); }
     const map={opps:'opps',insights:'insights',help:'help',search:'search',create:'create',forgot:'forgot',territory:'territory',pinsights:'pinsights',affiliates:'affiliates'};
     if(map[b.dataset.nav]==='help'){ state.ticketId=null; state.loginErr=''; if(!state.demoMode) loadConfig().catch(()=>{}); go('help'); loadPastRequests(); loadHelpDesk(); return; }
@@ -6951,6 +6901,18 @@ async function runMark(nextState){
    resolved constants, and explicit options still override theme
    values. See ORB-LIBRARY.md for the full tables.
 
+   Background (library 1.2.0): options.background selects the
+   backdrop. 'painted' (the default, and the fallback for any
+   unknown value) paints the library's own backdrop (near-black
+   base, color washes, grain, vignette) into an offscreen canvas
+   behind the field. 'transparent' paints no backdrop at all:
+   the host page's own background shows through, and only the
+   bands, halos, dots, and core render. Hosts choosing
+   'transparent' own the contrast: the state colors are tuned
+   bright against dark grounds, so a dark host background is
+   the supported case. The expanded mode's dimming scrim is an
+   overlay, not backdrop, and still paints in both modes.
+
    Loading: a plain script tag sets window.HWOrb; in Node the
    same guard fills module.exports under CommonJS, and the repo's
    suites (ESM packages) evaluate the file in a vm context and
@@ -7195,6 +7157,10 @@ async function runMark(nextState){
        constant below resolves through the chosen theme, and
        explicit options still override theme values. */
     var D = opts.theme === 'vivid' ? THEMES.vivid : THEMES.business;
+
+    /* Background: 'transparent' skips the backdrop entirely (see
+       the header note); anything else resolves to 'painted'. */
+    var backgroundMode = opts.background === 'transparent' ? 'transparent' : 'painted';
 
     /* ---- Configuration ---- */
     var bandDefsIn = Array.isArray(opts.bands) && opts.bands.length ? opts.bands : [{ key: 'field', label: 'Field' }];
@@ -7812,6 +7778,7 @@ async function runMark(nextState){
 
     function buildBackground() {
       bgCanvas = null;
+      if (backgroundMode === 'transparent') return;
       if (!cssW || !cssH) return;
       var w = Math.round(cssW * dpr), h = Math.round(cssH * dpr);
       var bg = createCanvasFn(w, h);
@@ -8063,7 +8030,7 @@ async function runMark(nextState){
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, cssW, cssH);
       if (bgCanvas) ctx.drawImage(bgCanvas, 0, 0, cssW, cssH);
-      else { ctx.fillStyle = D.BG_BASE; ctx.fillRect(0, 0, cssW, cssH); }
+      else if (backgroundMode !== 'transparent') { ctx.fillStyle = D.BG_BASE; ctx.fillRect(0, 0, cssW, cssH); }
       if (mode === 'expanded') ctx.save();
       if (mode === 'expanded') ctx.globalAlpha = 0.22;
       drawBands();
@@ -8197,6 +8164,7 @@ async function runMark(nextState){
           rendered: dots.filter(function (d) { return !d.leaving; }).length,
           thinned: thinnedCount,
           mode: mode,
+          background: backgroundMode,
           paused: effectivelyPaused(),
           reducedMotion: reduced,
         };
@@ -8217,7 +8185,7 @@ async function runMark(nextState){
     };
   }
 
-  return { create: create, DEFAULTS: DEFAULTS, THEMES: THEMES, VERSION: '1.1.0' };
+  return { create: create, DEFAULTS: DEFAULTS, THEMES: THEMES, VERSION: '1.2.0' };
 });
 /* ==== END HW ORB LIBRARY ==== */
 /* ==== HW FEED LIBRARY (inlined verbatim from production/shared/hw-feed.js by production/shared/inline-feed.mjs; do not edit between the markers — edit the canonical file and re-run the tool) ==== */
@@ -8803,8 +8771,9 @@ const FLOOR_FAMILY_FILTERS=[['all','All events'],['leads','Leads'],['scans','Sca
 const FLOOR_PILL_STATES=['found','staged','approved','contacted','replied','booked'];
 function openFloorFeed(){
   state.floorTenant='all'; state.floorFamily='all'; state.floorItems=null; state.floorErr='';
-  state.floorView='stream'; state.floorStreamOpen=false; state.orbFailed=false; state.orbLastTap=null;
+  state.floorStreamOpen=false; state.orbFailed=false; state.orbLastTap=null;
   go('floor');
+  startOrb();
   loadFloor();
 }
 async function loadFloor(){
@@ -8819,7 +8788,7 @@ async function loadFloor(){
     state.floorErr='The Floor Feed could not load right now. Try again in a moment.';
   }
   if(state.screen==='floor') render();
-  if(state.screen==='floor'&&state.floorView==='orb') loadOrbData();
+  if(orbSurface()==='floor') loadOrbData();
 }
 function floorPills(ev){
   const chain=Array.isArray(ev.statusChain)?ev.statusChain:[];
@@ -8845,10 +8814,14 @@ function floorPills(ev){
    as temperature (archived at the rim, booked at the core); dot
    color is the feed's pill state. Fallback is a visible notice,
    never a blank panel: if the library is missing or fails to
-   construct, the panel says so and the Stream view stays one
-   dropdown change away. Admin-only by construction: this whole
-   screen renders only from the admin-gated picker entry, and demo
-   mode never reaches it. */
+   construct, the panel says so and the Stream tab still has the
+   full feed. The Floor Feed screen is admin-only by construction:
+   it renders only from the admin-gated picker entry, and demo
+   mode never reaches it. Since Build B (2026-12-12) the same
+   machinery also mounts on the OpportunityHQ home (orbSurface):
+   there the data is the tenant's own lead read only, because
+   the floor-events endpoint is admin-scoped and a client
+   session's home orb runs on lead records alone. */
 const ORB_REFRESH_MS=30000;
 /* Bands outermost to innermost; the library's defaults lay them
    out on the tuned fractions (archived rim 0.8733-1.0 through
@@ -8935,16 +8908,37 @@ function stopOrb(){
   hideOrbHover();
   destroyOrb();
 }
+/* The orb's two surfaces (Build B, 2026-12-12): the Floor Feed
+   screen, and an OpportunityHQ tenant's home. One lifecycle
+   serves both: orbSurface() names the live surface or null,
+   render() stops the orb when neither is live, and the refresh
+   timer and the data loader key off the surface instead of the
+   screen alone. Partner homes never surface (their branch of
+   vHome returns before the orb home), and demo never does. */
+function orbSurface(){
+  if(state.demoMode) return null;
+  if(state.screen==='floor') return 'floor';
+  if(state.screen==='home'&&state.tenant&&tenantEntry(state.tenant)?.type!=='partner') return 'home';
+  return null;
+}
+function ensureOrbTimer(){
+  if(orbTimer) return;
+  orbTimer=setInterval(()=>{
+    if(orbSurface()&&!state.demoMode) loadOrbData();
+    else stopOrb();
+  },ORB_REFRESH_MS);
+}
 function startOrb(){
   stopOrb();
   state.orbFailed=false;
-  orbTimer=setInterval(()=>{
-    if(state.screen==='floor'&&state.floorView==='orb'&&!state.demoMode) loadOrbData();
-    else stopOrb();
-  },ORB_REFRESH_MS);
+  ensureOrbTimer();
   loadOrbData();
 }
 function orbCoreLabel(){
+  if(orbSurface()==='home'){
+    const t=tenantEntry(state.tenant);
+    return {label:(t&&t.name)||tenantMeta(state.tenant).name||state.tenant, sublabel:'Lead engine'};
+  }
   if(state.floorTenant==='all') return {label:'All tenants', sublabel:'Lead engines'};
   const t=tenantEntry(state.floorTenant);
   return {label:(t&&t.name)||tenantMeta(state.floorTenant).name||state.floorTenant, sublabel:'Lead engine'};
@@ -8983,7 +8977,9 @@ function mountOrb(){
   }catch(e){
     orbInst=null; orbCanvasEl=null; state.orbFailed=true;
     const stage=$('orbStage');
-    if(stage) stage.innerHTML=`<p class="err">The orb module could not load. The Stream tab still has the full feed.</p>`;
+    if(stage) stage.innerHTML=orbSurface()==='home'
+      ?`<p class="err">The orb module could not load. The Feed tab still has your opportunities.</p>`
+      :`<p class="err">The orb module could not load. The Stream tab still has the full feed.</p>`;
     return;
   }
   if(orbPayload) orbInst.setData(orbPayload);
@@ -9000,15 +8996,21 @@ function updateOrbThinNote(){
   note.textContent=st.thinned>0?`Showing the hottest ${st.rendered} of ${st.records} records.`:'';
 }
 async function loadOrbData(){
-  if(state.screen!=='floor'||state.floorView!=='orb'||state.demoMode) return;
+  const surface=orbSurface();
+  if(!surface||state.demoMode) return;
   /* The lead read is the shell's own tenant-scoped path, the same
-     /api/leads call loadTenantData makes, run for the selected
-     tenant (or every non-partner HQ when the filter is All
-     tenants; partner HQs hold no leads). A tenant that fails to
-     load leaves the other tenants' dots standing. */
-  const slugs=state.floorTenant==='all'
-    ?(state.tenants||[]).filter(t=>t.type!=='partner').map(t=>t.tenant)
-    :[state.floorTenant];
+     /api/leads call loadTenantData makes. On the Floor Feed it
+     runs for the selected tenant (or every non-partner HQ when
+     the filter is All tenants; partner HQs hold no leads); on
+     the home it runs for the tenant whose home it is, and only
+     that tenant. A tenant that fails to load leaves the other
+     tenants' dots standing. */
+  const homeTenant=surface==='home'?state.tenant:null;
+  const slugs=surface==='home'
+    ?[state.tenant]
+    :(state.floorTenant==='all'
+      ?(state.tenants||[]).filter(t=>t.type!=='partner').map(t=>t.tenant)
+      :[state.floorTenant]);
   const dots=[]; const seen=new Set();
   /* The selection card's records ride the same two reads: one
      entry per dot with the summary fields the stream card shows
@@ -9023,7 +9025,7 @@ async function loadOrbData(){
         if(!l.id||seen.has(l.id)) continue;
         seen.add(l.id);
         dots.push({id:l.id, state:ORB_STATE_BY_STATUS[l.status]||'staged'});
-        records[l.id]={id:l.id, tenant:slug, title:l.title||'', state:ORB_STATE_BY_STATUS[l.status]||'staged', status:l.status||'', area:l.area||'', type:l.type||'', amount:l.amount||null, intent:l.intent||'', events:[]};
+        records[l.id]={id:l.id, tenant:slug, title:l.title||'', state:ORB_STATE_BY_STATUS[l.status]||'staged', status:l.status||'', area:l.area||'', type:l.type||'', amount:l.amount||null, intent:l.intent||'', lead:l, events:[]};
       }
     }catch(e){ /* one HQ failing leaves the others' dots standing */ }
   }));
@@ -9031,23 +9033,28 @@ async function loadOrbData(){
      the same admin floor-events read the stream uses: events
      naming a board record (sourceRef is the lead's source record
      id, the id toLead carries) flare its dot; volume counts the
-     trailing hour in the fetched page. */
+     trailing hour in the fetched page. Floor surface only: the
+     endpoint is admin-scoped, so the home orb never calls it and
+     its records carry no floor events. */
   let events=[]; let volume=0;
-  try{
-    const params=new URLSearchParams({tenant:state.floorTenant,family:'all',limit:'100'});
-    const data=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/floor-events?'+params.toString());
-    const hourAgo=Date.now()-3600000;
-    for(const ev of (data.events||[])){
-      const at=ev.createdAt?new Date(ev.createdAt).getTime():0;
-      if(at&&at>=hourAgo) volume++;
-      if(ev.sourceRef&&seen.has(ev.sourceRef)){
-        events.push({recordId:ev.sourceRef, type:ev.eventType, at:ev.createdAt||null});
-        const rec=records[ev.sourceRef];
-        if(rec) rec.events.push({type:ev.eventType||'', family:ev.family||'', at:ev.createdAt||null, summary:ev.summary||'', actorLabel:ev.actorLabel||''});
+  if(surface==='floor'){
+    try{
+      const params=new URLSearchParams({tenant:state.floorTenant,family:'all',limit:'100'});
+      const data=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/floor-events?'+params.toString());
+      const hourAgo=Date.now()-3600000;
+      for(const ev of (data.events||[])){
+        const at=ev.createdAt?new Date(ev.createdAt).getTime():0;
+        if(at&&at>=hourAgo) volume++;
+        if(ev.sourceRef&&seen.has(ev.sourceRef)){
+          events.push({recordId:ev.sourceRef, type:ev.eventType, at:ev.createdAt||null});
+          const rec=records[ev.sourceRef];
+          if(rec) rec.events.push({type:ev.eventType||'', family:ev.family||'', at:ev.createdAt||null, summary:ev.summary||'', actorLabel:ev.actorLabel||''});
+        }
       }
-    }
-  }catch(e){ /* flares are an enhancement; the dots stand without them */ }
-  if(state.screen!=='floor'||state.floorView!=='orb') return;
+    }catch(e){ /* flares are an enhancement; the dots stand without them */ }
+  }
+  if(orbSurface()!==surface) return;
+  if(surface==='home'&&state.tenant!==homeTenant) return;
   state.orbRecords=records;
   /* The library's records carry the label and status line the
      nested model and hover read, plus the record's own event
@@ -9059,23 +9066,23 @@ async function loadOrbData(){
   orbPayload={records:libRecords, events, volume};
   if(orbInst){ orbInst.setData(orbPayload); updateOrbThinNote(); }
 }
-/* The orb dashboard (layout ruling, Hayden, 2026-12-10): the
-   Orb view is the full dashboard. The canvas fills the panel
-   edge to edge (the panel itself sheds its card chrome via the
-   panel-dash modifier), the tenant and View controls ride the
-   field's top edge, the caption and the thinning note ride its
-   foot, and the stream lives behind a slim tab docked on the
-   field's left edge: the tab expands the stream as an overlay
-   sliding in from the left, over the field, which stays live
-   and keeps animating behind it. The overlay never resizes the
-   canvas (it is absolutely positioned over the field), so the
-   field does not re-layout under it; the toggle still calls
-   the library's resize, which re-reads the unchanged box and
-   leaves every dot where it was. The stream body inside the
-   overlay is the stream view's own body (floorStreamBodyHtml),
-   so the tab shows exactly what the Stream view shows for the
-   same filters. */
-function floorDashHtml(tenantOpts, familyOpts, viewOpts){
+/* The orb dashboard (layout ruling, Hayden, 2026-12-10;
+   full-window and the only Floor Feed view since Build B,
+   2026-12-12): the field is the full window (the fixed layer),
+   the tenant control rides the field's top edge, the caption
+   and the thinning note ride its foot, and the stream lives
+   behind a slim tab docked on the field's left edge: the tab
+   expands the stream as an overlay sliding in from the left,
+   over the field, which stays live and keeps animating behind
+   it. The overlay never resizes the canvas (it is absolutely
+   positioned over the field), so the field does not re-layout
+   under it; the toggle still calls the library's resize, which
+   re-reads the unchanged box and leaves every dot where it
+   was. The stream body inside the overlay is the stream's own
+   body (floorStreamBodyHtml), so the tab shows exactly what
+   the stream shows for the same filters. There is no view
+   switcher: the orb is the view, and the stream is the tab. */
+function floorDashHtml(tenantOpts, familyOpts){
   const stage=state.orbFailed
     ?`<p class="err">The orb module could not load. The Stream tab still has the full feed.</p>`
     :`<canvas id="orbCanvas" class="orbcanvas" aria-label="Floor Feed orb"></canvas>`;
@@ -9086,7 +9093,6 @@ function floorDashHtml(tenantOpts, familyOpts, viewOpts){
     <div class="orbdash-top">
       <h1 class="orbdash-title">Floor Feed</h1>
       <select class="field notifselect" id="floorTenantSel" aria-label="Tenant filter">${tenantOpts}</select>
-      <select class="field notifselect" id="floorViewSel" aria-label="View">${viewOpts}</select>
     </div>
     <button class="orbtab" id="floorStreamTab" aria-expanded="${open?'true':'false'}" aria-controls="floorStreamPanel">Stream</button>
     <div class="orbstream${open?' open':''}" id="floorStreamPanel" aria-hidden="${open?'false':'true'}">
@@ -9119,6 +9125,69 @@ function setFloorStreamOpen(open){
   if(p){ p.classList.toggle('open', state.floorStreamOpen); p.setAttribute('aria-hidden', state.floorStreamOpen?'false':'true'); }
   if(t){ t.setAttribute('aria-expanded', state.floorStreamOpen?'true':'false'); }
   if(state.floorStreamOpen&&state.floorItems==null) loadFloor();
+  if(orbInst) orbInst.resize();
+}
+/* The HQ home over the orb field (Build B home merge, Hayden,
+   2026-12-12): the same full-window layer as the Floor Feed's,
+   carrying this tenant's board. The Start actions ride the
+   field's top edge as one compact cluster (the title, the
+   action row, Switch HQ), and the left tab carries the
+   tenant's opportunity feed: the 'new' queue as a list in the
+   floor overlay's own idiom, newest-hot first in the feed's
+   order. A row tap opens the lead's Lead Profile (openOrbCard,
+   against the records loadOrbData fetched for this tenant).
+   The AI Engine entry is a link out to the engine webapp,
+   rendered only when the probe found an engine for this HQ
+   (state.engineFor), exactly the old button's gate. */
+function homeOrbHtml(v, tag){
+  const open=!!state.homeFeedOpen;
+  const queue=[...leads().filter(l=>l.status==='new')]
+    .sort((a,b)=>((fresh(b)?1:0)-(fresh(a)?1:0))||(strength(b)-strength(a)));
+  const rows=queue.length
+    ?queue.map(l=>`<button class="row leadbtn" data-home-lead="${esc(l.id)}"><span class="lt">${esc(l.title)}</span><span class="lm">${esc(l.area)} · ${esc(strengthWord(l))}${fresh(l)?' · Hot':''} · ${esc(ageLabel(l))}</span></button>`).join('')
+    :`<p class="muted">You are all caught up.</p>`;
+  const stage=state.orbFailed
+    ?`<p class="err">The orb module could not load. The Feed tab still has your opportunities.</p>`
+    :`<canvas id="orbCanvas" class="orbcanvas" aria-label="Your opportunities orb"></canvas>`;
+  return `<div class="orbdash homeorb">
+    <div id="orbStage">${stage}</div>
+    <div id="orbHoverRoot"></div>
+    <button class="orbtab" id="homeFeedTab" aria-expanded="${open?'true':'false'}" aria-controls="homeFeedPanel">Feed</button>
+    <div class="orbstream${open?' open':''}" id="homeFeedPanel" aria-hidden="${open?'false':'true'}">
+      <div class="orbstream-head">
+        <span class="strong">New opportunities</span>
+        <button class="quiet orbstream-x" id="homeFeedClose" aria-label="Close feed">✕</button>
+      </div>
+      <div class="orbstream-body"><div class="rows">${rows}</div></div>
+    </div>
+    <div class="orbdash-cap">
+      <p class="muted" id="orbThinNote" style="margin:0"></p>
+    </div>
+  </div>
+  <div class="homeorb-top">
+    <h1 class="homeorb-title">${esc(v.name)} OpportunityHQ${tag}</h1>
+    <div class="homeorb-actions">
+      <button class="bigbtn primary" data-nav="opps">Opportunities</button>
+      ${state.engineFor?`<a class="bigbtn" href="https://engine.haydenworks.us" target="_blank" rel="noopener">AI Engine</a>`:''}
+      ${listsOnFor(state.tenant)?`<button class="bigbtn" data-nav="lists">Saved Lists${listsPendingTotal()>0?` <span class="count">(${listsPendingTotal()})</span>`:''}</button>`:''}
+      <button class="bigbtn" data-nav="insights">Insights</button>
+      <button class="bigbtn" data-nav="help">Help Desk</button>
+      <button class="bigbtn" data-nav="search">Search</button>
+    </div>
+    <button class="quiet" data-nav="choose">Switch HQ</button>
+  </div>`;
+}
+/* The home feed tab toggle: the floor stream toggle's twin.
+   A DOM-only flip, never a render (a render would rebuild the
+   canvas), with the open state in state.homeFeedOpen so a
+   render driven by a data refresh rebuilds the overlay in the
+   state the user left it. The library resize call is the same
+   layout-change contract as the floor's. */
+function setHomeFeedOpen(open){
+  state.homeFeedOpen=!!open;
+  const p=$('homeFeedPanel'), t=$('homeFeedTab');
+  if(p){ p.classList.toggle('open', state.homeFeedOpen); p.setAttribute('aria-hidden', state.homeFeedOpen?'false':'true'); }
+  if(t){ t.setAttribute('aria-expanded', state.homeFeedOpen?'true':'false'); }
   if(orbInst) orbInst.resize();
 }
 /* ---- Orb interaction (Hayden's interaction spec, 2026-12-10) ----
@@ -9165,30 +9234,96 @@ function hideOrbHover(){
   state.orbHoverId=null; state.orbHoverTouch=false;
   const root=$('orbHoverRoot'); if(root) root.innerHTML='';
 }
+/* The Lead Profile (Build B, Hayden, 2026-12-12): the one
+   profile form of a lead, the raw display of the record shaped
+   like a profile rather than a data stack: a header (the
+   state-colored dot, the title, the tenant line only when the
+   record's tenant is not the one on screen), the chips (the
+   status word, the strength word, Hot when fresh), the field
+   rows (leadFieldRows: county, type, provider fit, amount,
+   contact route and its actual values, status, posted,
+   updated), the intent paragraph, and, where the record
+   carries floor events, the latest event's line. One renderer
+   serves the orb selection popup on both orb surfaces and the
+   feed's expanded card, so a lead reads identically wherever
+   it opens; the actions live with each surface, below the
+   profile, in the surface's own idiom. */
+function leadProfileHtml(l, ctx={}){
+  const orbState=ORB_STATE_BY_STATUS[l.status]||'staged';
+  const col=ORB_STATE_COLORS[orbState]||'#8b98a8';
+  const sw=strengthWord(l);
+  const evs=ctx.events||[];
+  const latest=evs[0];
+  return `<div class="lprofile">
+    <div class="lp-head"><span class="lp-dot" style="background:${col}"></span><span class="lp-title">${esc(l.title||'Lead')}</span></div>
+    ${ctx.tenantName?`<p class="muted" style="margin:4px 0 0">${esc(ctx.tenantName)}${l.area?' · '+esc(l.area):''}</p>`:''}
+    <div class="fpills"><span class="fpill on" style="border-color:${col}; color:${col}">${esc(statusLabel(l.status))}</span>${sw?`<span class="fpill on">${esc(sw)}</span>`:''}${fresh(l)?'<span class="fpill on">Hot</span>':''}</div>
+    <div class="rows" style="margin-top:12px">${leadFieldRows(l)}</div>
+    ${l.intent?`<p style="margin:10px 0 0">${esc(l.intent)}</p>`:''}
+    ${latest?`<p style="margin:10px 0 0">${esc(latest.summary||latest.type||'')}</p><p class="muted" style="margin:4px 0 0">${esc(latest.actorLabel||'')} · ${esc(relTime(latest.at))}</p>`:''}
+  </div>`;
+}
 function openOrbCard(id){
   const rec=orbRecord(id); if(!rec) return;
   hideOrbHover();
   const evs=rec.events||[];
   const shown=Math.min(evs.length, ORB_MINI_CAP);
-  const latest=evs[0];
-  const latestHtml=latest
-    ?`<p style="margin:10px 0 0">${esc(latest.summary||latest.type||'')}</p><p class="muted" style="margin:4px 0 0">${esc(latest.actorLabel||'')} · ${esc(relTime(latest.at))}</p>`
-    :`<p class="muted" style="margin:10px 0 0">No floor events on this record yet.</p>`;
-  const tname=(tenantEntry(rec.tenant)||{}).name||tenantMeta(rec.tenant).name||rec.tenant;
-  const col=ORB_STATE_COLORS[rec.state]||'#8b98a8';
-  $('popupRoot').innerHTML=`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Orb record">
+  const l=rec.lead||rec;
+  const crossTenant=!!rec.tenant&&rec.tenant!==state.tenant;
+  const tname=crossTenant?((tenantEntry(rec.tenant)||{}).name||tenantMeta(rec.tenant).name||rec.tenant):null;
+  $('popupRoot').innerHTML=`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Lead Profile">
     <button class="xbtn" id="popupX" aria-label="Close">✕</button>
-    <h2 style="margin:0 24px 0 0">${esc(rec.title||'Lead')}</h2>
-    <p class="muted" style="margin:6px 0 0">${esc(tname)} · ${esc(rec.area||'')}</p>
-    <div class="fpills"><span class="fpill on" style="border-color:${col}; color:${col}">${esc(rec.state)}</span>${rec.amount?`<span class="fpill on">${esc(String(rec.amount))}</span>`:''}</div>
-    ${rec.intent?`<p style="margin:10px 0 0">${esc(rec.intent)}</p>`:''}
-    ${latestHtml}
     <canvas id="orbMini" class="orbmini" width="200" height="200" aria-label="This record's floor events orbiting it"></canvas>
-    <p class="muted" style="margin:0; text-align:center">${evs.length} floor event${evs.length===1?'':'s'} on this record${evs.length>shown?` · showing the ${shown} most recent`:''}</p>
-    <button class="bigbtn primary" data-orb-open="${esc(id)}" style="margin-top:14px">Open record</button>
+    ${leadProfileHtml(l,{tenantName:tname, events:evs})}
+    <p class="muted" style="margin:8px 0 0; text-align:center">${evs.length} floor event${evs.length===1?'':'s'} on this record${evs.length>shown?` · showing the ${shown} most recent`:''}</p>
+    <div class="stack" style="margin-top:14px">
+      <button class="bigbtn primary" data-orb-contact="${esc(id)}">Contact</button>
+      ${l.status==='new'?`<button class="bigbtn" data-orb-decide="reviewing" data-orb-rec="${esc(id)}">Approve</button>
+      <button class="bigbtn" data-orb-decide="passed" data-orb-rec="${esc(id)}">Archive</button>`:''}
+      <button class="bigbtn" data-orb-open="${esc(id)}">Open record</button>
+    </div>
     <button class="bigbtn" id="popupBack" style="margin-top:10px">← Back</button>
     <div class="toast" id="toast"></div></div></div>`;
   drawOrbMini(rec);
+}
+/* Contact from a Lead Profile on an orb surface: the existing
+   contact popup, opened on the record. The popup reads the
+   current tenant's loaded leads, so a record belonging to
+   another HQ switches to that HQ first (openOrbRecord's own
+   route); a record of the HQ on screen opens in place. */
+async function orbProfileContact(id){
+  const rec=orbRecord(id); if(!rec) return;
+  closePopup(); hideOrbHover();
+  if(rec.tenant&&rec.tenant!==state.tenant){ await selectTenant(rec.tenant); }
+  state.selected=id;
+  openContact();
+}
+/* Approve and Archive from a Lead Profile on an orb surface:
+   the feed's own decision, posted the feed's own way (the
+   status endpoint, an Idempotency-Key, no confirmation gates
+   from 'new'), except the command names the RECORD's tenant,
+   so a decision made from the Floor Feed lands on the HQ the
+   record belongs to without switching context. On success the
+   popup closes and the orb data reloads, so the dot takes its
+   new band; on failure the popup stays and says so plainly. */
+async function orbProfileDecide(id, target){
+  const rec=orbRecord(id); if(!rec||state.demoMode) return;
+  try{
+    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/leads/'+encodeURIComponent(id)+'/status',{
+      method:'POST',
+      headers:{'Idempotency-Key': crypto.randomUUID()},
+      body:JSON.stringify({tenant:rec.tenant, status:target, confirmConversation:false, confirmSent:false})
+    });
+    rec.status=target;
+    if(rec.lead) rec.lead.status=target;
+    rec.state=ORB_STATE_BY_STATUS[target]||rec.state;
+    closePopup();
+    loadUndoActions();
+    loadOrbData();
+  }catch(e){
+    const t=$('toast');
+    if(t) t.textContent='We could not save that change. Please try again.';
+  }
 }
 /* The record's own mini-orb: a plain 2D canvas (never a second
    library instance) with the record as a center dot in its state
@@ -9245,25 +9380,17 @@ function floorStreamBodyHtml(){
 function vFloor(){
   const tenantOpts=`<option value="all"${state.floorTenant==='all'?' selected':''}>All tenants</option>`+(state.tenants||[]).map(t=>`<option value="${esc(t.tenant)}"${state.floorTenant===t.tenant?' selected':''}>${esc(t.name||tenantMeta(t.tenant).name)}</option>`).join('');
   const familyOpts=FLOOR_FAMILY_FILTERS.map(([v,l])=>`<option value="${v}"${state.floorFamily===v?' selected':''}>${l}</option>`).join('');
-  const viewOpts=[['stream','Stream'],['orb','Orb (test)']].map(([v,l])=>`<option value="${v}"${state.floorView===v?' selected':''}>${l}</option>`).join('');
-  /* Orb view (layout ruling, 2026-12-10): the full dashboard.
-     The panel sheds its card chrome (panel-dash), the field
-     fills it edge to edge, and the stream rides the left-edge
-     tab. The orb mounts after the panel lands (the territory
-     map's pattern): the canvas element only exists once the
-     panel's HTML is in the document. */
-  if(state.floorView==='orb'){
-    panelClass('panel-dash');
-    panel(floorDashHtml(tenantOpts, familyOpts, viewOpts), cornersLite('choose'));
-    mountOrb();
-    return;
-  }
-  panel(`<h1 class="title">Floor Feed</h1>
-  <div class="notiffilters">
-    <select class="field notifselect" id="floorTenantSel" aria-label="Tenant filter">${tenantOpts}</select>
-    <select class="field notifselect" id="floorFamilySel" aria-label="Event family filter">${familyOpts}</select>
-    <select class="field notifselect" id="floorViewSel" aria-label="View">${viewOpts}</select>
-  </div>${floorStreamBodyHtml()}`, cornersLite('choose'));
+  /* The orb is the Floor Feed's only view (Build B, 2026-12-12):
+     the full-window dashboard. The panel sheds its card chrome
+     (panel-dash), the field fills the whole window, and the
+     stream rides the left-edge tab. There is no view switcher.
+     The orb mounts after the panel lands (the territory map's
+     pattern): the canvas element only exists once the panel's
+     HTML is in the document. */
+  panelClass('panel-dash');
+  panel(floorDashHtml(tenantOpts, familyOpts), cornersLite('choose'));
+  mountOrb();
+  ensureOrbTimer();
 }
 
 /* ---- Notifications center (Hayden, 2026-12-01) ----
@@ -9571,7 +9698,6 @@ document.addEventListener('change',e=>{
   if(e.target.id==='notifTypeSel'){state.notifType=e.target.value; loadNotifs(false);}
   if(e.target.id==='floorTenantSel'){state.floorTenant=e.target.value; loadFloor();}
   if(e.target.id==='floorFamilySel'){state.floorFamily=e.target.value; loadFloor();}
-  if(e.target.id==='floorViewSel'){state.floorView=e.target.value; if(state.floorView==='orb'){startOrb();} else {state.floorStreamOpen=false; stopOrb(); loadFloor();} render();}
   if(e.target.id==='notifViewSel'){state.notifView=e.target.value; loadNotifs(false);}
   if(e.target.id==='feedTypeSel'){closeUndoPanel(); state.feedType=e.target.value; state.feedIndex=0; state.feedExpanded=false; state.feedErr=''; render();}
   if(e.target.id==='feedAreaSel'){closeUndoPanel(); state.feedArea=e.target.value; state.feedIndex=0; state.feedExpanded=false; state.feedErr=''; render();}
