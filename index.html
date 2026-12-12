@@ -814,8 +814,11 @@ const state={
   orbFailed:false, orbLastTap:null, orbRecords:{}, orbHoverId:null, orbHoverTouch:false, homeFeedOpen:false,
   notifFrom:'choose', notifFetchedUnread:null, confirmReportId:null,
   pfeedLane:null, pfeedGroup:'working', pfeedIndex:0, pfeedView:'cards', pfeedErr:'', pfeedBusy:false, pfeedSwipeAt:0, pfeedUndo:null, pfeedExpanded:false,
-  ntIndex:0, ntSwipeAt:0, loTerritory:'', loIndustry:'', loIndex:0, loErr:'', loSwipeAt:0, loExpanded:false,
-  plists:null, plistsTenant:null, plistId:null, plistItems:null, plistManage:false, peditListId:null, pconfirmDeleteListId:null, ppicker:null, pcontactItem:null, pcontactSplit:null,
+  pfeedSwipe:true, pfeedSort:'recommended', pfeedAdvanced:false, pfeedStrength:'all', pfeedArea:'all', pfeedLaneFilter:'all',
+  ntIndex:0, ntSwipeAt:0, ntSwipe:true, ntView:'cards', ntSort:'recommended', ntStage:'all', ntStrength:'all', ntExpanded:false,
+  loTerritory:'', loIndustry:'', loIndex:0, loErr:'', loSwipeAt:0, loExpanded:false, loSwipe:true, loView:'cards', loSort:'recommended', loAdvanced:false,
+  plists:null, plistsTenant:null, plistId:null, plistItems:null, plistManage:false, peditListId:null, pconfirmDeleteListId:null, ppicker:null, pcontactItem:null, pcontactSplit:null, pmoveForItem:null,
+  prunItems:[], prunIndex:0, prunDoneCount:0, prunSkipCount:0, prunBusy:false, prunErr:'', prunMsg:'',
   batchSel:[], batchItems:{}, seatOpenKey:null, pauctions:null,pauctionsErr:'', pauctionsTenant:null, bidsOpenId:null, endConfirmId:null,
   naTerritory:'', naIndustry:'', naErr:'', naMsg:'',
   bidderId:null, bidder:null, bidderErr:'', bidderMsg:'', bidderBusy:false,
@@ -2217,6 +2220,30 @@ function seatIndustries(terr, leads){
    reachable unchanged under this surface, with the live
    Territory Map and Candidates, as the map's child buttons
    below the deck. */
+/* The New Territory deck's queue (T1, Adapter build,
+   2026-12-12): the served territories scoped by the stage and
+   strength dropdowns, in the served order. The card deck and
+   the list read this one membership; the list sorts reorder
+   a copy for display only, and the deck keeps the served
+   order, exactly as the other sliders. */
+function ntQueue(){
+  let items=seatTerritories();
+  if(state.ntStage!=='all') items=items.filter(t=>t.stage===state.ntStage);
+  if(state.ntStrength!=='all') items=items.filter(t=>(t.strength||'')===state.ntStrength);
+  return items;
+}
+function ntListQueue(){
+  const items=ntQueue();
+  if(state.ntSort==='strength') return [...items].sort((a,b)=>{ const na=parseFloat(a.strength)||0, nb=parseFloat(b.strength)||0; return nb-na||String(a.strength||'').localeCompare(String(b.strength||'')); });
+  if(state.ntSort==='newest') return [...items].sort((a,b)=>String(b.added||'').localeCompare(String(a.added||'')));
+  if(state.ntSort==='oldest') return [...items].sort((a,b)=>String(a.added||'').localeCompare(String(b.added||'')));
+  if(state.ntSort==='name') return [...items].sort((a,b)=>String(a.name??'').localeCompare(String(b.name??'')));
+  return items;
+}
+function territoryRowHtml2(t){
+  const adv=state.pfeedAdvanced?`<div class="rows feedlist-fields">${leadFieldRows(territoryAdapter(t))}</div>`:'';
+  return `<div class="feedlist-item">${territoryRowHtml(t)}${adv}</div>`;
+}
 function vNewTerritory(){
   const terrs=seatTerritories();
   const kids=partnerHubChildren(state.pitem);
@@ -2225,9 +2252,40 @@ function vNewTerritory(){
     panel(`<h1 class="title">New Territory</h1><div class="empty">No territories yet. Scanned territories appear here as they are recorded.</div>${kidBtns}`, corners('home'), true);
     return;
   }
-  if(state.ntIndex>=terrs.length) state.ntIndex=Math.max(0, terrs.length-1);
+  /* T1 (Hayden, 2026-12-12): the New Territory deck is an
+     exact copy of the OppHQ slider in feature and mechanic —
+     tap zones, the swipe toggle with button mode, the list
+     view with sorts and Advanced, and the Lead Profile as
+     the expansion — over Tyler's territory records through
+     territoryAdapter. Its verbs stay his own: navigation and
+     opening the county detail. The deck has no decision
+     verbs and gains none. */
+  const queue=ntQueue();
+  const stages=[...new Set(terrs.map(t=>t.stage).filter(Boolean))];
+  const strengths=[...new Set(terrs.map(t=>t.strength).filter(Boolean))];
+  const optRow=(id, label, opts, cur)=>`<label class="feedfilter"><span>${label}</span><select class="field feedselect" id="${id}">${opts.map(([v,n])=>`<option value="${v}"${cur===v?' selected':''}>${n}</option>`).join('')}</select></label>`;
+  const controls=`<div class="feedfilters" data-nogesture>
+    <button class="chip${state.ntView==='list'?' on':''}" id="ntViewToggle" aria-pressed="${state.ntView==='list'}">View: ${state.ntView==='list'?'List':'Cards'}</button>
+    ${state.ntView==='cards'?`<button class="chip${state.ntSwipe?' on':''}" id="ntSwipeToggle" aria-pressed="${state.ntSwipe}">Swipe mode: ${state.ntSwipe?'On':'Off'}</button>`:''}
+    ${state.ntView==='list'?pfSortSelect('ntSortSel', state.ntSort)+`<button class="chip${state.pfeedAdvanced?' on':''}" id="pfeedAdvancedToggle" aria-pressed="${state.pfeedAdvanced}">Advanced</button>`:''}
+  </div>
+  <div class="feedfilters" data-nogesture>
+    ${stages.length>1?optRow('ntStageSel','Stage',[['all','All stages'],...stages.map(s=>[s,s])],state.ntStage):''}
+    ${strengths.length>1?optRow('ntStrengthSel','Strength',[['all','All strengths'],...strengths.map(s=>[s,s])],state.ntStrength):''}
+  </div>`;
+  if(state.ntView==='list'){
+    const rows=ntListQueue();
+    panel(`<h1 class="title">New Territory</h1>${controls}
+  ${rows.length?`<div class="rows">${rows.map(territoryRowHtml2).join('')}</div>`:`<div class="empty">No territories match this filter.</div>`}${kidBtns}`, corners('home'), true);
+    return;
+  }
+  if(state.ntIndex>=queue.length) state.ntIndex=Math.max(0, queue.length-1);
   if(state.ntIndex<0) state.ntIndex=0;
-  const t=terrs[state.ntIndex];
+  const t=queue[state.ntIndex]||null;
+  if(!t){
+    panel(`<h1 class="title">New Territory</h1>${controls}<div class="empty">No territories match this filter.</div>${kidBtns}`, corners('home'), true);
+    return;
+  }
   const meta=[t.county&&t.state?(t.county+', '+t.state):'', t.exception?'Stage: Auction':(t.stage?('Stage: '+t.stage):''), t.strength?('Strength: '+t.strength):''].filter(Boolean).join(' · ');
   const lines=[];
   if((t.markets||[]).length) lines.push('Industries: '+t.markets.join(', '));
@@ -2236,26 +2294,41 @@ function vNewTerritory(){
   if(t.strongestAudienceBuyer) lines.push('Strongest buyer: '+t.strongestAudienceBuyer);
   if(t.strongestProductService) lines.push('Strongest product: '+t.strongestProductService);
   if(t.seatValueCurrent!=null) lines.push('Seat value: '+moneyText(t.seatValueCurrent));
-  panel(`<h1 class="title">New Territory</h1>
-  <div class="feedpos">${state.ntIndex+1} of ${terrs.length} · ${terrs.length-state.ntIndex-1} left</div>
-  <div class="feedstage"><div class="feedcard" id="ntCard">
+  const detailBtn=`<button class="feedbtn primary" data-terr="${esc(t.sourceId||t.name||'')}">View county detail</button>`;
+  const card=state.ntExpanded
+    ? `<div class="feedcard expanded" id="ntCard">
+    <div class="feedscroll">
+      ${leadProfileHtml(territoryAdapter(t))}
+    </div>
+    <div class="feeddecide"><button class="feedbtn" data-ntcollapse="1">Collapse</button><button class="feedbtn" data-ntnav="prev">Previous</button>${detailBtn}<button class="feedbtn" data-ntnav="next">Next</button></div>
+  </div>`
+    : `<div class="feedcard" id="ntCard">
     <div class="feedtitle">${esc(t.name||'Territory')}</div>
     ${meta?`<div class="feedmeta">${esc(meta)}</div>`:''}
     ${lines.map(l=>`<div class="feedmeta">${esc(l)}</div>`).join('')}
-    <div class="feeddecide"><button class="feedbtn" data-ntnav="prev">Previous</button><button class="feedbtn primary" data-terr="${esc(t.sourceId||t.name||'')}">View county detail</button><button class="feedbtn" data-ntnav="next">Next</button></div>
-  </div></div>${kidBtns}`, corners('home'), true);
-  wireTerritoryCard();
+    ${state.ntSwipe
+      ? `<div class="feeddecide"><button class="feedbtn" data-ntnav="prev">Previous</button>${detailBtn}<button class="feedbtn" data-ntnav="next">Next</button></div>
+    <button class="feedmore" data-ntmore="1">More info</button>`
+      : `<div class="feeddecide"><button class="feedbtn" data-ntbtn="prev">Previous</button>${detailBtn}<button class="feedbtn" data-ntbtn="next">Next</button></div>
+    <button class="feedmore" data-ntmore="1">More info</button>`}
+  </div>`;
+  panel(`<h1 class="title">New Territory</h1>${controls}
+  <div class="feedpos">${state.ntIndex+1} of ${queue.length} · ${queue.length-state.ntIndex-1} left</div>
+  <div class="feedstage">${card}</div>${kidBtns}`, corners('home'), true);
+  renderFeedGlow(true);
+  if(!state.ntExpanded&&state.ntSwipe){ wireTerritoryCard(); buildPartnerZones('ntCard', ntAction, NAV_ZONE_MAP); }
 }
 function ntFeedNav(delta){
-  const terrs=seatTerritories();
+  const terrs=ntQueue();
   if(!terrs.length) return;
+  state.ntExpanded=false;
   state.ntIndex=Math.min(terrs.length-1, Math.max(0, state.ntIndex+delta));
   render();
 }
 function wireTerritoryCard(){
   const card=$('ntCard'); if(!card) return;
   wireSwipeCard(card, {
-    glow:false,
+    glow:'nav',
     stamp:()=>{ state.ntSwipeAt=Date.now(); },
     act:(dir)=>{ const step=queueNavStep(dir); if(step) ntFeedNav(step); },
   });
@@ -2303,9 +2376,21 @@ function vLiveOpps(){
   }
   const { terr, industries }=loSelection();
   const terrOpts=terrs.map(t=>`<option value="${esc(t.sourceId)}"${t.sourceId===state.loTerritory?' selected':''}>${esc(t.name||t.county||'Territory')}</option>`).join('');
+  /* Slider parity (S1-S3, Adapter build, 2026-12-12): the LIVE
+     Opps decks gain the OppHQ slider's control set — the View
+     toggle, the Swipe mode toggle with button mode, tap
+     zones, the list sorts, and the Advanced toggle. The
+     deck's write is unchanged: the status control through
+     the audited pipeline_status action; the drag, the zones,
+     and the keys navigate only, with the navigation glow. */
   const selectors=`<div class="feedfilters" data-nogesture>
     <select class="field" id="loTerritorySel" aria-label="Territory">${terrOpts}</select>
     ${industries.length?`<select class="field" id="loIndustrySel" aria-label="Industry">${industries.map(i=>`<option value="${esc(i)}"${i===state.loIndustry?' selected':''}>${esc(i)}</option>`).join('')}</select>`:''}
+  </div>
+  <div class="feedfilters" data-nogesture>
+    <button class="chip${state.loView==='list'?' on':''}" id="loViewToggle" aria-pressed="${state.loView==='list'}">View: ${state.loView==='list'?'List':'Cards'}</button>
+    ${state.loView==='cards'?`<button class="chip${state.loSwipe?' on':''}" id="loSwipeToggle" aria-pressed="${state.loSwipe}">Swipe mode: ${state.loSwipe?'On':'Off'}</button>`:''}
+    ${state.loView==='list'?pfSortSelect('loSortSel', state.loSort)+`<button class="chip${state.loAdvanced?' on':''}" id="loAdvancedToggle" aria-pressed="${state.loAdvanced}">Advanced</button>`:''}
   </div>`;
   if(!industries.length){
     panel(`<h1 class="title">LIVE Opps</h1>${selectors}<div class="empty">No industries recorded for this territory yet.</div>`, corners('opphub'), true);
@@ -2317,6 +2402,19 @@ function vLiveOpps(){
     panel(`<h1 class="title">LIVE Opps</h1>${selectors}<div class="empty">No seat leads for ${esc(terr.name||'this territory')} · ${esc(state.loIndustry)} yet. Leads appear here as they are staged for this territory and industry.</div>${errHtml}`, corners('opphub'), true);
     return;
   }
+  if(state.loView==='list'){
+    const sorted=partnerSortItems(deck, state.loSort);
+    const rows=sorted.map(it=>{
+      const iev=it.evidence||{};
+      const imeta=[it.stage?('Status: '+it.stage):'Status: Working', it.nextAction?('Next: '+it.nextAction):'', iev.location||''].filter(Boolean).join(' · ');
+      const adv=state.loAdvanced?`<div class="rows feedlist-fields">${leadFieldRows(partnerItemAdapter(it))}</div>`:'';
+      return `<div class="feedlist-item"><div class="row leadbtn"><span class="lt">${esc(it.title)}</span>${imeta?`<span class="lm">${esc(imeta)}</span>`:''}<span class="invacts">${partnerContactRoutes(it).length?`<button class="feedbtn primary" data-locontact="${esc(it.id)}">Contact</button>`:''}<button class="feedbtn" data-loview="${esc(it.id)}">View</button></span></div>${adv}</div>`;
+    }).join('');
+    panel(`<h1 class="title">LIVE Opps</h1>${selectors}
+  <div class="rows">${rows}</div>
+  ${errHtml}`, corners('opphub'), true);
+    return;
+  }
   if(state.loIndex>=deck.length) state.loIndex=Math.max(0, deck.length-1);
   if(state.loIndex<0) state.loIndex=0;
   const it=deck[state.loIndex];
@@ -2325,20 +2423,26 @@ function vLiveOpps(){
   const curStatus=SEAT_STATUSES.includes(it.stage)?it.stage:'Working';
   const statusOpts=SEAT_STATUSES.map(s=>`<option value="${esc(s)}"${s===curStatus?' selected':''}>${esc(s)}</option>`).join('');
   const statusBlock=`<div style="margin-top:12px"><label class="lm" for="loStatusSel">Status</label><select class="field" id="loStatusSel" data-lostatus="${esc(it.id)}">${statusOpts}</select></div>`;
-  /* Card parity (Hayden, 2026-12-09): the seat card's face
+  /* Card parity (Hayden, 2026-12-09), through the unified
+     shape (Adapter build, 2026-12-12): the seat card's face
      carries navigation and Contact only — Save is not a
      card-face control. More info expands the card in place,
-     in the OppHQ feed's idiom: the lead's full record in the
-     scroll region, Contact and Save in the stack under it,
-     the status control (his write path, not a button), and a
-     Collapse row at the bottom. While expanded the drag
-     wiring stays off, so the expansion is a reading surface
-     exactly as on the feed. */
+     in the OppHQ feed's idiom: the lead's full record as the
+     Lead Profile in the scroll region, Contact and Save in
+     the stack under it, the status control (his write path,
+     not a button), and a Collapse row at the bottom. While
+     expanded the drag wiring stays off, so the expansion is
+     a reading surface exactly as on the feed. In button mode
+     (swipe off) the face's navigation row is the same row,
+     dispatched through loAction instead of the direct nav
+     handlers, mirroring the feed's button mode. */
+  const navRow=state.loSwipe
+    ? `<div class="feeddecide"><button class="feedbtn" data-lofeednav="prev">Previous</button><button class="feedbtn primary" data-locontact="${esc(it.id)}">Contact</button><button class="feedbtn" data-lofeednav="next">Next</button></div>`
+    : `<div class="feeddecide"><button class="feedbtn" data-lobtn="prev">Previous</button><button class="feedbtn primary" data-locontact="${esc(it.id)}">Contact</button><button class="feedbtn" data-lobtn="next">Next</button></div>`;
   const card=state.loExpanded
     ? `<div class="feedcard expanded" id="loCard">
     <div class="feedscroll">
-      <div class="feedtitle">${esc(it.title)}</div>
-      <div class="rows" style="margin-top:14px">${partnerDetailRows(it)}</div>
+      ${leadProfileHtml(partnerItemAdapter(it))}
     </div>
     <div class="stack" style="margin-top:16px">
       <button class="bigbtn primary" data-locontact="${esc(it.id)}">Contact</button>
@@ -2350,7 +2454,7 @@ function vLiveOpps(){
     : `<div class="feedcard" id="loCard">
     <div class="feedtitle">${esc(it.title)}</div>
     ${meta?`<div class="feedmeta">${esc(meta)}</div>`:''}
-    <div class="feeddecide"><button class="feedbtn" data-lofeednav="prev">Previous</button><button class="feedbtn primary" data-locontact="${esc(it.id)}">Contact</button><button class="feedbtn" data-lofeednav="next">Next</button></div>
+    ${navRow}
     ${statusBlock}
     <button class="feedmore" data-lomore="1">More info</button>
   </div>`;
@@ -2358,7 +2462,8 @@ function vLiveOpps(){
   <div class="feedpos">${state.loIndex+1} of ${deck.length} · ${deck.length-state.loIndex-1} left</div>
   <div class="feedstage">${card}</div>
   ${errHtml}`, corners('opphub'), true);
-  if(!state.loExpanded) wireSeatCard();
+  renderFeedGlow(true);
+  if(!state.loExpanded&&state.loSwipe){ wireSeatCard(); buildPartnerZones('loCard', loAction, NAV_ZONE_MAP); }
 }
 function loFeedNav(delta){
   const deck=loDeck();
@@ -2370,7 +2475,7 @@ function loFeedNav(delta){
 function wireSeatCard(){
   const card=$('loCard'); if(!card) return;
   wireSwipeCard(card, {
-    glow:false,
+    glow:'nav',
     stamp:()=>{ state.loSwipeAt=Date.now(); },
     act:(dir)=>{ const step=queueNavStep(dir); if(step) loFeedNav(step); },
   });
@@ -2470,6 +2575,166 @@ function partnerItemById(itemId){
     if(Array.isArray(items)){ const hit=items.find(x=>x.id===itemId); if(hit) return hit; }
   }
   return null;
+}
+/* The unified read model (Adapter build, Hayden, 2026-12-12):
+   one record shape over three kinds — OppHQ leads, partner
+   pipeline items, and Tyler's territory records — so one slider,
+   one Lead Profile, and one list runner render every kind while
+   the write paths stay exactly where they were. Each adapter
+   produces the lead-shaped field set the Lead Profile renderer
+   (leadProfileHtml / leadFieldRows) consumes, plus the unified
+   extras: kind, lane (+ its label), the source-native status
+   word beside the canonical status the color map reads, the
+   strength word and its sort score, the posted stamp, and a
+   capability set {canDecide, canContact, decisionVerbs,
+   writeKind}. Fields a kind does not carry stay absent (null or
+   empty) and render absent: no adapter invents an amount, an
+   intent, a provider fit, or a contact value. The capability
+   set is the write-path contract, pinned by tests: a lead's
+   writeKind is 'lead_status' (POST /api/leads/:id/status) and
+   nothing else; a partner item's is its own audited partner
+   action kind (pipeline_decide, pipeline_status, or rating);
+   a territory's is null (the deck navigates and opens the
+   county detail; it has no write). No component routes a
+   record through another kind's path. */
+const LANE_LABELS={gator:'Gator', pml:'PML', operator:'Operator', queue:'Queue'};
+const laneLabelOf=lane=>LANE_LABELS[lane]||(lane?evKeyLabel(lane):'');
+const CANON_STATUS_BY_GROUP={working:'new', approved:'reviewing', archived:'passed'};
+const CANON_STATE_BY_GROUP={working:'staged', approved:'approved', archived:'archived'};
+const KIND_LANE_BY_SOURCE={operator_lead:'operator', trucker_lead:'queue'};
+function leadAdapter(l){
+  return {
+    ...l,
+    kind:'lead', sourceKind:'lead', tenant:state.tenant, lane:null, laneLabel:'',
+    orbState:ORB_STATE_BY_STATUS[l.status]||'staged',
+    statusText:statusLabel(l.status), strengthText:strengthWord(l), strengthScore:strength(l),
+    areaLabel:'County', typeText:typeLabel(l), postedText:postedLabel(l), hot:fresh(l),
+    nextAction:'',
+    capabilities:{canDecide:l.status==='new', canContact:(l.contacts||[]).length>0,
+      decisionVerbs:l.status==='new'?['approve','archive']:[], writeKind:'lead_status'},
+    lead:l,
+  };
+}
+/* The per-kind derivations for partner items. Area, type, and
+   intent read the keys each kind's sync mapper actually writes
+   (Audit 3): nothing is read from a key the mapper does not
+   write, and a kind with no value for a field leaves it empty. */
+function partnerAreaOf(it){
+  const ev=(it&&it.evidence)||{};
+  if(it.sourceKind==='trucker_lead') return ev.location||ev.homeBase||'Market not set';
+  if(it.sourceKind==='county_candidate') return [ev.county, ev.state].filter(Boolean).join(', ')||'Market not set';
+  if(it.sourceKind==='sales_candidate') return ev.county||ev.location||'Market not set';
+  if(ev.territoryCounty||ev.territoryState) return [ev.territoryCounty, ev.territoryState].filter(Boolean).join(', ');
+  return ev.geography||'Market not set';
+}
+function partnerTypeOf(it){
+  const ev=(it&&it.evidence)||{};
+  if(it.sourceKind==='trucker_lead') return ev.signal2Type||ev.touchTier||'';
+  if(it.sourceKind==='county_candidate') return Array.isArray(ev.marketSegment)?ev.marketSegment.join(', '):(ev.marketSegment||'');
+  if(it.sourceKind==='sales_candidate') return ev.industry||'';
+  return ev.leadType||'';
+}
+function partnerIntentOf(it){
+  const ev=(it&&it.evidence)||{};
+  if(it.sourceKind==='trucker_lead') return ev.exactSignal||'';
+  if(it.sourceKind==='county_candidate') return ev.evidence||'';
+  return ev.sourceEvidence||'';
+}
+/* The strength word for a partner item: the record's own
+   strength select where it carries one (an A-D letter reads
+   through the lead tier words; a word stands as written), else
+   a numeric fit or capture score read on the lead score bands
+   (>=30 Strong, 20-29 Solid, 10-19 Fair, below 10 Light). The
+   score rides along for the list sorts. Kinds with neither
+   (seat leads today) carry no word and sort at zero: the
+   adapter reports the absence, it does not fill it. */
+function partnerStrengthOf(it){
+  const ev=(it&&it.evidence)||{};
+  const bandWord=s=>s>=30?'Strong':s>=20?'Solid':s>=10?'Fair':'Light';
+  const wordScore=w=>({Strong:30, Solid:20, Fair:10, Light:0})[w]??0;
+  if(typeof ev.strength==='string'&&ev.strength.trim()){
+    const raw=ev.strength.trim();
+    const word=STRENGTH_WORDS[raw.toUpperCase()]||raw;
+    return {word, score:wordScore(word)};
+  }
+  if(typeof ev.fitScore==='number'&&Number.isFinite(ev.fitScore)) return {word:bandWord(ev.fitScore), score:ev.fitScore};
+  if(typeof ev.score==='number'&&Number.isFinite(ev.score)) return {word:bandWord(ev.score), score:ev.score};
+  return {word:'', score:0};
+}
+/* The posted stamp for a partner item: the per-kind source
+   date inside evidence where the mapper wrote one, else the
+   sync insert time (createdAt), the one uniform stamp. Age is
+   whole hours, the lead convention. */
+function partnerStampOf(it){
+  const ev=(it&&it.evidence)||{};
+  const raw=ev.capturedDate||ev.sourceDate||ev.sourcePostDate||ev.foundAt||ev.evidenceDate||it.createdAt||null;
+  const t=raw?new Date(raw).getTime():NaN;
+  return Number.isFinite(t)?t:null;
+}
+const stampAgeHours=stamp=>stamp==null?null:Math.max(0,Math.round((Date.now()-stamp)/3600000));
+const stampLabel=age=>age==null?'':age<1?'Just now':age<24?age+'h ago':new Date(Date.now()-age*3600000).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+function partnerCapabilities(it, routes){
+  const canContact=routes.length>0;
+  if(it.sourceKind==='trucker_lead') return {canDecide:false, canContact, decisionVerbs:[], writeKind:'rating'};
+  if(it.sourceKind==='sales_candidate') return {canDecide:false, canContact, decisionVerbs:[], writeKind:'pipeline_status'};
+  if(it.sourceKind==='county_candidate') return {canDecide:false, canContact, decisionVerbs:[], writeKind:'county_pick'};
+  return {canDecide:true, canContact, decisionVerbs:['approve','archive','reopen'], writeKind:'pipeline_decide'};
+}
+function partnerItemAdapter(it){
+  const ev=(it&&it.evidence)||{};
+  const lane=ev.lane||KIND_LANE_BY_SOURCE[it.sourceKind]||null;
+  const group=invGroupOf(it);
+  const routes=partnerContactRoutes(it);
+  const first=routes[0]||null;
+  const s=partnerStrengthOf(it);
+  const age=stampAgeHours(partnerStampOf(it));
+  return {
+    id:it.id, title:it.title||'Record',
+    kind:'partner', sourceKind:it.sourceKind||'', tenant:state.tenant,
+    lane, laneLabel:lane?laneLabelOf(lane):'',
+    status:CANON_STATUS_BY_GROUP[group], statusText:it.stage||null,
+    orbState:CANON_STATE_BY_GROUP[group],
+    strengthText:s.word, strengthScore:s.score,
+    area:partnerAreaOf(it), areaLabel:it.sourceKind==='trucker_lead'?'Area':'County',
+    type:'partner', typeText:partnerTypeOf(it),
+    providerFit:null, amount:null,
+    route:first?first.label:'Research needed',
+    contacts:routes.map(r=>({kind:r.label==='Email'?'email':r.label==='Call'?'phone':'profile', label:r.label, value:r.value, href:r.href})),
+    intent:partnerIntentOf(it),
+    age, postedText:stampLabel(age), updatedAt:it.sourceUpdatedAt||null,
+    nextAction:it.nextAction||'', nextActionOwner:it.nextActionOwner||null,
+    hot:false, pendingSync:false,
+    capabilities:partnerCapabilities(it, routes),
+    item:it,
+  };
+}
+function territoryIntentOf(t){
+  const lines=[];
+  if(t.entryOfferDemand) lines.push('Entry demand: '+t.entryOfferDemand+(t.entryOfferFreshLeads!=null?(' · '+t.entryOfferFreshLeads+' fresh leads'):''));
+  if(t.strategicOpportunityDemand) lines.push('Strategic demand: '+t.strategicOpportunityDemand+(t.strategicFreshLeads!=null?(' · '+t.strategicFreshLeads+' fresh leads'):''));
+  if(t.strongestAudienceBuyer) lines.push('Strongest buyer: '+t.strongestAudienceBuyer);
+  if(t.strongestProductService) lines.push('Strongest product: '+t.strongestProductService);
+  return lines.join(' ');
+}
+function territoryAdapter(t){
+  const place=t.place?(t.place.name||t.place.address||''):'';
+  return {
+    id:t.sourceId||t.name||'', title:t.name||'Territory',
+    kind:'territory', sourceKind:'territory', tenant:state.tenant,
+    lane:null, laneLabel:'',
+    status:'new', statusText:t.stage||t.status||null, orbState:'staged',
+    strengthText:t.strength||'', strengthScore:0,
+    area:[t.county, t.state].filter(Boolean).join(', ')||place||'Market not set', areaLabel:'County',
+    type:'territory', typeText:(t.markets||[]).join(', '),
+    providerFit:null, amount:t.seatValueCurrent!=null?t.seatValueCurrent:null,
+    route:'Research needed', contacts:[],
+    intent:territoryIntentOf(t),
+    age:null, postedText:t.added?pDateText(t.added):null, updatedAt:null,
+    nextAction:'', nextActionOwner:null,
+    hot:false, pendingSync:false,
+    capabilities:{canDecide:false, canContact:false, decisionVerbs:[], writeKind:null},
+    territory:t,
+  };
 }
 function openInvContact(itemId){
   const it=partnerItemById(itemId); if(!it) return;
@@ -2833,6 +3098,38 @@ async function loadPartnerListDetail(id){
     }
   }catch(e){ state.plistItems=[]; }
 }
+/* L4 reorder (Adapter build, 2026-12-12): one step up or
+   down through the item PATCH — the server renumbers the
+   whole list transactionally, so the shell sends the target
+   position and reloads the detail. */
+async function plistItemMove(rowId, delta){
+  const items=state.plistItems||[];
+  const idx=items.findIndex(x=>x.id===rowId);
+  if(idx<0) return;
+  const to=idx+delta;
+  if(to<0||to>=items.length) return;
+  try{
+    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/lists/'+encodeURIComponent(state.plistId)+'/items/'+encodeURIComponent(rowId)+'?tenant='+encodeURIComponent(state.tenant),{method:'PATCH', body:JSON.stringify({position:to})});
+    await loadPartnerListDetail(state.plistId);
+  }catch(e){ /* the row stays where it was; the detail reload shows the true order */ }
+  if(state.screen==='plistdetail') render();
+}
+/* L4 move (Adapter build, 2026-12-12): move one item to
+   another of the partner's lists through the /move route;
+   the item keeps its state and notes and lands at the end of
+   the target list. */
+async function plistItemMoveToList(rowId){
+  const target=$('pmoveTargetSel')?.value||'';
+  if(!target) return;
+  try{
+    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/lists/'+encodeURIComponent(state.plistId)+'/items/'+encodeURIComponent(rowId)+'/move?tenant='+encodeURIComponent(state.tenant),{method:'POST', body:JSON.stringify({targetListId:target})});
+    state.pmoveForItem=null;
+    state.plists=null;
+    await loadPartnerLists();
+    await loadPartnerListDetail(state.plistId);
+  }catch(e){ /* stay on the detail; the row remains in this list */ }
+  if(state.screen==='plistdetail') render();
+}
 function vPartnerLists(){
   const lists=state.plists;
   if(lists===null){
@@ -2845,8 +3142,20 @@ function vPartnerLists(){
   </div>`;
   let body='';
   if(state.plistManage){
+    /* L1 (Adapter build, 2026-12-12): the create form carries
+       the full list shape the API accepts — name, tag,
+       description, and a deadline with its kind — the same
+       fields the OppHQ create form sends. */
     body=`<div style="margin-bottom:16px">
       <input class="field" id="plNewName" placeholder="New list name" aria-label="New list name">
+      <input class="field" id="plNewTag" placeholder="Tag (optional)" aria-label="Tag (optional)">
+      ${tagSuggestionChips('plNewTag')}
+      <input class="field" id="plNewDesc" placeholder="Description (optional)" aria-label="Description (optional)">
+      <input class="field" id="plNewDeadline" type="date" aria-label="Deadline (optional)">
+      <select class="field" id="plNewDeadlineKind" aria-label="Deadline kind">
+        <option value="complete">Complete by</option>
+        <option value="start">Start by</option>
+      </select>
       <button class="bigbtn" data-plist-create="1">Create list</button>
     </div>`;
   }
@@ -2855,17 +3164,34 @@ function vPartnerLists(){
   } else if(state.plistManage){
     body+=`<div class="rows">${lists.map(l=>{
       if(state.peditListId===l.id){
-        return `<div class="row leadbtn"><span style="flex:1"><input class="field" id="pleName" value="${esc(l.name||'')}" aria-label="List name"></span><span class="invacts"><button class="feedbtn primary" data-plist-save="${esc(l.id)}">Save</button><button class="feedbtn" data-plist-edit-cancel="1">Cancel</button></span></div>`;
+        /* L2: the edit form covers the whole shape — rename,
+           tag, description, and the deadline set or cleared
+           (an emptied date clears it), with its kind. */
+        const dlVal=l.deadlineAt?String(l.deadlineAt).slice(0,10):'';
+        return `<div class="row leadbtn"><span style="flex:1">
+          <input class="field" id="pleName" value="${esc(l.name||'')}" aria-label="List name">
+          <input class="field" id="pleTag" value="${esc(l.tag||'')}" placeholder="Tag (optional)" aria-label="Tag (optional)">
+          ${tagSuggestionChips('pleTag')}
+          <input class="field" id="pleDesc" value="${esc(l.description||'')}" placeholder="Description (optional)" aria-label="Description (optional)">
+          <input class="field" id="pleDeadline" type="date" value="${esc(dlVal)}" aria-label="Deadline (optional)">
+          <select class="field" id="pleDeadlineKind" aria-label="Deadline kind">
+            <option value="complete"${l.deadlineKind!=='start'?' selected':''}>Complete by</option>
+            <option value="start"${l.deadlineKind==='start'?' selected':''}>Start by</option>
+          </select>
+        </span><span class="invacts"><button class="feedbtn primary" data-plist-save="${esc(l.id)}">Save</button><button class="feedbtn" data-plist-edit-cancel="1">Cancel</button></span></div>`;
       }
       const del=state.pconfirmDeleteListId===l.id
         ?`<button class="feedbtn" data-plist-delete-confirm="${esc(l.id)}">Confirm delete</button>`
         :`<button class="feedbtn" data-plist-delete="${esc(l.id)}">Delete</button>`;
-      return `<div class="row leadbtn"><span class="lt">${esc(l.name||'Saved list')}</span><span class="lm">${((l.counts||{}).total)||0} saved</span><span class="invacts"><button class="feedbtn" data-plist-open="${esc(l.id)}">Open</button><button class="feedbtn" data-plist-edit="${esc(l.id)}">Rename</button>${del}</span></div>`;
+      /* L3: a manage row shows the tag, the description, and
+         the deadline chip, the same furniture the lead list
+         rows carry. */
+      return `<div class="row leadbtn"><span class="lt">${esc(l.name||'Saved list')}${l.tag?` <span class="badge">${esc(l.tag)}</span>`:''} ${deadlineChip(l)}${l.description?`<span class="sub">${esc(l.description)}</span>`:''}</span><span class="lm">${((l.counts||{}).total)||0} saved</span><span class="invacts"><button class="feedbtn" data-plist-open="${esc(l.id)}">Open</button><button class="feedbtn" data-plist-edit="${esc(l.id)}">Edit</button>${del}</span></div>`;
     }).join('')}</div>`;
   } else {
     body+=`<div class="rows">${lists.map(l=>{
       const m=listStateMarker(l);
-      return `<button class="row leadbtn" data-plist-open="${esc(l.id)}"><span class="lt">${esc(l.name||'Saved list')}${m?` <span class="sub">${esc(m)}</span>`:''}</span><span class="lm">${((l.counts||{}).pending)||0} to work · ${((l.counts||{}).total)||0} saved</span></button>`;
+      return `<button class="row leadbtn" data-plist-open="${esc(l.id)}"><span class="lt">${esc(l.name||'Saved list')}${l.tag?` <span class="badge">${esc(l.tag)}</span>`:''} ${deadlineChip(l)}${m?` <span class="sub">${esc(m)}</span>`:''}${l.description?`<span class="sub">${esc(l.description)}</span>`:''}</span><span class="lm">${((l.counts||{}).pending)||0} to work · ${((l.counts||{}).total)||0} saved</span></button>`;
     }).join('')}</div>`;
   }
   panel(`<h1 class="title">Saved</h1>${top}${body}`, corners('manageopps'), true);
@@ -2877,20 +3203,32 @@ function vPartnerListDetail(){
     panel(`<h1 class="title">${esc(list?(list.name||'Saved list'):'Saved list')}</h1><div class="empty">Loading.</div>`, corners('plists'), true);
     return;
   }
-  const rows=items.length?`<div class="rows">${items.map(it=>{
+  /* L3/L4 (Adapter build, 2026-12-12): the detail header
+     carries the list's tag, description, and deadline chip;
+     each item row carries its notes, its lane label where the
+     record has one, up/down reorder (the item PATCH renumbers
+     the whole list), and a move-to-another-list control (the
+     /move route). */
+  const header=list?`<div class="feedfilters" data-nogesture>${list.tag?`<span class="badge">${esc(list.tag)}</span>`:''} ${deadlineChip(list)}</div>${list.description?`<p class="consoleintro">${esc(list.description)}</p>`:''}`:'';
+  const rows=items.length?`<div class="rows">${items.map((it,idx)=>{
     const stateBtns=it.state==='pending'
       ?`<button class="feedbtn primary" data-plist-state="done" data-prow="${esc(it.id)}">Done</button><button class="feedbtn" data-plist-state="skipped" data-prow="${esc(it.id)}">Skip</button>`
       :`<button class="feedbtn" data-plist-state="pending" data-prow="${esc(it.id)}">Move back</button>`;
-    return `<div class="row leadbtn"><span class="lt">${esc(it.title||'Saved lead')}</span>${it.contactValue?`<span class="lm">${esc(it.contactLabel||'Contact')}: ${esc(it.contactValue)}</span>`:''}<span class="lm">State: ${esc(it.state)}</span><span class="invacts">${stateBtns}<button class="feedbtn" data-plist-remove="${esc(it.id)}">Remove</button></span></div>`;
+    const rec=partnerItemById(it.itemId);
+    const laneBadge=rec&&(rec.evidence||{}).lane?`<span class="badge">${esc(laneLabelOf(rec.evidence.lane))}</span> `:'';
+    const moveUi=state.pmoveForItem===it.id
+      ?`<span class="invacts"><select class="field feedselect" id="pmoveTargetSel" aria-label="Move to list">${(state.plists||[]).filter(x=>x.id!==state.plistId).map(x=>`<option value="${esc(x.id)}">${esc(x.name||'Saved list')}</option>`).join('')}</select><button class="feedbtn primary" data-plist-move-confirm="${esc(it.id)}">Move</button><button class="feedbtn" data-plist-move-cancel="1">Cancel</button></span>`
+      :`<button class="feedbtn" data-plist-move="${esc(it.id)}">Move to…</button>`;
+    return `<div class="row leadbtn"><span class="lt">${laneBadge}${esc(it.title||'Saved lead')}${it.notes?`<span class="sub">${esc(it.notes)}</span>`:''}</span>${it.contactValue?`<span class="lm">${esc(it.contactLabel||'Contact')}: ${esc(it.contactValue)}</span>`:''}<span class="lm">State: ${esc(it.state)}</span><span class="invacts"><button class="feedbtn" data-plist-up="${esc(it.id)}" ${idx===0?'disabled':''} aria-label="Move up">↑</button><button class="feedbtn" data-plist-down="${esc(it.id)}" ${idx===items.length-1?'disabled':''} aria-label="Move down">↓</button>${stateBtns}${moveUi}<button class="feedbtn" data-plist-remove="${esc(it.id)}">Remove</button></span></div>`;
   }).join('')}</div>`:'<div class="empty">This list is empty. Save leads from LIVE Opps or a lead browser.</div>';
-  panel(`<h1 class="title">${esc(list?(list.name||'Saved list'):'Saved list')}</h1>${rows}`, corners('plists'), true);
+  panel(`<h1 class="title">${esc(list?(list.name||'Saved list'):'Saved list')}</h1>${header}${rows}`, corners('plists'), true);
 }
-/* Start Batch (2026-12-09): the selection step only. Pick one
-   or more saved lists; the screen shows their combined lead
+/* Start Batch (2026-12-09): the selection step. Pick one or
+   more saved lists; the screen shows their combined lead
    count and the territories covered, computed from the lists'
-   own items. The working runner arrives in the next build —
-   this screen is honestly the selection step and carries no
-   control that pretends otherwise. */
+   own items. The working runner (L5, Adapter build,
+   2026-12-12) starts from this selection: vPartnerListRun
+   works the picked lists' pending entries in order. */
 async function loadBatchItems(listId){
   if(state.batchItems[listId]) return;
   try{
@@ -2935,7 +3273,211 @@ function vBatchSelect(){
   <p class="consoleintro">Pick one or more saved lists to work as a batch.</p>
   <div class="rows">${rows}</div>
   ${sel.length?`<div class="pstateline">${ids.size} lead${ids.size===1?'':'s'} across ${sel.length} list${sel.length===1?'':'s'}${terrs.size?(' · Territories: '+[...terrs].join(', ')):''}</div>
-  <p class="consoleintro" style="margin-top:12px">This is the selection step. Working the batch starts from here in the next step.</p>`:'<p class="consoleintro" style="margin-top:12px">No lists picked yet.</p>'}`, corners('plists'), true);
+  <div class="stack" style="margin-top:16px"><button class="bigbtn primary" data-pbatch-start="1">Start working</button></div>`:'<p class="consoleintro" style="margin-top:12px">No lists picked yet.</p>'}`, corners('plists'), true);
+}
+/* L5: the Contact-all runner for partner lists (Adapter
+   build, Hayden, 2026-12-12), grown from the Start Batch
+   selection into the working runner the OppHQ lists have:
+   the picked lists' pending entries in order, one record at
+   a time, its contact action firing only from the real tap,
+   then Done / Skip / Stop for now, a finish line at the end,
+   and a Decide-on-this-record section that posts the record's
+   own audited write through the adapter's capability set.
+   Where a record carries no contact value (Michael's and
+   Austin's capture gap: their items' contact_value is null
+   server-side), the runner says so plainly and offers no dead
+   button; the record can still be decided, noted, moved, or
+   skipped. */
+async function openPartnerListRun(){
+  const sel=state.batchSel||[];
+  const items=[];
+  for(const listId of sel){
+    await loadBatchItems(listId);
+    const list=(state.plists||[]).find(l=>l.id===listId);
+    for(const it of (state.batchItems[listId]||[])){
+      if(it.state==='pending') items.push({...it, listId, listName:list?(list.name||'Saved list'):'Saved list'});
+    }
+  }
+  state.prunItems=items;
+  state.prunIndex=0; state.prunDoneCount=0; state.prunSkipCount=0;
+  state.prunBusy=false; state.prunErr=''; state.prunMsg='';
+  go('plistrun');
+}
+function prunCurrent(){ return state.prunItems[state.prunIndex]||null; }
+function prunAdvance(){
+  state.prunIndex+=1;
+  state.prunErr=''; state.prunMsg='';
+  render();
+}
+async function prunSetState(next){
+  const it=prunCurrent(); if(!it||state.prunBusy) return;
+  state.prunBusy=true;
+  try{
+    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/lists/'+encodeURIComponent(it.listId)+'/items/'+encodeURIComponent(it.id)+'/state?tenant='+encodeURIComponent(state.tenant),{method:'POST', body:JSON.stringify({state:next})});
+    it.state=next;
+    const rows=state.batchItems[it.listId];
+    if(Array.isArray(rows)){ const row=rows.find(x=>x.id===it.id); if(row) row.state=next; }
+    if(next==='done') state.prunDoneCount+=1; else state.prunSkipCount+=1;
+    state.plists=null;
+    loadPartnerLists();
+  }catch(e){ state.prunErr='That step could not be recorded. The record stays on this step.'; }
+  state.prunBusy=false;
+  if(state.prunErr) render(); else prunAdvance();
+}
+/* The runner's contact action, mirroring runFire's
+   discipline: it fires only from the button's own click —
+   never on render, never on a state change. A phone value
+   copies to the clipboard where available and opens the
+   dialer; an email opens the composer; anything else opens
+   the recorded link. */
+function prunFire(){
+  const it=prunCurrent(); if(!it||!it.contactValue) return;
+  if(it.contactLabel==='Phone'){
+    try{ navigator.clipboard?.writeText(it.contactValue); }catch(e){}
+    window.location.href='tel:'+String(it.contactValue).replace(/[^+\d]/g,'');
+  } else if(it.contactLabel==='Email'){
+    window.location.href='mailto:'+it.contactValue;
+  } else {
+    window.open(it.contactValue, '_blank', 'noopener');
+  }
+}
+/* The runner's Decide section: the record under the step,
+   resolved through the adapter. The buttons follow the
+   capability set and the group legality the browsers use —
+   a working record takes Approve or Archive, an approved
+   record takes Archive or Move back, an archived record
+   takes Move back — and the write is the record's own
+   pipeline_decide, lane included. A seat lead's write stays
+   its status control; Regene's stays his rating; a record
+   with no decision path says so and offers none. */
+async function prunDecide(decision){
+  const it=prunCurrent(); if(!it||state.prunBusy) return;
+  const rec=partnerItemById(it.itemId);
+  if(!rec) return;
+  state.prunBusy=true; state.prunErr=''; state.prunMsg='';
+  try{
+    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/actions',{method:'POST',headers:{'Idempotency-Key':crypto.randomUUID()},body:JSON.stringify({
+      tenant:state.tenant, kind:'pipeline_decide', confirmed:true,
+      payload:{itemId:rec.id, lane:(rec.evidence||{}).lane||state.pfeedLane, decision},
+    })});
+    await loadPipelineKind(rec.sourceKind||BROWSER_KIND_BY_LANE[state.pfeedLane]||'inventory_lead');
+    const fresh=partnerItemById(it.itemId);
+    if(fresh) state.prunMsg='Recorded: '+(decision==='approve'?'Approved':decision==='archive'?'Archived':'Moved back')+'.';
+  }catch(e){ state.prunErr='That decision could not be recorded. Try again.'; }
+  state.prunBusy=false;
+  render();
+}
+async function prunStatusChange(status){
+  const it=prunCurrent(); if(!it) return;
+  const rec=partnerItemById(it.itemId); if(!rec) return;
+  state.prunBusy=true; state.prunErr=''; state.prunMsg='';
+  try{
+    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/actions',{method:'POST',headers:{'Idempotency-Key':crypto.randomUUID()},body:JSON.stringify({
+      tenant:state.tenant, kind:'pipeline_status', confirmed:true,
+      payload:{itemId:rec.id, status},
+    })});
+    await loadPipelineKind(rec.sourceKind||'sales_candidate');
+    state.prunMsg='Status recorded: '+status+'.';
+  }catch(e){ state.prunErr='That status could not be recorded. Try again.'; }
+  state.prunBusy=false;
+  render();
+}
+async function prunNoteSave(){
+  const it=prunCurrent(); if(!it||state.prunBusy) return;
+  const notes=($('prunNote')?.value||'').trim();
+  state.prunBusy=true; state.prunErr=''; state.prunMsg='';
+  try{
+    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/lists/'+encodeURIComponent(it.listId)+'/items/'+encodeURIComponent(it.id)+'?tenant='+encodeURIComponent(state.tenant),{method:'PATCH', body:JSON.stringify({notes})});
+    it.notes=notes;
+    const rows=state.batchItems[it.listId];
+    if(Array.isArray(rows)){ const row=rows.find(x=>x.id===it.id); if(row) row.notes=notes; }
+    state.prunMsg='Note saved.';
+  }catch(e){ state.prunErr='That note could not be saved. Try again.'; }
+  state.prunBusy=false;
+  render();
+}
+async function prunRemoveCurrent(moved){
+  const it=prunCurrent(); if(!it||state.prunBusy) return;
+  let target=null;
+  if(moved){ target=$('prunMoveSel')?.value||''; if(!target) return; }
+  state.prunBusy=true; state.prunErr=''; state.prunMsg='';
+  try{
+    if(moved) await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/lists/'+encodeURIComponent(it.listId)+'/items/'+encodeURIComponent(it.id)+'/move?tenant='+encodeURIComponent(state.tenant),{method:'POST', body:JSON.stringify({targetListId:target})});
+    else await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/lists/'+encodeURIComponent(it.listId)+'/items/'+encodeURIComponent(it.id)+'?tenant='+encodeURIComponent(state.tenant),{method:'DELETE'});
+    state.prunItems.splice(state.prunIndex,1);
+    const rows=state.batchItems[it.listId];
+    if(Array.isArray(rows)){ const ix=rows.findIndex(x=>x.id===it.id); if(ix>=0) rows.splice(ix,1); }
+    state.plists=null;
+    loadPartnerLists();
+  }catch(e){ state.prunErr=moved?'That move could not be recorded. Try again.':'That remove could not be recorded. Try again.'; }
+  state.prunBusy=false;
+  render();
+}
+function vPrunDecisions(it){
+  const rec=partnerItemById(it.itemId);
+  if(!rec) return `<div class="lrundecide"><h2 class="sect">Decide on this record</h2><p class="consoleintro">This record is no longer in the pipeline read, so no decision can be recorded from here.</p></div>`;
+  const ad=partnerItemAdapter(rec);
+  let inner='';
+  if(ad.capabilities.writeKind==='pipeline_decide'){
+    const g=invGroupOf(rec);
+    const btns=g==='working'
+      ?`<button class="bigbtn primary" data-prun-decide="approve">Approve</button><button class="bigbtn" data-prun-decide="archive">Archive</button>`
+      :g==='approved'
+      ?`<button class="bigbtn" data-prun-decide="archive">Archive</button><button class="bigbtn" data-prun-decide="reopen">Move back</button>`
+      :`<button class="bigbtn" data-prun-decide="reopen">Move back</button>`;
+    inner=`<div class="stack">${btns}</div>`;
+  } else if(ad.capabilities.writeKind==='pipeline_status'){
+    const cur=SEAT_STATUSES.includes(rec.stage)?rec.stage:'Working';
+    inner=`<label class="lm" for="prunStatusSel">Status</label><select class="field" id="prunStatusSel">${SEAT_STATUSES.map(s=>`<option value="${esc(s)}"${s===cur?' selected':''}>${esc(s)}</option>`).join('')}</select>`;
+  } else if(ad.capabilities.writeKind==='rating'){
+    inner=(rec.evidence||{}).tierV3==='watch'
+      ?`<p class="consoleintro">Watch records carry no rating.</p>`
+      :queueRateHtml(rec);
+  } else {
+    inner=`<p class="consoleintro">This record has no decision step here.</p>`;
+  }
+  const others=(state.plists||[]).filter(x=>x.id!==it.listId);
+  return `<div class="lrundecide"><h2 class="sect">Decide on this record</h2>${inner}
+    <div style="margin-top:14px">
+      <input class="field" id="prunNote" value="${esc(it.notes||'')}" placeholder="Note on this record (optional)" aria-label="Note on this record">
+      <button class="bigbtn" id="prunNoteSaveBtn">Save note</button>
+    </div>
+    ${others.length?`<div style="margin-top:14px"><select class="field" id="prunMoveSel" aria-label="Move to list">${others.map(x=>`<option value="${esc(x.id)}">${esc(x.name||'Saved list')}</option>`).join('')}</select><button class="bigbtn" id="prunMoveBtn">Move to list</button></div>`:''}
+    <div style="margin-top:14px"><button class="bigbtn" id="prunRemoveBtn">Remove from this list</button></div>
+  </div>`;
+}
+function vPartnerListRun(){
+  const items=state.prunItems;
+  const total=items.length;
+  const it=prunCurrent();
+  const errHtml=state.prunErr?`<p class="demo" style="color:#ff9d9d">${esc(state.prunErr)}</p>`:'';
+  const msgHtml=state.prunMsg?`<p class="consoleintro">${esc(state.prunMsg)}</p>`:'';
+  if(!it){
+    panel(`<h1 class="title">Working the batch</h1>
+  <div class="empty">List complete.</div>
+  <div class="pstateline">${state.prunDoneCount} done · ${state.prunSkipCount} skipped</div>
+  ${errHtml}`, corners('plists'), true);
+    return;
+  }
+  const actionBtn=it.contactValue
+    ?`<button class="bigbtn primary" id="prunActionBtn">${it.contactLabel==='Phone'?'Call':it.contactLabel==='Email'?'Email':'Open'} ${esc(it.contactValue)}</button>`
+    :'';
+  const contactLine=it.contactValue
+    ?`<p class="consoleintro">${esc(it.contactLabel||'Contact')}: ${esc(it.contactValue)}</p>`
+    :`<p class="consoleintro">No contact value is recorded for this record, so there is nothing to tap here. You can still decide on it below, add a note, or skip it.</p>`;
+  panel(`<h1 class="title">Working the batch</h1>
+  <div class="feedpos">${state.prunIndex+1} of ${total}</div>
+  <div class="feedcard">
+    <div class="feedtitle">${esc(it.title||'Saved lead')}</div>
+    <div class="feedmeta">From ${esc(it.listName||'Saved list')}</div>
+    ${contactLine}
+    ${actionBtn}
+    <div class="feeddecide"><button class="feedbtn primary" data-prun-done="1">Done, next</button><button class="feedbtn" data-prun-skip="1">Skip</button></div>
+  </div>
+  ${vPrunDecisions(it)}
+  ${msgHtml}
+  ${errHtml}
+  <div class="stack" style="margin-top:16px"><button class="bigbtn" data-back="batchselect">Stop for now</button></div>`, corners('plists'), true);
 }
 /* The partner add-to-saved picker (2026-12-09): the OppHQ
    list picker's idiom over /api/partner/lists — a create-new
@@ -3090,8 +3632,8 @@ const INV_NOUN={gator:'Gator Community leads', pml:'Independent PML leads', oper
    all. The binding mirrors the server's decidability rule
    (PARTNER_BROWSER_KIND_LANES in partner.mjs). */
 const BROWSER_LANE_BY_SCREEN={demoleads:'operator', queue:'queue'};
-const BROWSER_KIND_BY_LANE={gator:'inventory_lead', pml:'inventory_lead', operator:'operator_lead', queue:'trucker_lead'};
-const BROWSER_MODE_BY_LANE={gator:'decide', pml:'decide', operator:'decide', queue:'rating'};
+const BROWSER_KIND_BY_LANE={gator:'inventory_lead', pml:'inventory_lead', operator:'operator_lead', queue:'trucker_lead', all:'inventory_lead'};
+const BROWSER_MODE_BY_LANE={gator:'decide', pml:'decide', operator:'decide', queue:'rating', all:'decide'};
 /* Every lead browser entry the signed-in tenant's map carries:
    the Inventory hub's inventory children where a hub exists
    (Michael), else the map's own lead-surface items (Austin's
@@ -3124,13 +3666,30 @@ function vInvChoose(){
     panel(`<h1 class="title">Opportunities</h1><div class="empty">This surface is not part of your HQ.</div>`, corners('home'), true);
     return;
   }
+  /* M1 (Hayden, 2026-12-12): a partner whose map carries both
+     the Gator and the PML inventory gets ONE browser over both,
+     every record labeled with its lane — the two inventories
+     merge here, in the Opportunities browser, while their
+     stores, sync legs, and grouped screens stay separate. The
+     per-lane counts stay on the merged menu (vInvMenu). */
+  const merged=entries.some(e=>e.lane==='gator')&&entries.some(e=>e.lane==='pml');
+  if(merged){
+    const items=inventoryItems('all');
+    const count=items?` <span class="count">(${items.length})</span>`:'';
+    panel(`<h1 class="title">Opportunities</h1>
+  <p class="consoleintro">Your Gator and PML leads in one browser. Every record carries its lane label, and the lane filter scopes the queue to one side whenever you want it.</p>
+  <div class="stack" style="margin-top:22px">
+      <button class="bigbtn primary" data-invmenu="all">All leads${count}</button>
+    </div>`, corners('home'), true);
+    return;
+  }
   const btns=entries.map(({item,lane})=>{
     const items=inventoryItems(lane);
     const count=items?` <span class="count">(${items.length})</span>`:'';
     return `<button class="bigbtn" data-invmenu="${esc(lane)}">${esc(item.label)}${count}</button>`;
   }).join('\n      ');
   const intro=entries.length>1
-    ? 'Each inventory opens its own lead browser. The two lead inventories are never merged.'
+    ? 'Each inventory opens its own lead browser.'
     : 'Your lead surface opens in its own lead browser.';
   panel(`<h1 class="title">Opportunities</h1>
   <p class="consoleintro">${intro}</p>
@@ -3144,6 +3703,11 @@ function vInvChoose(){
    chooser. Counts are computed from the boarded records
    themselves and ride only when nonzero, as on vOpps. */
 function invMenuItem(lane){
+  if(lane==='all'){
+    const entries=leadBrowserEntries();
+    return entries.some(e=>e.lane==='gator')&&entries.some(e=>e.lane==='pml')
+      ? {item:{label:'All leads'}, lane:'all'} : null;
+  }
   return leadBrowserEntries().find(e=>e.lane===lane)||null;
 }
 function vInvMenu(){
@@ -3160,7 +3724,14 @@ function vInvMenu(){
   const counts={working:0,approved:0,archived:0};
   for(const it of items) counts[invGroupOf(it)]+=1;
   const cnt=n=>n?` <span class="count">(${n})</span>`:'';
+  /* M1: the merged menu keeps the per-lane counts on the
+     record, so merging the browser never hides what each
+     inventory holds. */
+  const laneCounts=state.pfeedLane==='all'
+    ? ['gator','pml'].map(l=>{ const li=inventoryItems(l)||[]; const w=li.filter(it=>invGroupOf(it)==='working').length; return `${laneLabelOf(l)}: ${w} working · ${li.length} total`; }).join(' · ')
+    : '';
   panel(`<h1 class="title">${esc(entry.item.label)}</h1>
+  ${laneCounts?`<p class="consoleintro">${esc(laneCounts)}</p>`:''}
   <div class="stack">
     <button class="bigbtn primary" data-invfeed="working">All ${esc(INV_NOUN[state.pfeedLane]||'leads')}${cnt(counts.working)}</button>
     <button class="bigbtn" data-invfeed="approved">Approved${cnt(counts.approved)}</button>
@@ -3180,9 +3751,42 @@ function vInvMenu(){
    partner_pipeline_items of this lane alone: staged scanner
    batches never enter that table, so nothing unapproved can
    appear here. */
+/* The browser's queues (Adapter build, 2026-12-12): the group
+   queue is the browser lane's items in the current group, in
+   API order, unfiltered — the Approved and Archives lists read
+   it. The working queue adds the OppHQ feed's dropdown filters
+   mapped through the adapter (lane, in the merged browser
+   only; strength; area) and is the card deck and the working
+   list: one membership for both presentations, exactly as the
+   feed's queue serves its cards and its list. Filters never
+   change a record's group or the API order basis; the list
+   sorts reorder a copy for display only. */
+function pfeedGroupItems(){
+  const g=INV_GROUPS.some(([k])=>k===state.pfeedGroup)?state.pfeedGroup:'working';
+  return (inventoryItems(state.pfeedLane)||[]).filter(it=>invGroupOf(it)===g);
+}
+function pfeedQueue(){
+  let items=(inventoryItems(state.pfeedLane)||[]).filter(it=>invGroupOf(it)==='working');
+  if(state.pfeedLane==='all'&&state.pfeedLaneFilter!=='all') items=items.filter(it=>(it.evidence||{}).lane===state.pfeedLaneFilter);
+  if(state.pfeedStrength!=='all') items=items.filter(it=>partnerItemAdapter(it).strengthText===state.pfeedStrength);
+  if(state.pfeedArea!=='all') items=items.filter(it=>partnerItemAdapter(it).area===state.pfeedArea);
+  return items;
+}
 function invCurrent(){
-  const items=(inventoryItems(state.pfeedLane)||[]).filter(it=>invGroupOf(it)==='working');
+  const items=pfeedQueue();
   return items[state.pfeedIndex]||null;
+}
+/* One partner list row (S3): the browser's own row, with the
+   Advanced block beneath it when Advanced is on — the full
+   field set through the adapter, in the feed list's idiom, so
+   a row expands to the same fields its Lead Profile shows. */
+function pfeedListRow(it){
+  const adv=state.pfeedAdvanced?`<div class="rows feedlist-fields">${leadFieldRows(partnerItemAdapter(it))}</div>`:'';
+  return `<div class="feedlist-item">${invRowHtml(it)}${adv}</div>`;
+}
+function queueListRow(it){
+  const adv=state.pfeedAdvanced?`<div class="rows feedlist-fields">${leadFieldRows(partnerItemAdapter(it))}</div>`:'';
+  return `<div class="feedlist-item">${queueRowHtml(it)}${adv}</div>`;
 }
 function invRowHtml(it){
   const owner=it.nextActionOwner==='partner'?'You':it.nextActionOwner==='haydenworks'?'HaydenWorks':'';
@@ -3203,7 +3807,11 @@ function invRowHtml(it){
     : g==='approved'
     ? `${itemActs}<button class="feedbtn" data-pdecide="archive" data-pitem="${esc(it.id)}">Archive</button><button class="feedbtn" data-pdecide="reopen" data-pitem="${esc(it.id)}">Move back</button>`
     : `${itemActs}<button class="feedbtn" data-pdecide="reopen" data-pitem="${esc(it.id)}">Move back</button>`)+saveBtn;
-  return `<div class="row leadbtn"><span class="lt">${esc(it.title)}</span>${meta?`<span class="lm">${esc(meta)}</span>`:''}<span class="invacts">${acts}</span></div>`;
+  /* M1: in the merged browser every row carries its lane
+     label, so a Gator record and a PML record never read as
+     one undifferentiated list. */
+  const laneBadge=state.pfeedLane==='all'?`<span class="badge">${esc(laneLabelOf((it.evidence||{}).lane))}</span> `:'';
+  return `<div class="row leadbtn"><span class="lt">${laneBadge}${esc(it.title)}</span>${meta?`<span class="lm">${esc(meta)}</span>`:''}<span class="invacts">${acts}</span></div>`;
 }
 /* The Undo offer under a decided browser card (2026-12-09):
    the latest approve or archive in this lane, reversible in
@@ -3213,7 +3821,12 @@ function invRowHtml(it){
    Move back rows). */
 function pfeedUndoHtml(){
   const u=state.pfeedUndo;
-  if(!u||u.lane!==state.pfeedLane) return '';
+  if(!u) return '';
+  /* The offer renders in the browser the decision was made
+     from: its own lane's browser, or the merged browser when
+     the record's lane is one of the two it merges. */
+  const inLane=u.lane===state.pfeedLane||(state.pfeedLane==='all'&&(u.lane==='gator'||u.lane==='pml'));
+  if(!inLane) return '';
   return `<div class="pfeedundo"><span>${u.decision==='approve'?'Approved':'Archived'}.</span><button class="feedbtn" data-pundo="1">Undo</button></div>`;
 }
 function vInvFeed(){
@@ -3251,18 +3864,42 @@ function vInvFeed(){
   ${errHtml}`, corners('invmenu'), true);
     return;
   }
-  const viewToggle=`<div class="feedfilters" data-nogesture><button class="chip${state.pfeedView==='list'?' on':''}" id="invViewToggle" aria-pressed="${state.pfeedView==='list'}">View: ${state.pfeedView==='list'?'List':'Cards'}</button></div>`;
+  /* Slider parity (S1-S3, Adapter build, 2026-12-12): the
+     working browser runs the OppHQ slider's full control set —
+     the View toggle, the Swipe mode toggle with its button
+     mode, the filter dropdowns (lane in the merged browser,
+     strength, area) in both presentations, and in list view
+     the sort dropdown and the Advanced toggle. The filters
+     scope the working queue only; the group lists above are
+     untouched. */
+  const queue=pfeedQueue();
+  const strengths=[...new Set(items.map(it=>partnerItemAdapter(it).strengthText).filter(Boolean))];
+  const areas=[...new Set(items.map(it=>partnerItemAdapter(it).area))];
+  const laneOpts=state.pfeedLane==='all'?[['all','All lanes'],['gator','Gator'],['pml','PML']]:[];
+  const optRow=(id, label, opts, cur)=>`<label class="feedfilter"><span>${label}</span><select class="field feedselect" id="${id}">${opts.map(([v,n])=>`<option value="${v}"${cur===v?' selected':''}>${n}</option>`).join('')}</select></label>`;
+  const viewToggle=`<div class="feedfilters" data-nogesture>
+    <button class="chip${state.pfeedView==='list'?' on':''}" id="invViewToggle" aria-pressed="${state.pfeedView==='list'}">View: ${state.pfeedView==='list'?'List':'Cards'}</button>
+    ${state.pfeedView==='cards'?`<button class="chip${state.pfeedSwipe?' on':''}" id="pfeedSwipeToggle" aria-pressed="${state.pfeedSwipe}">Swipe mode: ${state.pfeedSwipe?'On':'Off'}</button>`:''}
+    ${state.pfeedView==='list'?pfSortSelect('pfeedSortSel', state.pfeedSort)+`<button class="chip${state.pfeedAdvanced?' on':''}" id="pfeedAdvancedToggle" aria-pressed="${state.pfeedAdvanced}">Advanced</button>`:''}
+  </div>`;
+  const filterRow=`<div class="feedfilters" data-nogesture>
+    ${laneOpts.length?optRow('pfeedLaneSel','Lane',laneOpts,state.pfeedLaneFilter):''}
+    ${strengths.length?optRow('pfeedStrengthSel','Strength',[['all','All strengths'],...strengths.map(s=>[s,s])],state.pfeedStrength):''}
+    ${areas.length>1?optRow('pfeedAreaSel','Area',[['all','All areas'],...areas.map(a=>[a,a])],state.pfeedArea):''}
+  </div>`;
+  const controls=viewToggle+filterRow;
   if(state.pfeedView==='list'){
-    panel(`<h1 class="title">${esc(label)}</h1>${viewToggle}
-  ${groupItems.length?`<div class="rows">${groupItems.map(invRowHtml).join('')}</div>`:`<div class="empty">You are all caught up.</div>`}
+    const sorted=partnerSortItems(queue, state.pfeedSort);
+    panel(`<h1 class="title">${esc(label)}</h1>${controls}
+  ${sorted.length?`<div class="rows">${sorted.map(pfeedListRow).join('')}</div>`:`<div class="empty">You are all caught up.</div>`}
   ${pfeedUndoHtml()}
   ${errHtml}`, corners('invmenu'), true);
     return;
   }
-  if(state.pfeedIndex>=groupItems.length) state.pfeedIndex=Math.max(0,groupItems.length-1);
-  const it=groupItems[state.pfeedIndex]||null;
+  if(state.pfeedIndex>=queue.length) state.pfeedIndex=Math.max(0,queue.length-1);
+  const it=queue[state.pfeedIndex]||null;
   if(!it){
-    panel(`<h1 class="title">${esc(label)}</h1>${viewToggle}
+    panel(`<h1 class="title">${esc(label)}</h1>${controls}
   <div class="empty">You are all caught up.</div>
   ${pfeedUndoHtml()}
   ${errHtml}`, corners('invmenu'), true);
@@ -3270,25 +3907,27 @@ function vInvFeed(){
   }
   const owner=it.nextActionOwner==='partner'?'You':it.nextActionOwner==='haydenworks'?'HaydenWorks':'';
   const meta=[it.stage?('Stage: '+it.stage):'', it.nextAction?('Next: '+it.nextAction):'', owner].filter(Boolean).join(' · ');
-  /* Card parity (Hayden, 2026-12-09): the card face carries
-     NO button row — the OppHQ feed's placement rule. Gestures
-     decide and navigate, as they already did; the one quiet
-     control on the face is More info. Expanding the card in
-     place shows the item's full record and carries what the
-     face used to: Contact (only when the record carries a
-     contact value), Save, and the Collapse / Approve /
-     Archive row at the bottom, mirroring the feed's expanded
-     card. While expanded the drag wiring stays off, so the
-     expansion is a reading surface exactly as on the feed;
-     collapsing or deciding resumes the deck. The Previous /
-     Next / Approve / Archive / Save row the face carried was
-     the list view's furniture, and it stays on the list rows,
-     which keep every control they had. */
+  const ad=partnerItemAdapter(it);
+  /* Card parity (Hayden, 2026-12-09), now through the unified
+     shape (Adapter build, 2026-12-12): the card face carries
+     NO button row in swipe mode — the OppHQ feed's placement
+     rule — and the expansion is the Lead Profile, the same
+     format every kind renders through. The face gains the
+     feed's strength chip and, in the merged browser, the
+     lane chip, so the current record's lane and strength read
+     at a glance. In button mode (swipe off) the face carries
+     the button row instead, mirroring the feed's button mode:
+     the same actions, through the same dispatcher. The
+     expanded card keeps what it carried: Contact (only when
+     the record carries a contact value), Save, and the
+     Collapse / Approve / Archive row at the bottom. While
+     expanded the drag wiring stays off, so the expansion is a
+     reading surface exactly as on the feed. */
+  const chips=`<div class="fpills" style="margin-top:10px">${ad.strengthText?`<span class="fpill on">${esc(ad.strengthText)}</span>`:''}${ad.laneLabel&&state.pfeedLane==='all'?`<span class="fpill on">${esc(ad.laneLabel)}</span>`:''}</div>`;
   const card=state.pfeedExpanded
     ? `<div class="feedcard expanded" id="invCard">
     <div class="feedscroll">
-      <div class="feedtitle">${esc(it.title)}</div>
-      <div class="rows" style="margin-top:14px">${partnerDetailRows(it)}</div>
+      ${leadProfileHtml(ad)}
     </div>
     <div class="stack" style="margin-top:16px">
       ${partnerContactRoutes(it).length?`<button class="bigbtn primary" data-pcontact="${esc(it.id)}">Contact</button>`:''}
@@ -3299,21 +3938,24 @@ function vInvFeed(){
     : `<div class="feedcard" id="invCard">
     <div class="feedtitle">${esc(it.title)}</div>
     ${meta?`<div class="feedmeta">${esc(meta)}</div>`:''}
-    <button class="feedmore" data-pmore="1">More info</button>
+    ${chips}
+    ${state.pfeedSwipe?`<button class="feedmore" data-pmore="1">More info</button>`:pfeedCardBtns()}
   </div>`;
-  panel(`<h1 class="title">${esc(label)}</h1>${viewToggle}
-  <div class="feedpos">${state.pfeedIndex+1} of ${groupItems.length} · ${groupItems.length-state.pfeedIndex-1} left</div>
+  panel(`<h1 class="title">${esc(label)}</h1>${controls}
+  <div class="feedpos">${state.pfeedIndex+1} of ${queue.length} · ${queue.length-state.pfeedIndex-1} left</div>
   <div class="feedstage">${card}</div>
   ${pfeedUndoHtml()}
   ${errHtml}`, corners('invmenu'), true);
   /* The directional edge glow layer rides this screen too
      (panel() cleared it; the decide drag lights it), exactly
-     as on the Opportunities feed. */
+     as on the Opportunities feed. Swipe mode also builds the
+     tap zones: the feed's gesture map, dispatching through
+     pfeedAction. */
   renderFeedGlow(true);
-  if(!state.pfeedExpanded) wireInvCard();
+  if(!state.pfeedExpanded&&state.pfeedSwipe){ wireInvCard(); buildPartnerZones('invCard', pfeedAction, DECIDE_ZONE_MAP); }
 }
 function invFeedNav(delta){
-  const items=(inventoryItems(state.pfeedLane)||[]).filter(it=>invGroupOf(it)==='working');
+  const items=pfeedQueue();
   if(!items.length) return;
   state.pfeedExpanded=false;
   state.pfeedIndex=Math.min(items.length-1, Math.max(0, state.pfeedIndex+delta));
@@ -3321,20 +3963,31 @@ function invFeedNav(delta){
 }
 async function submitPipelineDecision(itemId, decision){
   if(!itemId||state.pfeedBusy) return;
+  /* The lane a decision journals under is the RECORD's own
+     lane, never the browser's (M1, 2026-12-12): in Michael's
+     merged browser a Gator record's decision keys on 'gator'
+     and a PML record's on 'pml', exactly as each did in its
+     own browser, because pipeline_decide keys on the payload
+     lane. In a single-lane browser the record's lane and the
+     browser's lane are the same value, so nothing changes
+     there. The Undo offer tracks the record's lane too, and
+     renders in any browser that carries that lane. */
+  const rec=partnerItemById(itemId);
+  const lane=(rec&&(rec.evidence||{}).lane)||state.pfeedLane;
   state.pfeedExpanded=false;
   state.pfeedBusy=true; state.pfeedErr='';
   try{
     await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/actions',{method:'POST',headers:{'Idempotency-Key':crypto.randomUUID()},body:JSON.stringify({
       tenant:state.tenant, kind:'pipeline_decide', confirmed:true,
-      payload:{itemId, lane:state.pfeedLane, decision},
+      payload:{itemId, lane, decision},
     })});
-    await loadPipelineKind(BROWSER_KIND_BY_LANE[state.pfeedLane]||'inventory_lead');
-    /* The Undo offer tracks the latest decision in this lane:
+    await loadPipelineKind(BROWSER_KIND_BY_LANE[lane]||'inventory_lead');
+    /* The Undo offer tracks the latest decision on a record:
        an approve or archive becomes the offer; a reopen of
        that same record (the lists' Move back, or the Undo
        itself) retires it. */
-    if(decision==='approve'||decision==='archive') state.pfeedUndo={itemId, lane:state.pfeedLane, decision};
-    else if(decision==='reopen'&&state.pfeedUndo&&state.pfeedUndo.itemId===itemId&&state.pfeedUndo.lane===state.pfeedLane) state.pfeedUndo=null;
+    if(decision==='approve'||decision==='archive') state.pfeedUndo={itemId, lane, decision};
+    else if(decision==='reopen'&&state.pfeedUndo&&state.pfeedUndo.itemId===itemId) state.pfeedUndo=null;
   }catch(e){ state.pfeedErr='That decision could not be recorded. Try again.'; }
   state.pfeedBusy=false;
   if(state.screen==='invfeed') render();
@@ -3386,6 +4039,15 @@ function wireSwipeCard(card,opts){
     const ax=Math.abs(rx), ay=Math.abs(ry);
     if(Math.max(ax,ay)<1){ feedGlow(null,0); return; }
     const dir=ax>ay?(rx>0?'approve':'archive'):(ry<0?'up':'down');
+    /* Navigation glow (Adapter build, 2026-12-12): on a
+       navigation-only surface (opts.glow 'nav') no edge ever
+       lights in a decision color — the green approve edge and
+       the red archive edge stay dark, because no direction on
+       the card decides anything. The glow speaks the semantic
+       direction instead, in the feed's two navigation colors:
+       cyan (the up edge) for next, violet (the down edge) for
+       previous, at the same intensity mapping. */
+    if(opts.glow==='nav'){ feedGlow(queueNavStep(dir)>0?'up':'down', glowIntensity(Math.max(ax,ay))); return; }
     feedGlow(dir, glowIntensity(Math.max(ax,ay)));
   };
   const chaseStep=()=>{
@@ -3441,6 +4103,148 @@ function wireSwipeCard(card,opts){
     document.addEventListener('pointerup',onUp);
   });
 }
+/* Slider parity helpers (Adapter build, Hayden, 2026-12-12):
+   the OppHQ slider's remaining mechanics, generalized over the
+   unified shape so every partner slider surface runs them —
+   tap zones, the glow pulse for zone and key actions, and the
+   list sorts. The zones mirror buildFeedZones' geometry and
+   cut-outs exactly (the filter row, the Concierge reserve at
+   bottom-right, the Back float's strip at bottom-left), but
+   they dispatch through the surface's own action function and
+   carry the surface's own direction names: decide surfaces use
+   the feed's four (up / down / approve / archive); navigation
+   surfaces use next / prev on every edge, so a zone tap there
+   can only ever navigate. One surface's zones live at a time:
+   render() clears them whenever the screen is not a partner
+   slider screen, and each surface rebuilds its own on render. */
+let pzoneDispatch=null;
+function clearPartnerZones(){ $('pZones')?.remove(); pzoneDispatch=null; }
+const DECIDE_ZONE_MAP={up:'up', down:'down', right:'approve', left:'archive'};
+const NAV_ZONE_MAP={up:'next', down:'prev', right:'next', left:'prev'};
+const PZONE_LABELS={up:'Next opportunity', down:'Previous opportunity', approve:'Approve', archive:'Archive', next:'Next', prev:'Previous'};
+function buildPartnerZones(cardId, dispatch, zoneMap){
+  clearPartnerZones();
+  const cardEl=$(cardId); if(!cardEl) return;
+  pzoneDispatch=dispatch;
+  const r=cardEl.getBoundingClientRect();
+  const vw=window.innerWidth, vh=window.innerHeight, gap=12;
+  const conciergeReserve=84;
+  const backReserve=84;
+  const backReserveW=150;
+  const fr=document.querySelector('[data-nogesture]')?.getBoundingClientRect()||null;
+  const zones=document.createElement('div'); zones.id='pZones';
+  const mk=(act,x,y,w,h)=>{
+    if(w<8||h<8) return;
+    const d=document.createElement('div');
+    d.className='feedzone'; d.dataset.pzone=act;
+    d.setAttribute('role','button'); d.setAttribute('aria-label',PZONE_LABELS[act]||act);
+    Object.assign(d.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
+    zones.appendChild(d);
+  };
+  const upTop=fr?Math.min(fr.bottom+gap, r.top-gap):0;
+  mk(zoneMap.up, r.left, upTop, r.width, r.top-gap-upTop);
+  mk(zoneMap.down, r.left, r.bottom+gap, r.width, vh-backReserve-(r.bottom+gap));
+  const bandX=Math.max(r.left, backReserveW);
+  mk(zoneMap.down, bandX, vh-backReserve, r.right-bandX, backReserve);
+  const leftTop=fr?Math.max(r.top, Math.min(fr.bottom+gap, r.bottom)):r.top;
+  mk(zoneMap.left, 0, leftTop, r.left-gap, Math.min(r.bottom, vh-backReserve)-leftTop);
+  mk(zoneMap.right, r.right+gap, r.top, vw-r.right-gap, Math.min(r.bottom, vh-conciergeReserve)-r.top);
+  document.body.appendChild(zones);
+}
+/* The zone/key glow pulse for partner surfaces: feedGlowPulse's
+   shape, gated on the partner swipe toggle instead of the
+   feed's. The dir names are the feed's semantic edges, so a
+   navigation surface pulses cyan for next and violet for
+   previous and never a decision color. */
+function pfeedGlowPulse(dir, swipeOn){
+  if(!swipeOn) return;
+  const el=feedGlowEl(dir); if(!el) return;
+  feedGlow(null,0);
+  el.getAnimations().forEach(a=>a.cancel());
+  el.animate([
+    {opacity:0},
+    {opacity:FEED_GLOW_PULSE_PEAK, offset:0.3},
+    {opacity:0},
+  ],{duration:FEED_GLOW_PULSE_MS, easing:'ease-out'});
+}
+/* The OppHQ list sorts over partner records, mapped through
+   the adapter (S3): Recommended is the queue's own order,
+   untouched (the API order, created_at asc then title asc —
+   the unified slider never re-sorts a partner queue the way
+   the lead feed sorts its own). Strength reads the adapter's
+   score; Newest and Oldest read the adapter's posted stamp;
+   Name is a plain title sort. Sorts reorder a copy for the
+   list only; the card deck's order never changes. */
+function partnerSortItems(items, sort){
+  if(sort==='strength') return [...items].sort((a,b)=>partnerItemAdapter(b).strengthScore-partnerItemAdapter(a).strengthScore);
+  if(sort==='newest') return [...items].sort((a,b)=>(partnerStampOf(b)||0)-(partnerStampOf(a)||0));
+  if(sort==='oldest') return [...items].sort((a,b)=>(partnerStampOf(a)||0)-(partnerStampOf(b)||0));
+  if(sort==='name') return [...items].sort((a,b)=>String(a.title??'').localeCompare(String(b.title??'')));
+  return items;
+}
+const PF_SORT_OPTS=[['recommended','Recommended'],['strength','Strength'],['newest','Newest'],['oldest','Oldest'],['name','Name A to Z']];
+const pfSortSelect=(id, cur)=>`<select class="field feedselect" id="${id}" aria-label="Sort by">${PF_SORT_OPTS.map(([v,n])=>`<option value="${v}"${cur===v?' selected':''}>${n}</option>`).join('')}</select>`;
+/* The decide browsers' one dispatcher (S1/S2): drag, tap
+   zones, arrow keys, and the button-mode row all land here, so
+   every registration method produces the same pipeline_decide
+   through submitPipelineDecision — and the same audit rows.
+   'more' and 'collapse' move the expansion, never a record. */
+function pfeedAction(name){
+  if($('popupRoot').innerHTML) return;
+  if(name==='approve'||name==='archive'){
+    feedParticles(name);
+    pfeedGlowPulse(name, state.pfeedSwipe);
+    const it=invCurrent();
+    if(it) submitPipelineDecision(it.id, name);
+    return;
+  }
+  if(name==='up'){ feedParticles('up'); pfeedGlowPulse('up', state.pfeedSwipe); invFeedNav(1); return; }
+  if(name==='down'||name==='prev'){ feedParticles('down'); pfeedGlowPulse('down', state.pfeedSwipe); invFeedNav(-1); return; }
+  if(name==='more'){ state.pfeedExpanded=true; render(); return; }
+  if(name==='collapse'){ state.pfeedExpanded=false; render(); return; }
+}
+/* Button mode for the decide browsers (S2): with swipe off,
+   the card carries its own buttons through the same
+   dispatcher, mirroring feedCardBtns — Previous disabled at
+   the first record, More info replaced by Collapse while
+   expanded. */
+function pfeedCardBtns(){
+  const info=state.pfeedExpanded
+    ? `<button class="feedbtn" data-pbtn="collapse">Collapse</button>`
+    : `<button class="feedbtn" data-pbtn="more">More info</button>`;
+  return `<div class="feedbtns">
+    <button class="feedbtn" data-pbtn="prev" ${state.pfeedIndex>0?'':'disabled'}>Previous</button>
+    <button class="feedbtn" data-pbtn="up">Next</button>
+    <button class="feedbtn primary" data-pbtn="approve">Approve</button>
+    <button class="feedbtn" data-pbtn="archive">Archive</button>
+    ${info}
+  </div>`;
+}
+/* Navigation dispatchers for the two surfaces whose drag can
+   only navigate: Regene's queue and Tyler's decks. The action
+   set is closed — next, prev, more, collapse — so no call
+   through either dispatcher can reach a decision path. */
+function queueAction(name){
+  if($('popupRoot').innerHTML) return;
+  if(name==='next'){ feedParticles('up'); pfeedGlowPulse('up', state.pfeedSwipe); queueFeedNav(1); return; }
+  if(name==='prev'){ feedParticles('down'); pfeedGlowPulse('down', state.pfeedSwipe); queueFeedNav(-1); return; }
+  if(name==='more'){ state.pfeedExpanded=true; render(); return; }
+  if(name==='collapse'){ state.pfeedExpanded=false; render(); return; }
+}
+function ntAction(name){
+  if($('popupRoot').innerHTML) return;
+  if(name==='next'){ feedParticles('up'); pfeedGlowPulse('up', state.ntSwipe); ntFeedNav(1); return; }
+  if(name==='prev'){ feedParticles('down'); pfeedGlowPulse('down', state.ntSwipe); ntFeedNav(-1); return; }
+  if(name==='more'){ state.ntExpanded=true; render(); return; }
+  if(name==='collapse'){ state.ntExpanded=false; render(); return; }
+}
+function loAction(name){
+  if($('popupRoot').innerHTML) return;
+  if(name==='next'){ feedParticles('up'); pfeedGlowPulse('up', state.loSwipe); loFeedNav(1); return; }
+  if(name==='prev'){ feedParticles('down'); pfeedGlowPulse('down', state.loSwipe); loFeedNav(-1); return; }
+  if(name==='more'){ state.loExpanded=true; render(); return; }
+  if(name==='collapse'){ state.loExpanded=false; render(); return; }
+}
 /* The inventory and Demo Leads browsers: full decision
    gestures. Past the threshold a horizontal release decides
    through the same submitPipelineDecision the expanded
@@ -3468,15 +4272,16 @@ function wireInvCard(){
 }
 /* Regene's queue browser: swipe NAVIGATION only. The same
    drag engine moves between his cards (a drag toward the
-   next card advances, a drag back returns), but it runs
-   with the glow off and an act that can only navigate: no
-   direction decides anything, no decision control exists on
-   his card, and his one write stays the calibration rating
-   the card already carries. */
+   next card advances, a drag back returns), with the
+   navigation glow treatment (cyan for next, violet for
+   previous, never a decision color) and an act that can only
+   navigate: no direction decides anything, no decision
+   control exists on his card, and his one write stays the
+   calibration rating the card already carries. */
 function wireQueueCard(){
   const card=$('queueCard'); if(!card) return;
   wireSwipeCard(card,{
-    glow:false,
+    glow:'nav',
     busy:()=>false,
     stamp:()=>{ state.pfeedSwipeAt=Date.now(); },
     alive:()=>state.screen==='invfeed',
@@ -3505,8 +4310,8 @@ async function submitPipelineUndo(){
     })});
     await loadPipelineKind(BROWSER_KIND_BY_LANE[u.lane]||'inventory_lead');
     state.pfeedUndo=null;
-    if(u.lane===state.pfeedLane){
-      const items=(inventoryItems(u.lane)||[]).filter(it=>invGroupOf(it)==='working');
+    if(u.lane===state.pfeedLane||state.pfeedLane==='all'){
+      const items=pfeedQueue();
       const ix=items.findIndex(it=>it.id===u.itemId);
       if(ix>=0) state.pfeedIndex=ix;
     }
@@ -3648,10 +4453,25 @@ function vQueueFeed(entry, items){
   ${groupItems.length?`<div class="rows">${groupItems.map(queueRowHtml).join('')}</div>`:`<div class="empty">No leads in this group yet.</div>`}`, corners('invmenu'), true);
     return;
   }
-  const viewToggle=`<div class="feedfilters" data-nogesture><button class="chip${state.pfeedView==='list'?' on':''}" id="invViewToggle" aria-pressed="${state.pfeedView==='list'}">View: ${state.pfeedView==='list'?'List':'Cards'}</button></div>`;
+  /* Slider parity (S1-S3, Adapter build, 2026-12-12): the
+     queue browser gains the OppHQ slider's full control set —
+     the Swipe mode toggle with button mode, tap zones, the
+     list sorts, and the Advanced toggle — while its write
+     discipline is untouched: the rating control remains his
+     only write, and the drag, the zones, and the keys carry
+     navigation only (queueAction's closed action set), with
+     the navigation glow treatment, never a decision color.
+     The expanded card is the Lead Profile through the
+     adapter; the rating control rides beneath it. */
+  const viewToggle=`<div class="feedfilters" data-nogesture>
+    <button class="chip${state.pfeedView==='list'?' on':''}" id="invViewToggle" aria-pressed="${state.pfeedView==='list'}">View: ${state.pfeedView==='list'?'List':'Cards'}</button>
+    ${state.pfeedView==='cards'?`<button class="chip${state.pfeedSwipe?' on':''}" id="pfeedSwipeToggle" aria-pressed="${state.pfeedSwipe}">Swipe mode: ${state.pfeedSwipe?'On':'Off'}</button>`:''}
+    ${state.pfeedView==='list'?pfSortSelect('pfeedSortSel', state.pfeedSort)+`<button class="chip${state.pfeedAdvanced?' on':''}" id="pfeedAdvancedToggle" aria-pressed="${state.pfeedAdvanced}">Advanced</button>`:''}
+  </div>`;
   if(state.pfeedView==='list'){
+    const sorted=partnerSortItems(groupItems, state.pfeedSort);
     panel(`<h1 class="title">${esc(label)}</h1>${viewToggle}
-  ${groupItems.length?`<div class="rows">${groupItems.map(queueRowHtml).join('')}</div>`:`<div class="empty">You are all caught up.</div>`}`, corners('invmenu'), true);
+  ${sorted.length?`<div class="rows">${sorted.map(queueListRow).join('')}</div>`:`<div class="empty">You are all caught up.</div>`}`, corners('invmenu'), true);
     return;
   }
   if(state.pfeedIndex>=groupItems.length) state.pfeedIndex=Math.max(0,groupItems.length-1);
@@ -3667,17 +4487,33 @@ function vQueueFeed(entry, items){
   const rateBlock=watch
     ? '<div class="feedmeta">Watch: strain only, counted separately. Watch records carry no rating.</div>'
     : `<div class="feeddecide">${queueRateHtml(it)}</div>`;
-  panel(`<h1 class="title">${esc(label)}</h1>${viewToggle}
-  <div class="feedpos">${state.pfeedIndex+1} of ${groupItems.length} · ${groupItems.length-state.pfeedIndex-1} left</div>
-  <div class="feedstage"><div class="feedcard" id="queueCard">
+  const navRow=state.pfeedSwipe
+    ? `<div class="feeddecide"><button class="feedbtn" data-qfeednav="prev">Previous</button><button class="feedbtn" data-qfeednav="next">Next</button></div>`
+    : `<div class="feeddecide"><button class="feedbtn" data-qbtn="prev">Previous</button><button class="feedbtn" data-qbtn="next">Next</button></div>`;
+  const card=state.pfeedExpanded
+    ? `<div class="feedcard expanded" id="queueCard">
+    <div class="feedscroll">
+      ${leadProfileHtml(partnerItemAdapter(it))}
+      ${rateBlock}
+    </div>
+    <div class="feeddecide"><button class="feedbtn" data-qcollapse="1">Collapse</button><button class="feedbtn" data-qfeednav="prev">Previous</button><button class="feedbtn" data-qfeednav="next">Next</button></div>
+  </div>`
+    : `<div class="feedcard" id="queueCard">
     <div class="feedtitle">${esc(it.title)}${watch?' <span class="tag">Watch</span>':''}</div>
     ${meta?`<div class="feedmeta">${esc(meta)}</div>`:''}
     ${rateBlock}
-    <div class="feeddecide"><button class="feedbtn" data-qfeednav="prev">Previous</button><button class="feedbtn" data-qfeednav="next">Next</button></div>
-  </div></div>`, corners('invmenu'), true);
+    ${navRow}
+    <button class="feedmore" data-qmore="1">More info</button>
+  </div>`;
+  panel(`<h1 class="title">${esc(label)}</h1>${viewToggle}
+  <div class="feedpos">${state.pfeedIndex+1} of ${groupItems.length} · ${groupItems.length-state.pfeedIndex-1} left</div>
+  <div class="feedstage">${card}</div>`, corners('invmenu'), true);
+  renderFeedGlow(true);
   /* Drag navigation rides the same card (wireQueueCard):
-     the drag moves between cards and writes nothing. */
-  wireQueueCard();
+     the drag moves between cards and writes nothing. In
+     swipe mode the tap zones ride along, dispatching through
+     queueAction's navigation-only set. */
+  if(!state.pfeedExpanded&&state.pfeedSwipe){ wireQueueCard(); buildPartnerZones('queueCard', queueAction, NAV_ZONE_MAP); }
 }
 /* TerritoryHQ, Insights, and Affiliates (Phase B, 2026-12-04):
    Tyler's territory surfaces, native in the app over the synced
@@ -4442,7 +5278,15 @@ function inventoryItems(lane){
      lane filters its own kind's items by the recorded lane, so
      one lane's records can never render in another's browser,
      and Austin's household records (which carry no operator
-     lane) never enter his Demo Leads browser. */
+     lane) never enter his Demo Leads browser. The merged lane
+     ('all', M1) is the one deliberate exception: it reads the
+     same inventory_lead array and keeps both partner lanes,
+     each record still carrying its own lane for its label and
+     its decisions. Filtering the one array preserves the API
+     order (created_at asc, title asc) exactly, so the merged
+     queue filtered by a lane reproduces that lane's own queue
+     record for record. */
+  if(lane==='all') return items.filter(i=>['gator','pml'].includes((i.evidence||{}).lane));
   return lane==='queue'?items:items.filter(i=>(i.evidence||{}).lane===lane);
 }
 /* OppHQ-style grouping for the two lead inventories (Michael
@@ -4948,14 +5792,28 @@ function feedListQueue(q){
    values are skipped, never filled in. */
 function leadFieldRows(l){
   const amt=amountText(l.amount);
-  return `<div class="row"><span>County</span><b>${esc(l.area)}</b></div>
-        <div class="row"><span>Type</span><b>${typeLabel(l)}</b></div>
+  /* The unified shape's overrides (Adapter build, 2026-12-12):
+     a partner item or territory record carries its own area
+     label, type text, status word, and posted stamp, and a
+     partner record carries its lane label and next step. A
+     lead sets none of them, so a lead's rows render exactly
+     as they always have; an absent override falls back to the
+     lead derivation, and an explicitly empty posted stamp
+     (a record with no date at all) omits the row instead of
+     inventing one. */
+  const postedRow=l.postedText!==undefined
+    ? (l.postedText?`<div class="row"><span>Posted</span><b>${esc(l.postedText)}</b></div>`:'')
+    : `<div class="row"><span>Posted</span><b>${esc(postedLabel(l))}</b></div>`;
+  return `<div class="row"><span>${esc(l.areaLabel||'County')}</span><b>${esc(l.area)}</b></div>
+        <div class="row"><span>Type</span><b>${esc(l.typeText||typeLabel(l))}</b></div>
+        ${l.laneLabel?`<div class="row"><span>Lane</span><b>${esc(l.laneLabel)}</b></div>`:''}
         ${l.providerFit?`<div class="row"><span>Provider Fit</span><b>${esc(l.providerFit)}</b></div>`:''}
         ${amt?`<div class="row"><span>Amount</span><b>${esc(amt)}</b></div>`:''}
         <div class="row"><span>Contact</span><b>${esc(l.route)}</b></div>${contactValueRows(l)}
-        <div class="row"><span>Status</span><b>${esc(statusLabel(l.status))}${l.pendingSync?' · Saving':''}</b></div>
-        <div class="row"><span>Posted</span><b>${esc(postedLabel(l))}</b></div>
-        ${l.updatedAt?`<div class="row"><span>Updated</span><b>${esc(new Date(l.updatedAt).toLocaleDateString(undefined,{month:'short',day:'numeric'}))}</b></div>`:''}`;
+        <div class="row"><span>Status</span><b>${esc(l.statusText||statusLabel(l.status))}${l.pendingSync?' · Saving':''}</b></div>
+        ${postedRow}
+        ${l.updatedAt?`<div class="row"><span>Updated</span><b>${esc(new Date(l.updatedAt).toLocaleDateString(undefined,{month:'short',day:'numeric'}))}</b></div>`:''}
+        ${l.nextAction?`<div class="row"><span>Next step</span><b>${esc(l.nextAction)}</b></div>`:''}`;
 }
 /* Contact values (Hayden, 2026-12-08): when a lead carries an
    email or phone route, the address or number itself displays
@@ -5950,6 +6808,7 @@ function vSearch(){
 }
 function render(){
   if(state.screen!=='feed') stopFeedChrome();
+  if(!['invfeed','newterritory','liveopps'].includes(state.screen)) clearPartnerZones();
   if(!orbSurface()) stopOrb();
   /* A full render rebuilds the panel. If it interrupts typing in
      the picker search (for example, refreshed picker data), keep
@@ -5959,7 +6818,7 @@ function render(){
   const active=document.activeElement;
   const pickerSearchFocus=state.screen==='choose'&&active?.id==='chooseSearchInput'
     ? {start:active.selectionStart, end:active.selectionEnd}:null;
-  ({login:vLogin,create:vCreate,forgot:vForgot,setpassword:vSetPassword,choose:vChoose,choosegate:vChooseGate,home:vHome,opps:vOpps,feed:vFeed,list:vList,detail:vDetail,insights:vInsights,help:vHelp,search:vSearch,lists:vLists,listdetail:vListDetail,listrun:vListRun,notifs:vNotifs,floor:vFloor,territory:vTerritory,tdetail:vTerritoryDetail,candidates:vCandidates,territorymap:vTerritoryMap,discovery:vDiscovery,demoleads:vDemoLeads,handoffs:vHandoffs,queue:vQueue,qdetail:vQueueDetail,calibration:vCalibration,ledger:vLedger,reference:vReference,assets:vAssets,gatorleads:vGatorLeads,pmlleads:vPmlLeads,assetfoundry:vAssetFoundry,clients:vMichaelClients,inventory:vInventory,pinsights:vPartnerInsights,affiliates:vAffiliates,pprofile:vPartnerProfile,pengine:vPartnerEngine,pshell:vPartnerShell,invchoose:vInvChoose,invmenu:vInvMenu,invfeed:vInvFeed,more:vMore,opphub:vOppHub,auctionshub:vAuctionsHub,newterritory:vNewTerritory,liveopps:vLiveOpps,manageopps:vManageOpps,seatinventory:vSeatInventory,plists:vPartnerLists,plistdetail:vPartnerListDetail,batchselect:vBatchSelect,parchived:vPartnerArchived,newauction:vNewAuction,manageauctions:vManageAuctions,bidder:vBidder,loading:vLoading,error:vError}[state.screen]||vLogin)();
+  ({login:vLogin,create:vCreate,forgot:vForgot,setpassword:vSetPassword,choose:vChoose,choosegate:vChooseGate,home:vHome,opps:vOpps,feed:vFeed,list:vList,detail:vDetail,insights:vInsights,help:vHelp,search:vSearch,lists:vLists,listdetail:vListDetail,listrun:vListRun,notifs:vNotifs,floor:vFloor,territory:vTerritory,tdetail:vTerritoryDetail,candidates:vCandidates,territorymap:vTerritoryMap,discovery:vDiscovery,demoleads:vDemoLeads,handoffs:vHandoffs,queue:vQueue,qdetail:vQueueDetail,calibration:vCalibration,ledger:vLedger,reference:vReference,assets:vAssets,gatorleads:vGatorLeads,pmlleads:vPmlLeads,assetfoundry:vAssetFoundry,clients:vMichaelClients,inventory:vInventory,pinsights:vPartnerInsights,affiliates:vAffiliates,pprofile:vPartnerProfile,pengine:vPartnerEngine,pshell:vPartnerShell,invchoose:vInvChoose,invmenu:vInvMenu,invfeed:vInvFeed,more:vMore,opphub:vOppHub,auctionshub:vAuctionsHub,newterritory:vNewTerritory,liveopps:vLiveOpps,manageopps:vManageOpps,seatinventory:vSeatInventory,plists:vPartnerLists,plistdetail:vPartnerListDetail,batchselect:vBatchSelect,plistrun:vPartnerListRun,parchived:vPartnerArchived,newauction:vNewAuction,manageauctions:vManageAuctions,bidder:vBidder,loading:vLoading,error:vError}[state.screen]||vLogin)();
   if(pickerSearchFocus){
     const input=$('chooseSearchInput');
     if(input){ input.focus(); input.setSelectionRange(pickerSearchFocus.start, pickerSearchFocus.end); }
@@ -6167,6 +7026,8 @@ document.addEventListener('click',e=>{
   if(state.appStatusOpen&&!e.target.closest('#appStatusRoot')) closeAppStatus();
   const z=e.target.closest('[data-feedzone]');
   if(z){ if(state.screen==='feed'&&!feedSwipePaused()) feedAction(z.dataset.feedzone); return; }
+  const pz=e.target.closest('[data-pzone]');
+  if(pz){ if(pzoneDispatch) pzoneDispatch(pz.dataset.pzone); return; }
   /* A notification row opens its deep link, but its Archive /
      Ignore / Report chips are buttons inside the row and keep
      their own branches below. */
@@ -6251,15 +7112,28 @@ document.addEventListener('click',e=>{
   if(b.dataset.navscreen){ state.batchSel=[]; state.batchItems={}; if(state.plists===null||state.plistsTenant!==state.tenant){ loadPartnerLists().then(()=>{ if(state.screen==='batchselect') render(); }); } return go(b.dataset.navscreen); }
   if(b.dataset.plistManage!==undefined){ state.plistManage=!state.plistManage; state.peditListId=null; state.pconfirmDeleteListId=null; render(); return }
   if(b.dataset.plistOpen){ state.plistItems=null; loadPartnerListDetail(b.dataset.plistOpen).then(()=>{ if(state.screen==='plistdetail') render(); }); return go('plistdetail'); }
-  if(b.dataset.plistCreate!==undefined){ const nm=($('plNewName')?.value||'').trim(); api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/lists',{method:'POST', body:JSON.stringify({tenant:state.tenant, name:nm})}).then(()=>{ state.plists=null; return loadPartnerLists(); }).then(()=>{ if(state.screen==='plists') render(); }).catch(()=>{}); return }
+  if(b.dataset.plistCreate!==undefined){ const nm=($('plNewName')?.value||'').trim(); const tg=($('plNewTag')?.value||'').trim(); const ds=($('plNewDesc')?.value||'').trim(); const dl=$('plNewDeadline')?.value||''; const body={tenant:state.tenant, name:nm}; if(tg) body.tag=tg; if(ds) body.description=ds; if(dl){ body.deadline_at=new Date(dl+'T23:59:59').toISOString(); body.deadline_kind=$('plNewDeadlineKind')?.value||'complete'; } api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/lists',{method:'POST', body:JSON.stringify(body)}).then(()=>{ state.plists=null; return loadPartnerLists(); }).then(()=>{ if(state.screen==='plists') render(); }).catch(()=>{}); return }
   if(b.dataset.plistEdit){ state.peditListId=b.dataset.plistEdit; state.pconfirmDeleteListId=null; render(); return }
   if(b.dataset.plistEditCancel!==undefined){ state.peditListId=null; render(); return }
-  if(b.dataset.plistSave){ const nm=($('pleName')?.value||'').trim(); if(nm){ api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/lists/'+encodeURIComponent(b.dataset.plistSave)+'?tenant='+encodeURIComponent(state.tenant),{method:'PATCH', body:JSON.stringify({name:nm})}).then(()=>{ state.peditListId=null; state.plists=null; return loadPartnerLists(); }).then(()=>{ if(state.screen==='plists') render(); }).catch(()=>{}); } return }
+  if(b.dataset.plistSave){ const nm=($('pleName')?.value||'').trim(); const tg=($('pleTag')?.value||'').trim(); const ds=($('pleDesc')?.value||'').trim(); const dl=$('pleDeadline')?.value||''; const body={}; if(nm) body.name=nm; body.tag=tg||null; body.description=ds||null; body.deadline_at=dl?new Date(dl+'T23:59:59').toISOString():null; if(dl) body.deadline_kind=$('pleDeadlineKind')?.value||'complete'; api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/lists/'+encodeURIComponent(b.dataset.plistSave)+'?tenant='+encodeURIComponent(state.tenant),{method:'PATCH', body:JSON.stringify(body)}).then(()=>{ state.peditListId=null; state.plists=null; return loadPartnerLists(); }).then(()=>{ if(state.screen==='plists') render(); }).catch(()=>{}); return }
   if(b.dataset.plistDelete){ state.pconfirmDeleteListId=b.dataset.plistDelete; render(); return }
   if(b.dataset.plistDeleteConfirm){ api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/lists/'+encodeURIComponent(b.dataset.plistDeleteConfirm)+'?tenant='+encodeURIComponent(state.tenant),{method:'DELETE'}).then(()=>{ state.pconfirmDeleteListId=null; state.plists=null; return loadPartnerLists(); }).then(()=>{ if(state.screen==='plists') render(); }).catch(()=>{}); return }
   if(b.dataset.plistState){ api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/lists/'+encodeURIComponent(state.plistId)+'/items/'+encodeURIComponent(b.dataset.prow)+'/state?tenant='+encodeURIComponent(state.tenant),{method:'POST', body:JSON.stringify({state:b.dataset.plistState})}).then(()=>loadPartnerListDetail(state.plistId)).then(()=>{ if(state.screen==='plistdetail') render(); }).catch(()=>{}); return }
   if(b.dataset.plistRemove){ api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/lists/'+encodeURIComponent(state.plistId)+'/items/'+encodeURIComponent(b.dataset.plistRemove)+'?tenant='+encodeURIComponent(state.tenant),{method:'DELETE'}).then(()=>loadPartnerListDetail(state.plistId)).then(()=>{ if(state.screen==='plistdetail') render(); }).catch(()=>{}); return }
+  if(b.dataset.plistUp){ plistItemMove(b.dataset.plistUp, -1); return }
+  if(b.dataset.plistDown){ plistItemMove(b.dataset.plistDown, 1); return }
+  if(b.dataset.plistMove){ state.pmoveForItem=b.dataset.plistMove; render(); return }
+  if(b.dataset.plistMoveCancel!==undefined){ state.pmoveForItem=null; render(); return }
+  if(b.dataset.plistMoveConfirm){ plistItemMoveToList(b.dataset.plistMoveConfirm); return }
   if(b.dataset.batchtoggle){ const id=b.dataset.batchtoggle; state.batchSel=state.batchSel.includes(id)?state.batchSel.filter(x=>x!==id):[...state.batchSel, id]; if(state.batchSel.includes(id)) loadBatchItems(id); render(); return }
+  if(b.dataset.pbatchStart){ openPartnerListRun(); return }
+  if(b.id==='prunActionBtn'){ prunFire(); return }
+  if(b.dataset.prunDone){ prunSetState('done'); return }
+  if(b.dataset.prunSkip){ prunSetState('skipped'); return }
+  if(b.dataset.prunDecide){ prunDecide(b.dataset.prunDecide); return }
+  if(b.id==='prunNoteSaveBtn'){ prunNoteSave(); return }
+  if(b.id==='prunMoveBtn'){ prunRemoveCurrent(true); return }
+  if(b.id==='prunRemoveBtn'){ prunRemoveCurrent(false); return }
   if(b.dataset.lofeednav){ loFeedNav(b.dataset.lofeednav==='next'?1:-1); return }
   if(b.dataset.locontact){ openSeatContact(b.dataset.locontact); return }
   if(b.dataset.ntnav){ ntFeedNav(b.dataset.ntnav==='next'?1:-1); return }
@@ -6275,6 +7149,22 @@ document.addEventListener('click',e=>{
   if(b.dataset.pfeednav){ invFeedNav(b.dataset.pfeednav==='next'?1:-1); return }
   if(b.dataset.qfeednav){ queueFeedNav(b.dataset.qfeednav==='next'?1:-1); return }
   if(b.id==='invViewToggle'){ state.pfeedView=state.pfeedView==='list'?'cards':'list'; state.pfeedErr=''; state.pfeedExpanded=false; render(); return }
+  if(b.id==='pfeedSwipeToggle'){ state.pfeedSwipe=!state.pfeedSwipe; render(); return }
+  if(b.id==='pfeedAdvancedToggle'){ state.pfeedAdvanced=!state.pfeedAdvanced; render(); return }
+  if(b.dataset.pbtn){ pfeedAction(b.dataset.pbtn); return }
+  if(b.dataset.qmore){ queueAction('more'); return }
+  if(b.dataset.qcollapse){ queueAction('collapse'); return }
+  if(b.dataset.qbtn){ queueAction(b.dataset.qbtn); return }
+  if(b.id==='ntViewToggle'){ state.ntView=state.ntView==='list'?'cards':'list'; state.ntExpanded=false; render(); return }
+  if(b.id==='ntSwipeToggle'){ state.ntSwipe=!state.ntSwipe; render(); return }
+  if(b.dataset.ntmore){ ntAction('more'); return }
+  if(b.dataset.ntcollapse){ ntAction('collapse'); return }
+  if(b.dataset.ntbtn){ ntAction(b.dataset.ntbtn); return }
+  if(b.id==='loViewToggle'){ state.loView=state.loView==='list'?'cards':'list'; state.loExpanded=false; render(); return }
+  if(b.id==='loSwipeToggle'){ state.loSwipe=!state.loSwipe; render(); return }
+  if(b.id==='loAdvancedToggle'){ state.loAdvanced=!state.loAdvanced; render(); return }
+  if(b.dataset.lobtn){ loAction(b.dataset.lobtn); return }
+  if(b.dataset.loview){ const deck=loDeck(); const ix=deck.findIndex(x=>x.id===b.dataset.loview); if(ix>=0){ state.loIndex=ix; state.loView='cards'; state.loExpanded=true; } render(); return }
   if(b.dataset.terr){ state.tsel=b.dataset.terr; state.lockConfirm=false; state.lockErr=''; return go('tdetail'); }
   if(b.id==='lockStartBtn'){ const inp=$('lockIndustry'); state.lockIndustry=inp?inp.value:''; if(!state.lockIndustry.trim()){ state.lockErr='Name the industry for this lock-in.'; render(); return } state.lockErr=''; state.lockConfirm=true; render(); return }
   if(b.id==='lockBackBtn'){ state.lockConfirm=false; state.lockErr=''; render(); return }
@@ -9249,15 +10139,22 @@ function hideOrbHover(){
    it opens; the actions live with each surface, below the
    profile, in the surface's own idiom. */
 function leadProfileHtml(l, ctx={}){
-  const orbState=ORB_STATE_BY_STATUS[l.status]||'staged';
+  const orbState=l.orbState||ORB_STATE_BY_STATUS[l.status]||'staged';
   const col=ORB_STATE_COLORS[orbState]||'#8b98a8';
-  const sw=strengthWord(l);
+  /* The unified shape (Adapter build, 2026-12-12): an adapted
+     record carries its own strength word, status word, and
+     Hot flag (partner records are never Hot: freshness is a
+     lead-queue concept), so the same profile renders a lead, a
+     partner item, or a territory record. A raw lead sets none
+     of them and derives each exactly as before. */
+  const sw=l.strengthText!==undefined?l.strengthText:strengthWord(l);
+  const hot=l.hot!==undefined?!!l.hot:fresh(l);
   const evs=ctx.events||[];
   const latest=evs[0];
   return `<div class="lprofile">
     <div class="lp-head"><span class="lp-dot" style="background:${col}"></span><span class="lp-title">${esc(l.title||'Lead')}</span></div>
     ${ctx.tenantName?`<p class="muted" style="margin:4px 0 0">${esc(ctx.tenantName)}${l.area?' · '+esc(l.area):''}</p>`:''}
-    <div class="fpills"><span class="fpill on" style="border-color:${col}; color:${col}">${esc(statusLabel(l.status))}</span>${sw?`<span class="fpill on">${esc(sw)}</span>`:''}${fresh(l)?'<span class="fpill on">Hot</span>':''}</div>
+    <div class="fpills"><span class="fpill on" style="border-color:${col}; color:${col}">${esc(l.statusText||statusLabel(l.status))}</span>${sw?`<span class="fpill on">${esc(sw)}</span>`:''}${hot?'<span class="fpill on">Hot</span>':''}</div>
     <div class="rows" style="margin-top:12px">${leadFieldRows(l)}</div>
     ${l.intent?`<p style="margin:10px 0 0">${esc(l.intent)}</p>`:''}
     ${latest?`<p style="margin:10px 0 0">${esc(latest.summary||latest.type||'')}</p><p class="muted" style="margin:4px 0 0">${esc(latest.actorLabel||'')} · ${esc(relTime(latest.at))}</p>`:''}
@@ -9713,6 +10610,15 @@ document.addEventListener('change',e=>{
   if(e.target.id==='loTerritorySel'){state.loTerritory=e.target.value; state.loIndustry=''; state.loIndex=0; state.loErr=''; state.loExpanded=false; render();}
   if(e.target.id==='loIndustrySel'){state.loIndustry=e.target.value; state.loIndex=0; state.loErr=''; state.loExpanded=false; render();}
   if(e.target.id==='loStatusSel'){submitSeatStatus(e.target.dataset.lostatus, e.target.value);}
+  if(e.target.id==='pfeedSortSel'){state.pfeedSort=e.target.value; render();}
+  if(e.target.id==='pfeedLaneSel'){state.pfeedLaneFilter=e.target.value; state.pfeedIndex=0; state.pfeedExpanded=false; render();}
+  if(e.target.id==='pfeedStrengthSel'){state.pfeedStrength=e.target.value; state.pfeedIndex=0; state.pfeedExpanded=false; render();}
+  if(e.target.id==='pfeedAreaSel'){state.pfeedArea=e.target.value; state.pfeedIndex=0; state.pfeedExpanded=false; render();}
+  if(e.target.id==='ntSortSel'){state.ntSort=e.target.value; render();}
+  if(e.target.id==='ntStageSel'){state.ntStage=e.target.value; state.ntIndex=0; state.ntExpanded=false; render();}
+  if(e.target.id==='ntStrengthSel'){state.ntStrength=e.target.value; state.ntIndex=0; state.ntExpanded=false; render();}
+  if(e.target.id==='loSortSel'){state.loSort=e.target.value; render();}
+  if(e.target.id==='prunStatusSel'){prunStatusChange(e.target.value);}
   if(e.target.id==='naTerritorySel'){state.naTerritory=e.target.value; state.naIndustry=''; state.naErr=''; render();}
   if(e.target.id==='naIndustrySel'){state.naIndustry=e.target.value; state.naErr=''; render();}
 });
@@ -9738,6 +10644,36 @@ document.addEventListener('keydown',e=>{
       e.preventDefault();
       feedAction({ArrowUp:'up',ArrowDown:'down',ArrowRight:'approve',ArrowLeft:'archive'}[e.key]);
       return;
+    }
+  }
+  /* Partner slider arrow keys (Adapter build, 2026-12-12):
+     the feed's rule, on the partner slider screens — swipe
+     mode only, never with a popup open, never while focus
+     sits on an interactive control, and never on an expanded
+     card (its button row is the way to act, as on the feed).
+     The decide browsers take the feed's four actions through
+     pfeedAction; Regene's queue and Tyler's decks take
+     navigation only through their own dispatchers. */
+  if(['invfeed','newterritory','liveopps'].includes(state.screen)&&e.key.startsWith('Arrow')&&!$('popupRoot').innerHTML){
+    const ae=document.activeElement;
+    const onControl=ae&&(['BUTTON','SELECT','INPUT','TEXTAREA'].includes(ae.tagName)||ae.isContentEditable);
+    if(!onControl){
+      if(state.screen==='invfeed'&&state.pfeedSwipe&&!state.pfeedExpanded){
+        e.preventDefault();
+        if(BROWSER_MODE_BY_LANE[state.pfeedLane]==='rating') queueAction({ArrowUp:'next',ArrowDown:'prev',ArrowRight:'next',ArrowLeft:'prev'}[e.key]);
+        else pfeedAction({ArrowUp:'up',ArrowDown:'down',ArrowRight:'approve',ArrowLeft:'archive'}[e.key]);
+        return;
+      }
+      if(state.screen==='newterritory'&&state.ntSwipe&&!state.ntExpanded){
+        e.preventDefault();
+        ntAction({ArrowUp:'next',ArrowDown:'prev',ArrowRight:'next',ArrowLeft:'prev'}[e.key]);
+        return;
+      }
+      if(state.screen==='liveopps'&&state.loSwipe&&!state.loExpanded){
+        e.preventDefault();
+        loAction({ArrowUp:'next',ArrowDown:'prev',ArrowRight:'next',ArrowLeft:'prev'}[e.key]);
+        return;
+      }
     }
   }
   if(e.key==='Enter'&&['u','p'].includes(document.activeElement?.id)){e.preventDefault(); attemptLogin(); return}
