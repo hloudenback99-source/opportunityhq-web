@@ -7861,9 +7861,11 @@ async function runMark(nextState){
    the caller owns the catalog. It paints no backdrop: the
    host card owns the ground.
 
-   Zoom and bounded pan (library 1.5.0): field views carry a
-   viewport transform. The wheel and a touch pinch zoom from
-   1x to 3x, centered on the pointer or the pinch midpoint; a
+   Zoom and bounded pan (library 1.5.0; the zoom-out floor
+   is 1.5.1): field views carry a viewport transform. The
+   wheel and a touch pinch zoom from 0.3x to 3x, centered on
+   the pointer or the pinch midpoint; zooming out to the
+   0.3x floor pulls the whole field into view at once. A
    press-and-drag on empty space pans inside a movement box
    that scales with the zoom (tight at 1x, growing as the
    field grows, always leaving part of the field on screen);
@@ -7996,7 +7998,7 @@ async function runMark(nextState){
     /* Zoom and bounded pan (1.5.0): the viewport transform's
        limits and the zoom indicator's timing. Identical in
        both themes: gestures do not change with the register. */
-    ZOOM_MIN: 1,               /* the fitted view: no zoom-out past home */
+    ZOOM_MIN: 0.3,             /* the zoom-out floor (1.5.1): the whole field in view at once */
     ZOOM_MAX: 3,               /* the zoom ceiling */
     ZOOM_WHEEL_RATE: 0.0016,   /* wheel zoom speed, per deltaY px */
     ZOOM_RESET_S: 0.3,         /* the double-click reset glide, s */
@@ -8413,10 +8415,15 @@ async function runMark(nextState){
        field always overlaps the view: at the bound its near
        rim still sits inside the far edge by the slack, so no
        pan state puts every dot off screen, and the core is
-       always one reset or reverse drag away. */
+       always one reset or reverse drag away. Below 1x the
+       growth term would run negative, so it is clamped at
+       zero before the slack is added: the box is the slack
+       alone, the shrunken field sits essentially centered
+       with only slack play, and it still always overlaps
+       the view. */
     function panLimit(dim) {
       var R = fieldRadius();
-      return R * view.scale - Math.min(R, dim / 2) + D.PAN_BASE_FRAC * Math.min(cssW, cssH);
+      return Math.max(0, R * view.scale - Math.min(R, dim / 2)) + D.PAN_BASE_FRAC * Math.min(cssW, cssH);
     }
     function clampPan() {
       var limX = Math.max(0, panLimit(cssW));
@@ -10210,7 +10217,7 @@ async function runMark(nextState){
     };
   }
 
-  return { create: create, createCompleteness: createCompleteness, DEFAULTS: DEFAULTS, THEMES: THEMES, VERSION: '1.5.0' };
+  return { create: create, createCompleteness: createCompleteness, DEFAULTS: DEFAULTS, THEMES: THEMES, VERSION: '1.5.1' };
 });
 /* ==== END HW ORB LIBRARY ==== */
 /* ==== HW FEED LIBRARY (inlined verbatim from production/shared/hw-feed.js by production/shared/inline-feed.mjs; do not edit between the markers — edit the canonical file and re-run the tool) ==== */
