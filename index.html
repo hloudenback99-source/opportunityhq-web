@@ -816,7 +816,7 @@ const state={
   runList:null, runItems:[], runIndex:0, runDoneCount:0, runSkipCount:0, runBusy:false, runErr:'', runMsg:'',
   notifItems:null, notifUnread:0, notifTenant:'all', notifType:'all', notifView:'active',
   floorItems:null, floorTenant:'all', floorFamily:'all', floorErr:'', floorStreamOpen:false,
-  orbFailed:false, orbLastTap:null, orbRecords:{}, orbHoverId:null, orbHoverTouch:false, homeFeedOpen:false,
+  orbFailed:false, orbLastTap:null, orbRecords:{}, orbHoverId:null, orbHoverTouch:false, homeFeedOpen:false, orbHudId:null,
   notifFrom:'choose', notifFetchedUnread:null, confirmReportId:null,
   pfeedLane:null, pfeedGroup:'working', pfeedIndex:0, pfeedView:'cards', pfeedErr:'', pfeedBusy:false, pfeedSwipeAt:0, pfeedUndo:null, pfeedExpanded:false,
   pfeedSwipe:true, pfeedSort:'recommended', pfeedAdvanced:false, pfeedStrength:'all', pfeedArea:'all', pfeedLaneFilter:'all',
@@ -2021,7 +2021,7 @@ function vHome(){
       const cal=v.queue.calibration;
       const ratedSources=new Set((v.ratings||[]).map(r=>r.itemSourceId).filter(Boolean));
       const rated=(v.queue.items||[]).filter(i=>i.evidence&&i.evidence.tierV3!=='watch'&&ratedSources.has(i.sourceId)).length;
-      todayHtml=`<div class="pstateline">Trucker Lead Queue: ${cal.total} captured · Calibration: ${rated} of ${cal.eligible} eligible rated · ${cal.eligible-rated} awaiting your rating · Watch: ${cal.watch} (counted separately)</div>`;
+      todayHtml=`<div class="pstateline">Exit Mile Lead Queue: ${cal.total} captured · Calibration: ${rated} of ${cal.eligible} eligible rated · ${cal.eligible-rated} awaiting your rating · Watch: ${cal.watch} (counted separately)</div>`;
     }
     panel(`${titleHtml}
     ${stateHtml}${todayHtml}${waitHtml}${onboardHtml}
@@ -4349,7 +4349,7 @@ function vPartnerTodayHome(s,p,v){
     const cal=v.queue.calibration;
     const ratedSources=new Set((v.ratings||[]).map(r=>r.itemSourceId).filter(Boolean));
     const rated=(v.queue.items||[]).filter(i=>i.evidence&&i.evidence.tierV3!=='watch'&&ratedSources.has(i.sourceId)).length;
-    todayHtml=`<div class="pstateline">Trucker Lead Queue: ${cal.total} captured · Calibration: ${rated} of ${cal.eligible} eligible rated · ${cal.eligible-rated} awaiting your rating · Watch: ${cal.watch} (counted separately)</div>`;
+    todayHtml=`<div class="pstateline">Exit Mile Lead Queue: ${cal.total} captured · Calibration: ${rated} of ${cal.eligible} eligible rated · ${cal.eligible-rated} awaiting your rating · Watch: ${cal.watch} (counted separately)</div>`;
   }
   const w=s.waiting||{onYou:[],onHaydenWorks:[]};
   const waitRow=(it,withOwner)=>{
@@ -5134,13 +5134,13 @@ function queueCardHtml(it){
 function vQueue(){
   const q=queueInfo();
   if(!q){
-    panel(`<h1 class="title">Trucker Lead Queue</h1><div class="empty">Your queue is not connected yet. The scanner's captured leads will appear here.</div>`, corners('home'), true);
+    panel(`<h1 class="title">Exit Mile Lead Queue</h1><div class="empty">Your queue is not connected yet. The scanner's captured leads will appear here.</div>`, corners('home'), true);
     return;
   }
   const groups=Object.entries(q.itemsByStage||{});
   const html=groups.length?groups.map(([stage,rows])=>`<h2 class="sect">${esc(stage)} (${rows.length})</h2><div class="rows">${rows.map(queueCardHtml).join('')}</div>`).join('')
     : '<div class="empty">No leads captured yet.</div>';
-  panel(`<h1 class="title">Trucker Lead Queue</h1>
+  panel(`<h1 class="title">Exit Mile Lead Queue</h1>
   <p class="consoleintro">Captured by your scanner. Nothing sends from here: first touch has not opened, and your ratings in Calibration are the next step.</p>
   ${html}`, corners('home'), true);
 }
@@ -6828,6 +6828,7 @@ function render(){
     const input=$('chooseSearchInput');
     if(input){ input.focus(); input.setSelectionRange(pickerSearchFocus.start, pickerSearchFocus.end); }
   }
+  mountCompletenessOrbs();
   tickCountdowns();
 }
 
@@ -7045,6 +7046,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b) return;
   if(b.dataset.reveal){togglePwReveal(b); return}
   if(b.dataset.collapse!==undefined){toggleSection(b); return}
+  if(b.dataset.orbHudOpen){openOrbCard(b.dataset.orbHudOpen); return}
   if(b.dataset.orbOpen){openOrbRecord(b.dataset.orbOpen); return}
   if(b.dataset.orbContact){orbProfileContact(b.dataset.orbContact); return}
   if(b.dataset.orbDecide){orbProfileDecide(b.dataset.orbRec, b.dataset.orbDecide); return}
@@ -7830,6 +7832,58 @@ async function runMark(nextState){
    pulse; the static frame keeps the soft edges and a fixed
    gentle glow.
 
+   Selection, particles, the plasma beam, and the completeness
+   orb (library 1.4.0): the host marks the user's selection with
+   setSelected(id): the dot stays where it is and emanates gold
+   particles for as long as it is selected (gold always means
+   the user's hand). A system-engaged dot (docked by an
+   engagement event) emanates particles in its own state color
+   and its glow pulses faster than its band's base rate. While
+   a dot is engaged, a plasma beam connects the core to it: a
+   free-flowing, undulating energy strand whose intensity fades
+   the longer the connection lasts and whose flow is
+   duration-normalized (the flow phase advances in proportion
+   to the fading intensity, so the total movement is bounded:
+   a quick connection shows the same fast early flow, a long
+   one only sustains longer while fading, never more total
+   movement). Before 1.4.0 the only core-to-dot connector was
+   the flare's thin straight line (alpha 0.30, 2.5 s, drawn for
+   any field event); the beam is new, tied to engagement, and
+   the flare line remains the flare's own visual. Particles are
+   sprite-blitted from a capped pool; reduced motion stills
+   them all: no particles, no plasma (an engaged dot keeps at
+   most a static straight connector line), no faster pulse.
+   The same factory also exposes createCompleteness(canvas,
+   options): the Lead Profile's data-completeness constellation.
+   The caller passes field groups (bands) whose fields are each
+   'have' (gold, emanating gold particles), 'missing' (grey),
+   or 'unavailable' (faded red); the renderer is kind-agnostic,
+   the caller owns the catalog. It paints no backdrop: the
+   host card owns the ground.
+
+   Zoom and bounded pan (library 1.5.0): field views carry a
+   viewport transform. The wheel and a touch pinch zoom from
+   1x to 3x, centered on the pointer or the pinch midpoint; a
+   press-and-drag on empty space pans inside a movement box
+   that scales with the zoom (tight at 1x, growing as the
+   field grows, always leaving part of the field on screen);
+   a double-click or double-tap on empty space glides the
+   view home. A press on a dot is never a pan: it keeps the
+   grab/drag/tap behavior exactly as before. Every geometry
+   consumer (placement, docking, hit-testing, hover, the
+   beam, the nested model) reads the same transform, so a
+   dot you see is the dot you pick at any zoom or pan. The
+   transform is view state only: record anchors stay keyed
+   to field coordinates and setData never resets the user's
+   zoom or pan. While the zoom changes, an indicator fades
+   in at the center of the screen showing the level (e.g.
+   1.6x); it holds briefly after the zoom settles, then
+   fades out, and it is paint only (it can never intercept a
+   pointer). Under reduced motion zoom and pan apply
+   instantly, the reset is instant, and the indicator snaps
+   in and out without fading. The completeness orb is a
+   static profile visual and does not pan or zoom.
+
    Loading: a plain script tag sets window.HWOrb; in Node the
    same guard fills module.exports under CommonJS, and the repo's
    suites (ESM packages) evaluate the file in a vm context and
@@ -7918,6 +7972,38 @@ async function runMark(nextState){
     BREATH_DEPTH_ACTIVE: 0.70, /* core glow swell depth while active */
     BREATH_SWELL: 0.24,        /* core halo diameter swell across the breath */
     ACTIVITY_WINDOW_S: 20,     /* a first-sight event keeps the floor active this long, s */
+    /* Selection, particles, and the plasma beam (1.4.0). The
+       gold is the one gold everywhere in the library: a
+       user-selected dot's particles and a completeness 'have'
+       dot share it, so gold always reads as the user's hand or
+       data on file, never as a state color. */
+    SELECT_COLOR: '#ffd75e',   /* the gold: user selection, completeness 'have' */
+    MISSING_COLOR: '#8b98a8',  /* completeness 'missing': carried, not yet held */
+    UNAVAILABLE_COLOR: '#b0564a', /* completeness 'unavailable': not carried, faded red */
+    BEAM_DECAY_S: 1.4,         /* beam intensity + flow decay time constant, s */
+    BEAM_FLOOR: 0.18,          /* the beam's intensity floor while connected */
+    BEAM_FLOW_CYCLES: 2.0,     /* beam flow rate at full intensity, cycles/s */
+    BEAM_ALPHA: 0.55,          /* beam strength at full intensity */
+    ENGAGE_PULSE_FACTOR: 0.45, /* an engaged dot's glow period, x its band's */
+    ENGAGE_PULSE_DEPTH_ADD: 0.25, /* added glow pulse depth while engaged */
+    PARTICLE_CAP: 240,         /* the field particle pool cap */
+    PARTICLE_LIFE_S: 1.15,     /* particle life, s */
+    PARTICLE_ALPHA: 0.5,       /* particle strength at birth */
+    SELECT_SPAWN_PER_S: 16,    /* gold particles from the selected dot, /s */
+    ENGAGE_SPAWN_PER_S: 12,    /* own-color particles from an engaged dot, /s */
+    COMP_PARTICLE_CAP: 90,     /* the completeness orb's particle pool cap */
+    COMP_GOLD_SPAWN_PER_S: 0.9, /* gold particles per 'have' dot in the completeness orb, /s */
+    /* Zoom and bounded pan (1.5.0): the viewport transform's
+       limits and the zoom indicator's timing. Identical in
+       both themes: gestures do not change with the register. */
+    ZOOM_MIN: 1,               /* the fitted view: no zoom-out past home */
+    ZOOM_MAX: 3,               /* the zoom ceiling */
+    ZOOM_WHEEL_RATE: 0.0016,   /* wheel zoom speed, per deltaY px */
+    ZOOM_RESET_S: 0.3,         /* the double-click reset glide, s */
+    PAN_BASE_FRAC: 0.05,       /* pan box slack at 1x, x min(canvas w, h) */
+    ZOOM_HOLD_S: 0.9,          /* indicator hold after the zoom settles, s */
+    ZOOM_FADE_S: 0.35,         /* indicator fade in / out, s */
+    DOUBLE_TAP_S: 0.35,        /* the double-tap window on empty space, s */
     /* The canonical HW state palette for this theme. A caller's
        state definitions override per state; a state that omits
        its color (or alpha) inherits the theme's entry here. */
@@ -7972,6 +8058,13 @@ async function runMark(nextState){
     BREATH_DEPTH: 0.35,
     BREATH_DEPTH_ACTIVE: 0.60,
     BREATH_SWELL: 0.16,
+    /* 1.4.0, corporate register: the same gold, a quieter beam,
+       and slower particle rates than the vivid set. */
+    SELECT_COLOR: '#d9b45c',
+    BEAM_ALPHA: 0.42,
+    PARTICLE_CAP: 180,
+    SELECT_SPAWN_PER_S: 11,
+    ENGAGE_SPAWN_PER_S: 9,
     STATES: Object.freeze({
       staged: Object.freeze({ color: '#6fa8bf' }),
       approved: Object.freeze({ color: '#5da87c' }),
@@ -8233,7 +8326,7 @@ async function runMark(nextState){
        a press records its dot by id; movement past grabPx
        promotes it to a grab; the dwell fields track the settled
        candidate spot while a grab is held. */
-    var press = null;            /* {id, kind, x0, y0, lastX, lastY, offsetX, offsetY, prevTargetX, prevTargetY, dragging, noGrab} */
+    var press = null;            /* {id, kind, sx0, sy0, lastSX, lastSY (screen px), offsetX, offsetY (field px), prevTargetX, prevTargetY, dragging, noGrab} */
     var candSpot = null;         /* {x, y} canvas CSS px */
     var candTime = 0;
     var dwellArmed = false;
@@ -8243,6 +8336,34 @@ async function runMark(nextState){
     var comet = null;            /* {x, y, vx, vy, age, life} */
     var cometClock = 0;
     var cometNext = 9.0;
+
+    /* Selection and particles (1.4.0): the host marks the
+       user's selected dot by id; the particle pool is shared
+       by the selection emitter (gold) and the engagement
+       emitters (each engaged dot's own state color), capped at
+       PARTICLE_CAP, sprite-blitted, and fully off under
+       reduced motion. */
+    var selectedId = null;
+    var particles = [];          /* {x, y, vx, vy, age, life, rgb, size} */
+    var goldRGB = parseColor(D.SELECT_COLOR) || fallbackRGB;
+
+    /* The viewport transform (1.5.0): zoom scale and pan
+       offsets (screen px) over the field. View state only:
+       nothing here touches record data, anchors stay in field
+       coordinates, and setData never resets it. Alongside it:
+       the reset glide, the empty-space pan press, the active
+       touch points and pinch state, the last empty tap (for
+       double-tap reset), and the zoom indicator's state. */
+    var view = { scale: 1, x: 0, y: 0 };
+    var viewAnim = null;         /* {s, x, y, t} the reset glide */
+    var panPress = null;         /* {kind, sx0, sy0, lastSX, lastSY, vx0, vy0, moved} */
+    var touches = {};            /* pointerId -> {x, y} screen px, touch pointers only */
+    var pinch = null;            /* {prevDist, prevMid} */
+    var lastEmptyTap = null;     /* {t, x, y} library time + screen px */
+    var indScale = 1;            /* the scale the indicator last reacted to */
+    var indAlpha = 0;            /* the indicator's current opacity */
+    var indTarget = 0;           /* 1 while the zoom is changing or holding */
+    var indHold = 0;             /* seconds since the scale last changed */
 
     /* ---- Geometry ---- */
     function center() { return { x: cssW / 2, y: cssH / 2 }; }
@@ -8259,6 +8380,76 @@ async function runMark(nextState){
       return b.lo + (0.14 + 0.72 * jitter) * (b.hi - b.lo);
     }
 
+    /* The viewport transform (1.5.0): a field point renders at
+       center + (point - center) x scale + pan. Every geometry
+       consumer reads these two converters (rendering composes
+       the same map into the canvas transform), so placement,
+       docking, hit-testing, hover, the beam, and the nested
+       model can never disagree about where a dot is. */
+    function fieldToScreen(p) {
+      var c = center();
+      return { x: c.x + (p.x - c.x) * view.scale + view.x, y: c.y + (p.y - c.y) * view.scale + view.y };
+    }
+    function screenToField(p) {
+      var c = center();
+      return { x: c.x + (p.x - view.x - c.x) / view.scale, y: c.y + (p.y - view.y - c.y) / view.scale };
+    }
+    /* The movement box: pan offsets clamp per axis to a bound
+       that scales with the zoom. On each axis the bound is the
+       field's rendered radius (fieldRadius x scale) less the
+       smaller of the field's rest radius and the viewport's
+       half-size on that axis, plus the slack (PAN_BASE_FRAC
+       of the smaller canvas dimension). Where the field fits
+       an axis at rest (contain, or the long axis under
+       'cover'), that reduces to the original growth law,
+       fieldRadius x (scale - 1): the rim starts inside the
+       view, and the box grows only with the field's own
+       growth. Where the field overflows an axis at rest
+       ('cover' on the short axis of a wide canvas, where the
+       rim bands sit cut off past the edge), the bound is the
+       overflow itself, so panning to the bound brings the
+       cut-off rim back inside the viewport by the slack
+       instead of stranding it out of reach. Either way the
+       field always overlaps the view: at the bound its near
+       rim still sits inside the far edge by the slack, so no
+       pan state puts every dot off screen, and the core is
+       always one reset or reverse drag away. */
+    function panLimit(dim) {
+      var R = fieldRadius();
+      return R * view.scale - Math.min(R, dim / 2) + D.PAN_BASE_FRAC * Math.min(cssW, cssH);
+    }
+    function clampPan() {
+      var limX = Math.max(0, panLimit(cssW));
+      var limY = Math.max(0, panLimit(cssH));
+      view.x = clamp(view.x, -limX, limX);
+      view.y = clamp(view.y, -limY, limY);
+    }
+    /* Zoom by factor around a screen point: the field point
+       under the pointer stays under the pointer. A zoom that
+       the clamp fully absorbs changes nothing, pan included. */
+    function applyZoomAt(pt, factor) {
+      if (!(factor > 0) || factor === 1 || !cssW || !cssH) return;
+      var c = center();
+      var f = screenToField(pt);
+      var ns = clamp(view.scale * factor, D.ZOOM_MIN, D.ZOOM_MAX);
+      if (ns === view.scale) return;
+      view.scale = ns;
+      view.x = pt.x - c.x - (f.x - c.x) * ns;
+      view.y = pt.y - c.y - (f.y - c.y) * ns;
+      clampPan();
+    }
+    /* Double-click / double-tap home: an eased glide back to
+       the fitted view (instant under reduced motion). */
+    function resetView() {
+      if (view.scale === 1 && view.x === 0 && view.y === 0) { viewAnim = null; return; }
+      if (reduced) { view.scale = 1; view.x = 0; view.y = 0; viewAnim = null; return; }
+      viewAnim = { s: view.scale, x: view.x, y: view.y, t: 0 };
+    }
+    function zoomText(s) {
+      var v = Math.round(s * 100) / 100;
+      return (v % 1 === 0 ? v.toFixed(1) : String(v)) + 'x';
+    }
+
     /* ---- Dot model ---- */
     function makeDot(id, stateKey) {
       var p = placement(id);
@@ -8273,6 +8464,7 @@ async function runMark(nextState){
         colFrom: { r: sd.color.r, g: sd.color.g, b: sd.color.b },
         alpha: 0, alphaTarget: 1, leaving: false, flare: 0,
         engageT: 0, engagedUntil: -1, dockSlot: 0,
+        beamAge: 0, beamPhase: 0, selAccum: 0, engAccum: 0,
         anchor: null, anchorAngle: 0,
         grabPos: null, snapT: 1, snapFrom: null,
         trail: [], trailAccum: 0,
@@ -8333,9 +8525,32 @@ async function runMark(nextState){
     function glowPulseFor(d) {
       var band = bands[d.band];
       if (reduced) return 1 - band.glowDepth / 2;
-      var wave = 0.5 + 0.5 * Math.sin(TAU * time / band.glowPeriod + d.twPhase);
-      return (1 - band.glowDepth) + band.glowDepth * wave;
+      var period = band.glowPeriod, depth = band.glowDepth;
+      /* A system-engaged dot pulsates faster and deeper than
+         its band's base rate (1.4.0): the quickened pulse is
+         one of the two signs the core is working the dot, the
+         beam and its own-color particles are the others.
+         Reduced motion parks every dot at the midpoint above,
+         engaged or not: no extra pulsation. */
+      if (d.engagedUntil > 0) {
+        period = band.glowPeriod * D.ENGAGE_PULSE_FACTOR;
+        depth = Math.min(1, band.glowDepth + D.ENGAGE_PULSE_DEPTH_ADD);
+      }
+      var wave = 0.5 + 0.5 * Math.sin(TAU * time / period + d.twPhase);
+      return (1 - depth) + depth * wave;
     }
+    /* The plasma beam's intensity for an engaged dot: full at
+       the moment of connection, decaying exponentially toward
+       BEAM_FLOOR the longer the connection lasts. The flow
+       phase advances at BEAM_FLOW_CYCLES times the same decay
+       factor (without the floor), so the phase integral is
+       bounded by BEAM_FLOW_CYCLES x BEAM_DECAY_S cycles however
+       long the beam stays connected: movement is
+       duration-normalized. */
+    function beamIntensity(d) {
+      return D.BEAM_FLOOR + (1 - D.BEAM_FLOOR) * Math.exp(-d.beamAge / D.BEAM_DECAY_S);
+    }
+    function beamActive(d) { return d.engagedUntil > 0 && !d.leaving; }
     function dotRender(d) {
       var base = baseColor(d);
       var band = bands[d.band];
@@ -8463,6 +8678,12 @@ async function runMark(nextState){
         d.flare = 1;
         if (engagement[String(ev.type || '')]) {
           if (d.engagedUntil < 0) {
+            /* A fresh connection: the beam starts at full
+               intensity with its flow phase at zero. A refresh
+               of a live hold does NOT restart either: the
+               connection, and its fading, continue. */
+            d.beamAge = 0;
+            d.beamPhase = 0;
             d.dockSlot = dockCounter++;
             if (press && press.id === rid) {
               /* The pull takes the dot: no tap, no grab. */
@@ -8495,17 +8716,36 @@ async function runMark(nextState){
       return true;
     }
 
+    /* The user's selection (1.4.0): the host marks the dot the
+       user selected (its quick-summary HUD is open) and clears
+       the mark when the HUD closes. The dot never moves for
+       selection: it emanates gold particles while marked. An
+       id naming no live dot clears the mark instead. */
+    function setSelected(id) {
+      if (destroyed) return false;
+      if (id == null) { selectedId = null; return true; }
+      var key = String(id);
+      if (!dotsById[key] || dotsById[key].leaving) { selectedId = null; return false; }
+      selectedId = key;
+      return true;
+    }
+
     /* ---- Pointer machine ---- */
     function eventPoint(e) {
       var rect = canvas.getBoundingClientRect ? canvas.getBoundingClientRect() : { left: 0, top: 0 };
       return { x: (e.clientX || 0) - rect.left, y: (e.clientY || 0) - rect.top };
     }
     function dotAt(pos) {
+      /* Pointer positions arrive in screen px; dots live in
+         field coordinates. Convert once, here, so every caller
+         (tap, hover, double-click) picks through the same
+         viewport transform the renderer draws with. */
+      var fp = screenToField(pos);
       var best = null, bestDist = hitRadiusPx;
       for (var i = 0; i < dots.length; i++) {
         var d = dots[i];
         if (d.leaving) continue;
-        var dx = pos.x - d.renderPos.x, dy = pos.y - d.renderPos.y;
+        var dx = fp.x - d.renderPos.x, dy = fp.y - d.renderPos.y;
         var dist = Math.sqrt(dx * dx + dy * dy);
         if (dist <= bestDist) { bestDist = dist; best = d; }
       }
@@ -8520,16 +8760,58 @@ async function runMark(nextState){
       if (onHover) onHover(id, point || null);
     }
 
+    /* The second touch point turns the gesture into a pinch:
+       any dot press or pan in progress is cancelled first
+       (a grabbed dot snaps home), so a pinch never inherits
+       a half-finished drag. */
+    function touchPoints() {
+      return Object.keys(touches).map(function (k) { return touches[k]; });
+    }
+    function beginPinch() {
+      if (press) {
+        var d = dotsById[press.id];
+        if (d) { if (press.dragging) snapHome(d); d.grabPos = null; }
+        press = null;
+      }
+      panPress = null;
+      candSpot = null; candTime = 0; dwellArmed = false;
+      var pts = touchPoints();
+      if (pts.length !== 2) { pinch = null; return; }
+      pinch = {
+        prevDist: Math.sqrt((pts[0].x - pts[1].x) * (pts[0].x - pts[1].x) + (pts[0].y - pts[1].y) * (pts[0].y - pts[1].y)),
+        prevMid: { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 },
+      };
+    }
+
     function onPointerDown(e) {
       if (destroyed || mode !== 'field') return;
       var kind = e.pointerType === 'touch' ? 'touch' : 'mouse';
       var pos = eventPoint(e);
-      press = null; candSpot = null; candTime = 0; dwellArmed = false;
+      viewAnim = null; /* any press takes the view back from a reset glide */
+      if (kind === 'touch' && e.pointerId != null) {
+        touches[e.pointerId] = { x: pos.x, y: pos.y };
+        if (Object.keys(touches).length === 2) { beginPinch(); return; }
+        if (pinch) return;
+      }
+      press = null; panPress = null; candSpot = null; candTime = 0; dwellArmed = false;
       var d = dotAt(pos);
-      if (!d) return;
+      if (!d) {
+        /* Empty space: the press is a pan candidate. It moves
+           the view only once it travels past the grab
+           threshold, and it can never become a dot press. */
+        panPress = {
+          kind: kind, sx0: pos.x, sy0: pos.y, lastSX: pos.x, lastSY: pos.y,
+          vx0: view.x, vy0: view.y, moved: false,
+        };
+        if (canvas.setPointerCapture && e.pointerId != null) {
+          try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* capture is a nicety */ }
+        }
+        return;
+      }
+      var fp = screenToField(pos);
       press = {
-        id: d.id, kind: kind, x0: pos.x, y0: pos.y, lastX: pos.x, lastY: pos.y,
-        offsetX: pos.x - d.renderPos.x, offsetY: pos.y - d.renderPos.y,
+        id: d.id, kind: kind, sx0: pos.x, sy0: pos.y, lastSX: pos.x, lastSY: pos.y,
+        offsetX: fp.x - d.renderPos.x, offsetY: fp.y - d.renderPos.y,
         /* The grab target starts at the dot's own position
            (pointer minus the press offset), so its speed reads
            zero until the pointer actually moves it. */
@@ -8547,15 +8829,48 @@ async function runMark(nextState){
       if (destroyed) return;
       var kind = e.pointerType === 'touch' ? 'touch' : 'mouse';
       var pos = eventPoint(e);
+      if (kind === 'touch' && e.pointerId != null && touches[e.pointerId]) {
+        touches[e.pointerId] = { x: pos.x, y: pos.y };
+        if (pinch) {
+          /* Pinch: zoom around the moving midpoint by the
+             spread ratio, then let the midpoint's own travel
+             drag the view. Incremental, so the field point
+             under the fingers tracks them. */
+          var pts = touchPoints();
+          if (pts.length === 2) {
+            var nd = Math.sqrt((pts[0].x - pts[1].x) * (pts[0].x - pts[1].x) + (pts[0].y - pts[1].y) * (pts[0].y - pts[1].y));
+            var nm = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+            if (pinch.prevDist > 0 && nd > 0) applyZoomAt(nm, nd / pinch.prevDist);
+            view.x += nm.x - pinch.prevMid.x;
+            view.y += nm.y - pinch.prevMid.y;
+            clampPan();
+            pinch.prevDist = nd; pinch.prevMid = nm;
+          }
+          return;
+        }
+      }
+      if (pinch) return;
       if (press && press.kind === kind) {
-        press.lastX = pos.x; press.lastY = pos.y;
+        press.lastSX = pos.x; press.lastSY = pos.y;
         if (!press.dragging && !press.noGrab) {
-          var dx = pos.x - press.x0, dy = pos.y - press.y0;
+          var dx = pos.x - press.sx0, dy = pos.y - press.sy0;
           if (Math.sqrt(dx * dx + dy * dy) > grabPx) press.dragging = true;
         }
         return;
       }
       if (press) return;
+      if (panPress && panPress.kind === kind) {
+        panPress.lastSX = pos.x; panPress.lastSY = pos.y;
+        var pdx = pos.x - panPress.sx0, pdy = pos.y - panPress.sy0;
+        if (Math.sqrt(pdx * pdx + pdy * pdy) > grabPx) panPress.moved = true;
+        if (panPress.moved) {
+          view.x = panPress.vx0 + pdx;
+          view.y = panPress.vy0 + pdy;
+          clampPan();
+        }
+        return;
+      }
+      if (panPress) return;
       if (mode !== 'field') return;
       /* Hover: mouse only; touch has no hover. */
       if (kind !== 'mouse' || !onHover) return;
@@ -8565,14 +8880,40 @@ async function runMark(nextState){
       else if (id !== null && time - hoverLastEmit > D.HOVER_THROTTLE_S) emitHover(id, pos);
     }
     function onPointerUp(e, canceled) {
-      if (destroyed || !press) return;
+      if (destroyed) return;
       var kind = e.pointerType === 'touch' ? 'touch' : 'mouse';
-      if (kind !== press.kind) return;
       var pos = eventPoint(e);
+      if (kind === 'touch' && e.pointerId != null) {
+        delete touches[e.pointerId];
+        if (pinch && Object.keys(touches).length < 2) pinch = null;
+      }
+      if (panPress && kind === panPress.kind) {
+        var pp = panPress;
+        panPress = null;
+        /* A touch tap on empty space: the second one inside
+           the double-tap window glides the view home. A
+           canceled pan (the browser took the gesture) and a
+           pan that actually moved never count as taps. */
+        if (!canceled && !pp.moved && kind === 'touch') {
+          var tdx = pos.x - pp.sx0, tdy = pos.y - pp.sy0;
+          if (Math.sqrt(tdx * tdx + tdy * tdy) <= tapSlopPx) {
+            if (lastEmptyTap && time - lastEmptyTap.t <= D.DOUBLE_TAP_S
+              && Math.sqrt((pos.x - lastEmptyTap.x) * (pos.x - lastEmptyTap.x) + (pos.y - lastEmptyTap.y) * (pos.y - lastEmptyTap.y)) <= 48) {
+              lastEmptyTap = null;
+              resetView();
+            } else {
+              lastEmptyTap = { t: time, x: pos.x, y: pos.y };
+            }
+          }
+        }
+        return;
+      }
+      if (!press) return;
+      if (kind !== press.kind) return;
       var d = dotsById[press.id];
       var wasDragging = press.dragging;
       var pressId = press.id, pressKind = press.kind;
-      var x0 = press.x0, y0 = press.y0;
+      var x0 = press.sx0, y0 = press.sy0;
       press = null;
       if (!d) { candSpot = null; candTime = 0; dwellArmed = false; return; }
       if (canceled) {
@@ -8615,6 +8956,26 @@ async function runMark(nextState){
       if (hoverId !== null) emitHover(null, null);
     }
 
+    /* Wheel zoom (1.5.0): exponential in the wheel delta, so
+       a trackpad's stream of small deltas and a mouse wheel's
+       notches both land smoothly; centered on the pointer. */
+    function onWheel(e) {
+      if (destroyed || mode !== 'field') return;
+      var dy = typeof e.deltaY === 'number' ? e.deltaY : 0;
+      if (!dy) return;
+      if (e.deltaMode === 1) dy *= 16; /* lines, not px */
+      if (typeof e.preventDefault === 'function') { try { e.preventDefault(); } catch (err) { /* a nicety */ } }
+      viewAnim = null;
+      applyZoomAt(eventPoint(e), Math.exp(-dy * D.ZOOM_WHEEL_RATE));
+    }
+    /* Double-click on empty space glides home. A double-click
+       on a dot is the dot's business, never a reset. */
+    function onDblClick(e) {
+      if (destroyed || mode !== 'field') return;
+      if (dotAt(eventPoint(e))) return;
+      resetView();
+    }
+
     /* The held side of a grab: spring the dot's grab position
        toward the pointer (with lag, so the dot has weight), and
        run the dwell candidate. The candidate is the grab target;
@@ -8625,7 +8986,11 @@ async function runMark(nextState){
       if (!press || !press.dragging) return;
       var d = dotsById[press.id];
       if (!d) { press = null; return; }
-      var tx = press.lastX - press.offsetX, ty = press.lastY - press.offsetY;
+      /* The grab target lives in field coordinates: convert
+         the pointer's screen point, then subtract the press
+         offset (also field space, taken at press time). */
+      var fp = screenToField({ x: press.lastSX, y: press.lastSY });
+      var tx = fp.x - press.offsetX, ty = fp.y - press.offsetY;
       if (!d.grabPos) d.grabPos = { x: tx, y: ty };
       else {
         var k = 1 - Math.exp(-D.DRAG_SPRING_K * dt);
@@ -8650,6 +9015,57 @@ async function runMark(nextState){
         candSpot = { x: tx, y: ty };
         candTime = 0;
         dwellArmed = false;
+      }
+    }
+
+    /* ---- Beams and particles (1.4.0) ----
+       While a dot is engaged, its beam ages: intensity decays
+       toward its floor and the flow phase advances in
+       proportion to the undecayed intensity, which is what
+       bounds the total movement (see beamIntensity). The
+       emitters run off the same per-dot accumulators: the
+       selected dot sheds gold, an engaged dot sheds its own
+       state color. Spawning stops at the pool cap; the oldest
+       particles are never recycled early, new spawns simply
+       skip, so a busy field degrades to fewer particles, never
+       to unbounded work. Reduced motion spawns nothing and
+       ages no beam (its connector is a static line). */
+    function spawnParticle(x, y, rgb, spread) {
+      if (particles.length >= D.PARTICLE_CAP) return;
+      var ang = Math.random() * TAU;
+      var sp = 6 + Math.random() * spread;
+      particles.push({
+        x: x, y: y,
+        vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 5,
+        age: 0, life: D.PARTICLE_LIFE_S * (0.7 + Math.random() * 0.6),
+        rgb: rgb, size: 3.5 + Math.random() * 4,
+      });
+    }
+    function updateBeamsAndParticles(dt) {
+      for (var i = 0; i < dots.length; i++) {
+        var d = dots[i];
+        if (beamActive(d)) {
+          d.beamAge += dt;
+          d.beamPhase += D.BEAM_FLOW_CYCLES * Math.exp(-d.beamAge / D.BEAM_DECAY_S) * dt;
+        }
+        if (reduced) continue;
+        if (selectedId !== null && d.id === selectedId && !d.leaving) {
+          d.selAccum += D.SELECT_SPAWN_PER_S * dt;
+          while (d.selAccum >= 1) { d.selAccum -= 1; spawnParticle(d.renderPos.x, d.renderPos.y, goldRGB, 22); }
+        }
+        if (beamActive(d)) {
+          d.engAccum += D.ENGAGE_SPAWN_PER_S * dt;
+          var col = baseColor(d);
+          while (d.engAccum >= 1) { d.engAccum -= 1; spawnParticle(d.renderPos.x, d.renderPos.y, col, 18); }
+        }
+      }
+      for (var j = particles.length - 1; j >= 0; j--) {
+        var p = particles[j];
+        p.age += dt;
+        if (p.age >= p.life) { particles.splice(j, 1); continue; }
+        var damp = Math.exp(-1.6 * dt);
+        p.vx *= damp; p.vy = p.vy * damp - 3 * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt;
       }
     }
 
@@ -8698,6 +9114,27 @@ async function runMark(nextState){
     /* ---- Frame update ---- */
     function update(dt) {
       time += dt;
+      /* The reset glide (1.5.0): ease the view home over
+         ZOOM_RESET_S. Any press or wheel cancels it where it
+         starts (the handlers clear viewAnim). */
+      if (viewAnim) {
+        viewAnim.t += dt / D.ZOOM_RESET_S;
+        var ve = easeOutCubic(Math.min(viewAnim.t, 1));
+        view.scale = lerp(viewAnim.s, 1, ve);
+        view.x = lerp(viewAnim.x, 0, ve);
+        view.y = lerp(viewAnim.y, 0, ve);
+        if (viewAnim.t >= 1) { view.scale = 1; view.x = 0; view.y = 0; viewAnim = null; }
+      }
+      /* The zoom indicator's state machine: while the scale
+         is changing it is up; once the scale settles it holds
+         for ZOOM_HOLD_S, then fades. Under reduced motion it
+         snaps between states with no fade. */
+      if (view.scale !== indScale) { indScale = view.scale; indHold = 0; indTarget = 1; }
+      else if (indTarget > 0) {
+        indHold += dt;
+        if (indHold >= D.ZOOM_HOLD_S) indTarget = 0;
+      }
+      indAlpha = reduced ? indTarget : moveToward(indAlpha, indTarget, dt / D.ZOOM_FADE_S);
       var dead = [];
       for (var i = 0; i < dots.length; i++) {
         var d = dots[i];
@@ -8719,7 +9156,7 @@ async function runMark(nextState){
             d.engageT = reduced ? 1 : Math.min(1, d.engageT + dt / D.ENGAGE_TRAVEL_S);
           } else {
             d.engageT = reduced ? 0 : Math.max(0, d.engageT - dt / D.ENGAGE_TRAVEL_S);
-            if (d.engageT <= 0) d.engagedUntil = -1;
+            if (d.engageT <= 0) { d.engagedUntil = -1; d.beamAge = 0; d.beamPhase = 0; }
           }
         }
         if (d.snapT < 1) d.snapT = Math.min(1, d.snapT + dt / D.SNAP_S);
@@ -8737,7 +9174,9 @@ async function runMark(nextState){
         var idx = dots.indexOf(dead[j]);
         if (idx >= 0) dots.splice(idx, 1);
         delete dotsById[dead[j].id];
+        if (dead[j].id === selectedId) selectedId = null;
       }
+      updateBeamsAndParticles(dt);
       updateGrab(dt);
       updateComet(dt);
       /* Grabbed dot render position follows the spring, which
@@ -9016,6 +9455,80 @@ async function runMark(nextState){
       }
     }
 
+    /* The plasma beam (1.4.0): while a dot is engaged, an
+       undulating multi-strand beam connects the core to the
+       dot, with bright packets riding the flow. The strand
+       wobble and the packet positions both read the dot's
+       accumulated beamPhase (never raw time), which is what
+       makes the movement duration-normalized. Strokes and
+       sprite blits only: no shadowBlur, no per-frame gradient.
+       Under reduced motion the beam collapses to a single
+       static straight connector line at a fixed alpha. */
+    var BEAM_SEGMENTS = 22;
+    function drawBeam(d, r) {
+      if (!beamActive(d) || d.alpha <= 0.01) return;
+      var c = center();
+      var dx = r.pos.x - c.x, dy = r.pos.y - c.y;
+      var dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < 6) return;
+      if (reduced) {
+        ctx.beginPath();
+        ctx.moveTo(c.x, c.y);
+        ctx.lineTo(r.pos.x, r.pos.y);
+        ctx.strokeStyle = rgba(r.rgb, 0.30 * d.alpha);
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        return;
+      }
+      var inten = beamIntensity(d) * D.BEAM_ALPHA * d.alpha;
+      if (inten <= 0.01) return;
+      var px = -dy / dist, py = dx / dist;
+      var amp = Math.min(11, dist * 0.07);
+      var strands = [
+        { off: 0, w: 5.5, a: 0.10, col: r.rgb },
+        { off: 2.1, w: 2.4, a: 0.26, col: r.rgb },
+        { off: 4.2, w: 1.2, a: 0.50, col: lerpColor(r.rgb, { r: 1, g: 1, b: 1 }, 0.4) },
+      ];
+      for (var s = 0; s < strands.length; s++) {
+        var st = strands[s];
+        ctx.beginPath();
+        for (var i = 0; i <= BEAM_SEGMENTS; i++) {
+          var f = i / BEAM_SEGMENTS;
+          var env = Math.sin(Math.PI * f);
+          var wob = Math.sin(TAU * (d.beamPhase - f * 1.6) + st.off) * amp * env;
+          var x = c.x + dx * f + px * wob, y = c.y + dy * f + py * wob;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = rgba(st.col, inten * st.a);
+        ctx.lineWidth = st.w;
+        ctx.stroke();
+      }
+      /* Flow packets: three glow sprites riding the phase,
+         spaced a third of a cycle apart. */
+      for (var k = 0; k < 3; k++) {
+        var pf = (d.beamPhase * 0.9 + k / 3) % 1;
+        var env2 = Math.sin(Math.PI * pf);
+        var wob2 = Math.sin(TAU * (d.beamPhase - pf * 1.6)) * amp * env2;
+        blit(glowSprite(r.rgb), c.x + dx * pf + px * wob2, c.y + dy * pf + py * wob2,
+          r.radius * 3.4, inten * 0.8);
+      }
+    }
+
+    /* The particle pool, drawn as additive glow sprites over
+       the dots: each particle shrinks and fades across its
+       life. Sprite blits only, like every other glow here. */
+    function drawParticles() {
+      if (!particles.length) return;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (var i = 0; i < particles.length; i++) {
+        var p = particles[i];
+        var lf = 1 - p.age / p.life;
+        blit(glowSprite(p.rgb), p.x, p.y, p.size * (0.5 + 0.5 * lf), D.PARTICLE_ALPHA * lf);
+      }
+      ctx.restore();
+    }
+
     function drawDot(d, r) {
       /* The soft rim first: the pre-rendered soft sprite under
          the body disc feathers the dot's edge into the field;
@@ -9125,12 +9638,53 @@ async function runMark(nextState){
       }
     }
 
+    /* Compose the viewport transform over the DPR transform:
+       device = dpr x (center + (field - center) x scale + pan),
+       the same map screenToField inverts. The painted backdrop
+       is screen dressing and is drawn before this, untransformed;
+       everything field-shaped (bands, core, dots, beams, the
+       nested model) draws under it. */
+    function applyViewTransform() {
+      var c = center();
+      ctx.setTransform(dpr * view.scale, 0, 0, dpr * view.scale,
+        dpr * (c.x * (1 - view.scale) + view.x), dpr * (c.y * (1 - view.scale) + view.y));
+    }
+
+    /* The zoom indicator (1.5.0): a small pill at the center
+       of the screen naming the current zoom level while the
+       zoom changes. Paint only, drawn last in screen space:
+       it can never intercept a pointer. */
+    function drawZoomIndicator() {
+      if (indAlpha <= 0.003) return;
+      var text = zoomText(view.scale);
+      ctx.save();
+      ctx.globalAlpha = clamp(indAlpha, 0, 1);
+      ctx.font = '600 15px system-ui, -apple-system, "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      var tw = 26;
+      try { if (typeof ctx.measureText === 'function') tw = Math.max(tw, ctx.measureText(text).width); } catch (e) { /* the estimate stands */ }
+      var pw = tw + 30, ph = 32;
+      var x = cssW / 2 - pw / 2, y = cssH / 2 - ph / 2, r = ph / 2;
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + pw - r, y);
+      ctx.arc(x + pw - r, y + r, r, -Math.PI / 2, Math.PI / 2);
+      ctx.lineTo(x + r, y + ph);
+      ctx.arc(x + r, y + r, r, Math.PI / 2, Math.PI * 1.5);
+      ctx.fillStyle = 'rgba(6,10,18,0.62)';
+      ctx.fill();
+      ctx.fillStyle = D.LABEL_COLOR;
+      ctx.fillText(text, cssW / 2, cssH / 2 + 5);
+      ctx.restore();
+    }
+
     function render() {
       if (!cssW || !cssH) return;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, cssW, cssH);
       if (bgCanvas) ctx.drawImage(bgCanvas, 0, 0, cssW, cssH);
       else if (backgroundMode !== 'transparent') { ctx.fillStyle = D.BG_BASE; ctx.fillRect(0, 0, cssW, cssH); }
+      applyViewTransform();
       if (mode === 'expanded') ctx.save();
       if (mode === 'expanded') ctx.globalAlpha = 0.22;
       drawBands();
@@ -9162,15 +9716,25 @@ async function runMark(nextState){
       });
       ctx.restore();
       drawCore();
+      dots.forEach(function (d, i) { drawBeam(d, renders[i]); });
       dots.forEach(function (d, i) { drawFeatured(d, renders[i]); });
       dots.forEach(function (d, i) { drawDot(d, renders[i]); });
+      drawParticles();
       drawDwellCue();
       if (mode === 'expanded') {
         ctx.restore();
+        /* The scrim is a screen-space overlay: reset to the
+           plain DPR transform to paint it, then re-apply the
+           viewport transform for the nested model, which reads
+           the same transform as the field. */
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.fillStyle = 'rgba(3,5,11,0.45)';
         ctx.fillRect(0, 0, cssW, cssH);
+        applyViewTransform();
         drawExpanded();
       }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawZoomIndicator();
     }
 
     /* ---- Loop, pause, resize ---- */
@@ -9210,6 +9774,7 @@ async function runMark(nextState){
       dpr = clamp(dprFn() || 1, 1, 2);
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
+      clampPan(); /* the movement box is sized by the canvas; a shrink can strand a pan */
       buildBackground();
       buildBandGradients();
       dots.forEach(function (d) { d.renderPos = renderPosition(d); });
@@ -9223,6 +9788,8 @@ async function runMark(nextState){
     canvas.addEventListener('pointerup', function (e) { onPointerUp(e, false); });
     canvas.addEventListener('pointercancel', function (e) { onPointerUp(e, true); });
     canvas.addEventListener('pointerleave', onPointerLeave);
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    canvas.addEventListener('dblclick', onDblClick);
 
     var io = null;
     var IOClass = typeof env.IntersectionObserver === 'function' ? env.IntersectionObserver
@@ -9265,6 +9832,7 @@ async function runMark(nextState){
       setData: setData,
       expandRecord: expandRecord,
       collapseRecord: collapseRecord,
+      setSelected: setSelected,
       resize: resize,
       setPaused: setPaused,
       stats: function () {
@@ -9277,6 +9845,13 @@ async function runMark(nextState){
           fit: fitMode,
           paused: effectivelyPaused(),
           reducedMotion: reduced,
+          selected: selectedId,
+          view: { scale: view.scale, x: view.x, y: view.y },
+          indicator: { alpha: indAlpha, text: zoomText(view.scale) },
+          particles: particles.length,
+          beams: dots.filter(beamActive).map(function (d) {
+            return { id: d.id, age: d.beamAge, phase: d.beamPhase, intensity: beamIntensity(d) };
+          }),
         };
       },
       destroy: function () {
@@ -9286,6 +9861,8 @@ async function runMark(nextState){
         canvas.removeEventListener('pointerdown', onPointerDown);
         canvas.removeEventListener('pointermove', onPointerMove);
         canvas.removeEventListener('pointerleave', onPointerLeave);
+        canvas.removeEventListener('wheel', onWheel);
+        canvas.removeEventListener('dblclick', onDblClick);
         if (io) { try { io.disconnect(); } catch (e) {} io = null; }
         if (ro) { try { ro.disconnect(); } catch (e) {} ro = null; }
         if (docRef && onVis && typeof docRef.removeEventListener === 'function') {
@@ -9295,7 +9872,345 @@ async function runMark(nextState){
     };
   }
 
-  return { create: create, DEFAULTS: DEFAULTS, THEMES: THEMES, VERSION: '1.3.0' };
+  /* ---- The completeness orb (1.4.0) ----
+     The Lead Profile's data-completeness constellation, from
+     the same factory as the field orb so every HW surface
+     renders it identically. The caller owns the catalog: it
+     passes field groups (one band per group, outermost first)
+     whose fields each carry a completeness state:
+       'have'        gold, emanating gold particles (data on file)
+       'missing'     grey (the schema carries it; the record lacks it)
+       'unavailable' faded red (the record's schema does not carry it)
+     The renderer is kind-agnostic: leads, partner items, and
+     territories differ only in the catalog the caller builds.
+     Placement is deterministic from the group and field keys.
+     It paints no backdrop (the host card owns the ground) and
+     holds no data beyond the groups it was given. */
+  function createCompleteness(canvas, options) {
+    if (!canvas || typeof canvas.getContext !== 'function') {
+      throw new Error('HWOrb.createCompleteness: a canvas element is required');
+    }
+    var opts = options || {};
+    var ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('HWOrb.createCompleteness: canvas 2d context unavailable');
+
+    var env = opts.env || {};
+    var nowFn = typeof env.now === 'function' ? env.now : function () {
+      return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    };
+    var rafFn = typeof env.raf === 'function' ? env.raf : (typeof requestAnimationFrame !== 'undefined' ? requestAnimationFrame : null);
+    var cafFn = typeof env.caf === 'function' ? env.caf : (typeof cancelAnimationFrame !== 'undefined' ? cancelAnimationFrame : null);
+    var dprFn = typeof env.dpr === 'function' ? env.dpr : function () {
+      return (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+    };
+    var createCanvasFn = typeof env.createCanvas === 'function' ? env.createCanvas : function (w, h) {
+      if (typeof document === 'undefined' || !document.createElement) return null;
+      var c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      return c;
+    };
+    var docRef = env.document || (typeof document !== 'undefined' ? document : null);
+
+    var reduced;
+    if (typeof opts.reducedMotion === 'boolean') reduced = opts.reducedMotion;
+    else {
+      reduced = false;
+      try {
+        var mm = typeof env.matchMedia === 'function' ? env.matchMedia
+          : (typeof window !== 'undefined' && window.matchMedia ? window.matchMedia.bind(window) : null);
+        if (mm) reduced = !!mm('(prefers-reduced-motion: reduce)').matches;
+      } catch (e) { reduced = false; }
+    }
+
+    var D = opts.theme === 'vivid' ? THEMES.vivid : THEMES.business;
+    var fallbackRGB = parseColor(D.FALLBACK_COLOR);
+    var coreRGB = parseColor(opts.coreColor) || parseColor(D.CORE_COLOR) || fallbackRGB;
+    var goldRGB = parseColor(D.SELECT_COLOR) || fallbackRGB;
+    var missingRGB = parseColor(D.MISSING_COLOR) || fallbackRGB;
+    var unavailableRGB = parseColor(D.UNAVAILABLE_COLOR) || fallbackRGB;
+
+    var destroyed = false;
+    var groups = [];
+    var counts = { fields: 0, have: 0, missing: 0, unavailable: 0 };
+    var particles = [];
+    var time = 0;
+    var cssW = 0, cssH = 0, dpr = 1;
+    var sprites = {};
+    var softSprites = {};
+    var rafId = null, lastNow = null, manualPaused = false, autoPaused = false, running = false;
+
+    function glowSprite(rgb) {
+      var key = Math.round(rgb.r * 255) + ',' + Math.round(rgb.g * 255) + ',' + Math.round(rgb.b * 255);
+      if (sprites[key]) return sprites[key];
+      var c = createCanvasFn(256, 256);
+      if (!c) return null;
+      var g = c.getContext('2d');
+      if (!g) return null;
+      var grad = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+      grad.addColorStop(0, rgba(rgb, 1));
+      grad.addColorStop(0.25, rgba(rgb, 0.71));
+      grad.addColorStop(0.5, rgba(rgb, 0.25));
+      grad.addColorStop(0.75, rgba(rgb, 0.024));
+      grad.addColorStop(1, rgba(rgb, 0));
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 256, 256);
+      sprites[key] = c;
+      return c;
+    }
+    function softSprite(rgb) {
+      var key = Math.round(rgb.r * 255) + ',' + Math.round(rgb.g * 255) + ',' + Math.round(rgb.b * 255);
+      if (softSprites[key]) return softSprites[key];
+      var c = createCanvasFn(256, 256);
+      if (!c) return null;
+      var g = c.getContext('2d');
+      if (!g) return null;
+      var grad = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+      for (var i = 0; i < SOFT_STOPS.length; i++) grad.addColorStop(SOFT_STOPS[i][0], rgba(rgb, SOFT_STOPS[i][1]));
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 256, 256);
+      softSprites[key] = c;
+      return c;
+    }
+    function blit(sprite, x, y, diameter, alpha) {
+      if (!sprite || !(diameter > 0)) return;
+      ctx.save();
+      ctx.globalAlpha = clamp(alpha * ctx.globalAlpha, 0, 1);
+      ctx.drawImage(sprite, x - diameter / 2, y - diameter / 2, diameter, diameter);
+      ctx.restore();
+    }
+
+    function buildGroups(gs) {
+      groups = [];
+      counts = { fields: 0, have: 0, missing: 0, unavailable: 0 };
+      var n = Math.max(gs.length, 1);
+      var bw = (D.BAND_OUTER - D.BAND_INNER) / n;
+      gs.forEach(function (g, gi) {
+        var hi = D.BAND_OUTER - gi * bw, lo = hi - bw;
+        var p = gs.length === 1 ? 1 : gi / (gs.length - 1);
+        var fields = (Array.isArray(g && g.fields) ? g.fields : []).map(function (f) {
+          var st = f && (f.state === 'have' || f.state === 'missing' || f.state === 'unavailable') ? f.state : 'missing';
+          counts.fields++; counts[st]++;
+          var pl = placement(String(g && g.key) + ':' + String(f && f.key));
+          return {
+            key: String(f && f.key), label: (f && f.label) || '', state: st,
+            angle: pl.angle, jitter: pl.jitter, sfactor: pl.sfactor, ssign: pl.ssign,
+            size: pl.size, twPhase: pl.twPhase,
+            radiusFrac: lo + (0.14 + 0.72 * pl.jitter) * (hi - lo),
+            accum: (pl.twPhase % 1 + 1) % 1, px: 0, py: 0,
+          };
+        });
+        groups.push({
+          key: String(g && g.key), label: (g && g.label) || String(g && g.key),
+          lo: lo, hi: hi, speed: anchorAt(D.BAND_SPEED_ANCHORS, p), fields: fields,
+        });
+      });
+    }
+    function setData(data) {
+      if (destroyed || !data) return;
+      buildGroups(Array.isArray(data.groups) ? data.groups : []);
+      render();
+    }
+
+    function fieldPos(f) {
+      var R = D.FIELD_FRAC * Math.min(cssW, cssH);
+      return { x: cssW / 2 + Math.cos(f.angle) * R * f.radiusFrac, y: cssH / 2 + Math.sin(f.angle) * R * f.radiusFrac };
+    }
+    function spawnParticle(x, y) {
+      if (particles.length >= D.COMP_PARTICLE_CAP) return;
+      var ang = Math.random() * TAU;
+      var sp = 5 + Math.random() * 16;
+      particles.push({
+        x: x, y: y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 4,
+        age: 0, life: D.PARTICLE_LIFE_S * (0.7 + Math.random() * 0.6),
+        size: 3 + Math.random() * 3.5,
+      });
+    }
+    function update(dt) {
+      time += dt;
+      for (var i = 0; i < groups.length; i++) {
+        var g = groups[i];
+        for (var j = 0; j < g.fields.length; j++) {
+          var f = g.fields[j];
+          if (!reduced) f.angle = wrapAngle(f.angle + g.speed * f.sfactor * f.ssign * dt);
+          var pos = fieldPos(f);
+          f.px = pos.x; f.py = pos.y;
+          if (!reduced && f.state === 'have') {
+            f.accum += D.COMP_GOLD_SPAWN_PER_S * dt;
+            while (f.accum >= 1) { f.accum -= 1; spawnParticle(f.px, f.py); }
+          }
+        }
+      }
+      for (var k = particles.length - 1; k >= 0; k--) {
+        var p = particles[k];
+        p.age += dt;
+        if (p.age >= p.life) { particles.splice(k, 1); continue; }
+        var damp = Math.exp(-1.6 * dt);
+        p.vx *= damp; p.vy = p.vy * damp - 3 * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt;
+      }
+    }
+    function render() {
+      if (!cssW || !cssH) return;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, cssW, cssH);
+      var cx = cssW / 2, cy = cssH / 2;
+      var R = D.FIELD_FRAC * Math.min(cssW, cssH);
+      for (var i = 0; i < groups.length; i++) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, groups[i].hi * R, 0, TAU);
+        ctx.strokeStyle = 'rgba(158,191,230,' + String(i === 0 ? D.RING_ALPHA_EDGE : D.RING_ALPHA_INNER) + ')';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+      if (groups.length) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, groups[groups.length - 1].lo * R, 0, TAU);
+        ctx.strokeStyle = 'rgba(158,191,230,' + String(D.RING_ALPHA_EDGE) + ')';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+      /* The record at the center, in its own state color (the
+         caller passes it as coreColor), wearing the soft rim. */
+      var coreR = Math.max(R * D.CORE_FRAC * 0.6, 5);
+      blit(softSprite(coreRGB), cx, cy, coreR * 2 * D.SOFT_DISC_SCALE, 0.95);
+      ctx.beginPath();
+      ctx.arc(cx, cy, coreR, 0, TAU);
+      ctx.fillStyle = rgba(coreRGB, 0.95);
+      ctx.fill();
+      for (var gi = 0; gi < groups.length; gi++) {
+        var gf = groups[gi].fields;
+        for (var fi = 0; fi < gf.length; fi++) {
+          var f = gf[fi];
+          var pos = fieldPos(f);
+          f.px = pos.x; f.py = pos.y;
+          var rad = clamp(f.size * 1.05, 2.6, 4.6);
+          var tw = reduced ? 1 : 0.5 + 0.5 * Math.sin(time * 1.3 + f.twPhase);
+          if (f.state === 'have') {
+            blit(softSprite(goldRGB), pos.x, pos.y, rad * 2 * D.SOFT_DISC_SCALE, 0.95);
+            blit(glowSprite(goldRGB), pos.x, pos.y, rad * D.GLOW_DIAMETER * 0.8, 0.30 * (0.75 + 0.25 * tw));
+            ctx.beginPath();
+            ctx.arc(pos.x, pos.y, rad, 0, TAU);
+            ctx.fillStyle = rgba(goldRGB, 0.95);
+            ctx.fill();
+          } else if (f.state === 'missing') {
+            ctx.beginPath();
+            ctx.arc(pos.x, pos.y, rad, 0, TAU);
+            ctx.fillStyle = rgba(missingRGB, 0.55);
+            ctx.fill();
+          } else {
+            ctx.beginPath();
+            ctx.arc(pos.x, pos.y, rad, 0, TAU);
+            ctx.fillStyle = rgba(unavailableRGB, 0.38);
+            ctx.fill();
+          }
+        }
+      }
+      if (particles.length) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (var pi = 0; pi < particles.length; pi++) {
+          var pp = particles[pi];
+          var lf = 1 - pp.age / pp.life;
+          blit(glowSprite(goldRGB), pp.x, pp.y, pp.size * (0.5 + 0.5 * lf), D.PARTICLE_ALPHA * lf);
+        }
+        ctx.restore();
+      }
+    }
+
+    function effectivelyPaused() { return manualPaused || autoPaused; }
+    function frame(nowMs) {
+      rafId = null;
+      if (destroyed) return;
+      if (effectivelyPaused()) { running = false; lastNow = null; return; }
+      running = true;
+      var now = typeof nowMs === 'number' ? nowMs : nowFn();
+      if (lastNow == null) lastNow = now;
+      var dt = clamp((now - lastNow) / 1000, 0, 0.05);
+      lastNow = now;
+      update(dt);
+      render();
+      if (!destroyed && !effectivelyPaused()) rafId = rafFn ? rafFn(frame) : null;
+      else running = false;
+    }
+    function kick() {
+      if (destroyed || !rafFn) return;
+      if (!running && rafId == null && !effectivelyPaused()) {
+        lastNow = null;
+        rafId = rafFn(frame);
+      }
+    }
+    function setPaused(p) {
+      manualPaused = !!p;
+      if (!manualPaused) kick();
+    }
+    function resize() {
+      if (destroyed) return;
+      var rect = canvas.getBoundingClientRect ? canvas.getBoundingClientRect() : null;
+      var w = rect ? rect.width : (canvas.clientWidth || canvas.width || 0);
+      var h = rect ? rect.height : (canvas.clientHeight || canvas.height || 0);
+      if (!w || !h) return;
+      cssW = w; cssH = h;
+      dpr = clamp(dprFn() || 1, 1, 2);
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      render();
+    }
+
+    var io = null;
+    var IOClass = typeof env.IntersectionObserver === 'function' ? env.IntersectionObserver
+      : (typeof IntersectionObserver !== 'undefined' ? IntersectionObserver : null);
+    if (IOClass) {
+      try {
+        io = new IOClass(function (entries) {
+          for (var i = 0; i < entries.length; i++) {
+            if (entries[i].target === canvas) {
+              autoPaused = !entries[i].isIntersecting;
+              if (!autoPaused) kick();
+            }
+          }
+        });
+        io.observe(canvas);
+      } catch (e) { io = null; }
+    }
+    var onVis = null;
+    if (docRef && typeof docRef.addEventListener === 'function') {
+      onVis = function () {
+        autoPaused = !!docRef.hidden;
+        if (!autoPaused) kick();
+      };
+      docRef.addEventListener('visibilitychange', onVis);
+    }
+
+    buildGroups(Array.isArray(opts.groups) ? opts.groups : []);
+    resize();
+    kick();
+
+    return {
+      setData: setData,
+      resize: resize,
+      setPaused: setPaused,
+      stats: function () {
+        return {
+          groups: groups.length,
+          fields: counts.fields, have: counts.have, missing: counts.missing, unavailable: counts.unavailable,
+          particles: particles.length,
+          paused: effectivelyPaused(),
+          reducedMotion: reduced,
+        };
+      },
+      destroy: function () {
+        destroyed = true;
+        if (rafId != null && cafFn) cafFn(rafId);
+        rafId = null; running = false;
+        if (io) { try { io.disconnect(); } catch (e) {} io = null; }
+        if (docRef && onVis && typeof docRef.removeEventListener === 'function') {
+          docRef.removeEventListener('visibilitychange', onVis);
+        }
+      },
+    };
+  }
+
+  return { create: create, createCompleteness: createCompleteness, DEFAULTS: DEFAULTS, THEMES: THEMES, VERSION: '1.5.0' };
 });
 /* ==== END HW ORB LIBRARY ==== */
 /* ==== HW FEED LIBRARY (inlined verbatim from production/shared/hw-feed.js by production/shared/inline-feed.mjs; do not edit between the markers — edit the canonical file and re-run the tool) ==== */
@@ -10300,34 +11215,73 @@ function setHomeFeedOpen(open){
   if(t){ t.setAttribute('aria-expanded', state.homeFeedOpen?'true':'false'); }
   if(orbInst) orbInst.resize();
 }
-/* ---- Orb interaction (Hayden's interaction spec, 2026-12-10) ----
+/* ---- Orb interaction (Hayden's interaction spec, 2026-12-10;
+   selection two-step added 2026-12-12, HWOrb 1.4.0) ----
    Selection and hover live here in the shell, never in the
    renderer: the library reports taps and hovers through its
    callbacks and the shell renders against the records loadOrbData
    already fetched (state.orbRecords), so no extra read happens
-   for a tap. Desktop click opens the selection card directly
-   (hover was the quick look); on touch there is no hover, so the
-   first tap shows the same quick popup and a second tap on the
-   dot (or a tap on the popup) opens the card. The hover popup is
+   for a tap. A tap on a dot opens the selection HUD (the quick
+   summary with the one Open Lead Profile button, below); the
+   full Lead Profile opens from the HUD, from list rows, and
+   from the home feed rows, never directly from a dot. Hover
+   (mouse only) remains the quick look. The hover popup is
    written straight into #orbHoverRoot, never through render():
    a render would rebuild the panel and destroy the renderer's
-   state. The nested Orb model on the card is the shell-drawn
-   mini-orb below (a plain 2D canvas, deliberately not a second
-   library instance): the library's expandRecord remains the
-   library-level behavior other surfaces consume, while the HQ
-   surface's nested view is this card's mini-orb. */
+   state. The Lead Profile's top visual is the library's
+   completeness orb (createCompleteness), mounted by
+   mountCompletenessOrbs; the library's expandRecord remains
+   the library-level nested behavior other surfaces consume. */
 const ORB_STATE_COLORS={staged:'#6fa8bf', approved:'#5da87c', contacted:'#bfa26e', replied:'#9a86c4', booked:'#dfe6f2', archived:'#8b98a8'};
-const ORB_MINI_CAP=40;
 function orbRecord(id){ return (state.orbRecords||{})[id]||null; }
 function handleOrbTap(d){
   const id=d.id||null; if(!id||!orbRecord(id)) return;
-  if(d.kind==='touch'){
-    if(state.orbHoverId===id&&state.orbHoverTouch){ hideOrbHover(); openOrbCard(id); }
-    else showOrbHover(id, d.x, d.y, true);
-  }else{
-    hideOrbHover();
-    openOrbCard(id);
-  }
+  hideOrbHover();
+  openOrbHud(id);
+}
+/* The selection HUD (HWOrb 1.4.0, Hayden, 2026-12-12): a tap
+   on an orb dot no longer flies anywhere or opens the full
+   profile directly. The dot stays in place, the library marks
+   it selected (gold particles: the user's hand), and this
+   heads-up pop-up shows the quick summary with ONE action:
+   open the full Lead Profile. Esc, the backdrop, and the
+   close buttons all dismiss through closePopup, which clears
+   the library's selection mark. List rows everywhere keep
+   opening the Lead Profile directly; only orb dots take the
+   two-step. */
+function openOrbHud(id){
+  const rec=orbRecord(id); if(!rec) return;
+  hideOrbHover();
+  state.orbHudId=id;
+  if(orbInst&&orbInst.setSelected) orbInst.setSelected(id);
+  const l=rec.lead||rec;
+  const col=ORB_STATE_COLORS[rec.state]||'#8b98a8';
+  const amt=amountText(l.amount);
+  const rows=[
+    `<div class="row"><span>Status</span><b>${esc(statusLabel(l.status))}</b></div>`,
+    rec.area?`<div class="row"><span>Area</span><b>${esc(rec.area)}</b></div>`:'',
+    rec.type?`<div class="row"><span>Type</span><b>${esc(typeLabel(l))}</b></div>`:'',
+    amt?`<div class="row"><span>Amount</span><b>${esc(amt)}</b></div>`:'',
+    l.intent?`<div class="row"><span>Intent</span><b>${esc(l.intent)}</b></div>`:'',
+  ].join('');
+  $('popupRoot').innerHTML=`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Lead summary">
+    <button class="xbtn" id="popupX" aria-label="Close">✕</button>
+    <div class="lp-head"><span class="lp-dot" style="background:${col}"></span><span class="lp-title">${esc(rec.title||'Lead')}</span></div>
+    <div class="fpills"><span class="fpill on" style="border-color:${col}; color:${col}">${esc(rec.state)}</span></div>
+    <div class="rows" style="margin-top:12px">${rows}</div>
+    <div class="stack" style="margin-top:14px">
+      <button class="bigbtn primary" data-orb-hud-open="${esc(id)}">Open Lead Profile</button>
+    </div>
+    <button class="bigbtn" id="popupBack" style="margin-top:10px">← Back</button>
+    <div class="toast" id="toast"></div></div></div>`;
+}
+/* Clearing the selection is part of closing a popup: the HUD
+   is the only popup the selection belongs to, and every
+   dismissal path (Esc, backdrop, ✕, Back) runs through
+   closePopup. */
+function clearOrbSelection(){
+  state.orbHudId=null;
+  if(orbInst&&orbInst.setSelected) orbInst.setSelected(null);
 }
 function showOrbHover(id, x, y, touch){
   const rec=orbRecord(id); const root=$('orbHoverRoot'); const frame=$('orbCanvas');
@@ -10344,9 +11298,100 @@ function hideOrbHover(){
   state.orbHoverId=null; state.orbHoverTouch=false;
   const root=$('orbHoverRoot'); if(root) root.innerHTML='';
 }
+/* ---- Lead Profile completeness (HWOrb 1.4.0, Hayden, 2026-12-12) ----
+   The catalog behind the profile's completeness orb: for each
+   record kind, the field groups the orb draws as bands, and
+   for every field whether the kind's schema carries it at all
+   and whether this record holds a value. A field the schema
+   does not carry renders 'unavailable' (faded red); carried
+   but empty renders 'missing' (grey); populated renders 'have'
+   (gold). The fields are the same ones the adapters and
+   leadFieldRows read, so the orb summarizes the record's own
+   facts and never invents one. Partner items carry no amount
+   and no provider fit in any kind's schema (the adapter sets
+   both null by construction), so Money reads unavailable for
+   them; territories carry no contact routes at all, so
+   Contact reads unavailable there. One builder serves leads,
+   partner items, and territories through their adapters. */
+function completenessGroups(l){
+  const kind=l&&l.kind?l.kind:'lead';
+  const contacts=(l&&l.contacts)||[];
+  const hasPhone=contacts.some(c=>c.kind==='phone'&&c.value);
+  const hasEmail=contacts.some(c=>c.kind==='email'&&c.value);
+  const hasProfile=contacts.some(c=>c.kind!=='phone'&&c.kind!=='email'&&c.value);
+  const st=(carried, has)=>!carried?'unavailable':(has?'have':'missing');
+  if(kind==='territory'){
+    const t=l.territory||{};
+    return [
+      {key:'contact', label:'Contact', fields:[
+        {key:'phone', label:'Phone', state:'unavailable'},
+        {key:'email', label:'Email', state:'unavailable'},
+        {key:'profile', label:'Profile', state:'unavailable'}]},
+      {key:'property', label:'Property', fields:[
+        {key:'county', label:'County', state:st(true, !!t.county)},
+        {key:'state', label:'State', state:st(true, !!t.state)},
+        {key:'industries', label:'Industries', state:st(true, (t.markets||[]).length>0)},
+        {key:'stage', label:'Stage', state:st(true, !!l.statusText)}]},
+      {key:'money', label:'Money', fields:[
+        {key:'seatValue', label:'Seat value', state:st(true, t.seatValueCurrent!=null)}]},
+      {key:'intent', label:'Intent', fields:[
+        {key:'entryDemand', label:'Entry demand', state:st(true, !!t.entryOfferDemand)},
+        {key:'strategicDemand', label:'Strategic demand', state:st(true, !!t.strategicOpportunityDemand)},
+        {key:'strongestBuyer', label:'Strongest buyer', state:st(true, !!t.strongestAudienceBuyer)},
+        {key:'strongestProduct', label:'Strongest product', state:st(true, !!t.strongestProductService)}]},
+      {key:'source', label:'Source', fields:[
+        {key:'added', label:'Added', state:st(true, !!t.added)}]},
+    ];
+  }
+  const partner=kind==='partner';
+  return [
+    {key:'contact', label:'Contact', fields:[
+      {key:'phone', label:'Phone', state:st(true, hasPhone)},
+      {key:'email', label:'Email', state:st(true, hasEmail)},
+      {key:'profile', label:'Profile', state:st(true, hasProfile)}]},
+    {key:'property', label:'Property', fields:[
+      {key:'area', label:l.areaLabel||'County', state:st(true, !!l.area&&l.area!=='Market not set')},
+      {key:'type', label:'Type', state:st(true, partner?!!l.typeText:!!(l.typeText||typeLabel(l)))}]},
+    {key:'money', label:'Money', fields:[
+      {key:'amount', label:'Amount', state:st(!partner, l.amount!=null)},
+      {key:'providerFit', label:'Provider Fit', state:st(!partner, !!l.providerFit)}]},
+    {key:'intent', label:'Intent', fields:[
+      {key:'intent', label:'Intent', state:st(true, !!l.intent)},
+      {key:'strength', label:'Strength', state:st(true, partner?!!l.strengthText:!!(l.strengthText!==undefined?l.strengthText:strengthWord(l)))}]},
+    {key:'source', label:'Source', fields:[
+      {key:'posted', label:'Posted', state:st(true, partner?!!l.postedText:!!(l.postedText||l.updatedAt||l.age>0))},
+      {key:'updated', label:'Updated', state:st(true, !!l.updatedAt)}]},
+  ];
+}
+/* The mount registry: leadProfileHtml is a string builder, so
+   it registers the groups it computed under the id it stamps
+   on the canvas; mountCompletenessOrbs (called at the end of
+   render() and after popup writes) binds a library
+   completeness instance to each live canvas and destroys the
+   instances whose canvases a re-render replaced. */
+let compSeq=0;
+const compRegistry={};
+let compInstances=[];
+function destroyCompletenessOrbs(){
+  for(const inst of compInstances){ try{ inst.destroy(); }catch(_){ } }
+  compInstances=[];
+}
+function mountCompletenessOrbs(){
+  destroyCompletenessOrbs();
+  if(!window.HWOrb||!window.HWOrb.createCompleteness) return;
+  const live=new Set();
+  document.querySelectorAll('canvas.completeness-orb').forEach(cv=>{
+    const groups=compRegistry[cv.dataset.comp];
+    if(!groups) return;
+    live.add(cv.dataset.comp);
+    try{ compInstances.push(window.HWOrb.createCompleteness(cv,{groups, coreColor:cv.dataset.compColor||undefined})); }catch(_){ }
+  });
+  for(const k of Object.keys(compRegistry)){ if(!live.has(k)) delete compRegistry[k]; }
+}
 /* The Lead Profile (Build B, Hayden, 2026-12-12): the one
    profile form of a lead, the raw display of the record shaped
-   like a profile rather than a data stack: a header (the
+   like a profile rather than a data stack: the completeness
+   orb at the top (HWOrb 1.4.0, above), a header (the
    state-colored dot, the title, the tenant line only when the
    record's tenant is not the one on screen), the chips (the
    status word, the strength word, Hot when fresh), the field
@@ -10371,7 +11416,21 @@ function leadProfileHtml(l, ctx={}){
   const hot=l.hot!==undefined?!!l.hot:fresh(l);
   const evs=ctx.events||[];
   const latest=evs[0];
+  /* The top visual (HWOrb 1.4.0): the completeness orb, one
+     band per field group, one dot per field (gold on file,
+     grey missing, faded red not carried for this record),
+     with the per-group tally and the legend under it. The
+     canvas mounts through mountCompletenessOrbs once the
+     markup lands; the rows below render absent fields as
+     absent exactly as before. */
+  const comp=completenessGroups(l);
+  const compUid='c'+(++compSeq);
+  compRegistry[compUid]=comp;
+  const compLine=comp.map(g=>`${esc(g.label)} ${g.fields.filter(f=>f.state==='have').length}/${g.fields.length}`).join(' · ');
   return `<div class="lprofile">
+    <canvas class="orbmini completeness-orb" data-comp="${compUid}" data-comp-color="${col}" width="200" height="200" aria-label="Data completeness for this record"></canvas>
+    <p class="muted" style="margin:2px 0 0; text-align:center">${compLine}</p>
+    <p class="muted" style="margin:2px 0 10px; text-align:center">Gold: on file · Grey: not yet collected · Faded red: not carried for this record</p>
     <div class="lp-head"><span class="lp-dot" style="background:${col}"></span><span class="lp-title">${esc(l.title||'Lead')}</span></div>
     ${ctx.tenantName?`<p class="muted" style="margin:4px 0 0">${esc(ctx.tenantName)}${l.area?' · '+esc(l.area):''}</p>`:''}
     <div class="fpills"><span class="fpill on" style="border-color:${col}; color:${col}">${esc(l.statusText||statusLabel(l.status))}</span>${sw?`<span class="fpill on">${esc(sw)}</span>`:''}${hot?'<span class="fpill on">Hot</span>':''}</div>
@@ -10383,16 +11442,14 @@ function leadProfileHtml(l, ctx={}){
 function openOrbCard(id){
   const rec=orbRecord(id); if(!rec) return;
   hideOrbHover();
+  clearOrbSelection();
   const evs=rec.events||[];
-  const shown=Math.min(evs.length, ORB_MINI_CAP);
   const l=rec.lead||rec;
   const crossTenant=!!rec.tenant&&rec.tenant!==state.tenant;
   const tname=crossTenant?((tenantEntry(rec.tenant)||{}).name||tenantMeta(rec.tenant).name||rec.tenant):null;
   $('popupRoot').innerHTML=`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Lead Profile">
     <button class="xbtn" id="popupX" aria-label="Close">✕</button>
-    <canvas id="orbMini" class="orbmini" width="200" height="200" aria-label="This record's floor events orbiting it"></canvas>
     ${leadProfileHtml(l,{tenantName:tname, events:evs})}
-    <p class="muted" style="margin:8px 0 0; text-align:center">${evs.length} floor event${evs.length===1?'':'s'} on this record${evs.length>shown?` · showing the ${shown} most recent`:''}</p>
     <div class="stack" style="margin-top:14px">
       <button class="bigbtn primary" data-orb-contact="${esc(id)}">Contact</button>
       ${l.status==='new'?`<button class="bigbtn" data-orb-decide="reviewing" data-orb-rec="${esc(id)}">Approve</button>
@@ -10401,7 +11458,7 @@ function openOrbCard(id){
     </div>
     <button class="bigbtn" id="popupBack" style="margin-top:10px">← Back</button>
     <div class="toast" id="toast"></div></div></div>`;
-  drawOrbMini(rec);
+  mountCompletenessOrbs();
 }
 /* Contact from a Lead Profile on an orb surface: the existing
    contact popup, opened on the record. The popup reads the
@@ -10441,39 +11498,6 @@ async function orbProfileDecide(id, target){
     const t=$('toast');
     if(t) t.textContent='We could not save that change. Please try again.';
   }
-}
-/* The record's own mini-orb: a plain 2D canvas (never a second
-   library instance) with the record as a center dot in its state
-   color and one orbiting dot per floor event, colored by event
-   family, newest innermost. Count and recency are the record's
-   real events from the same floor-events read, capped at
-   ORB_MINI_CAP with the cap stated on the card. The loop stops
-   itself when the popup leaves the DOM. */
-function drawOrbMini(rec){
-  const cv=$('orbMini'); if(!cv||!cv.getContext) return;
-  const ctx=cv.getContext('2d'); if(!ctx) return;
-  const evs=(rec.events||[]).slice(0, ORB_MINI_CAP);
-  const col=ORB_STATE_COLORS[rec.state]||'#8b98a8';
-  const GOLDEN=2.399963;
-  const t0=performance.now();
-  function frameFn(now){
-    if(!document.body.contains(cv)) return;
-    const t=(now-t0)/1000;
-    ctx.clearRect(0,0,200,200);
-    ctx.strokeStyle='rgba(157,176,198,0.18)'; ctx.lineWidth=1;
-    for(const rr of [38,62,86]){ ctx.beginPath(); ctx.arc(100,100,rr,0,Math.PI*2); ctx.stroke(); }
-    ctx.fillStyle=col;
-    ctx.beginPath(); ctx.arc(100,100,7,0,Math.PI*2); ctx.fill();
-    evs.forEach((ev,i)=>{
-      const ring=i%3, slot=Math.floor(i/3);
-      const rr=38+ring*24;
-      const ang=slot*GOLDEN + t*(0.25-ring*0.05) + i;
-      ctx.fillStyle=ORB_FAMILY_COLORS[ev.family]||'#8b98a8';
-      ctx.beginPath(); ctx.arc(100+Math.cos(ang)*rr, 100+Math.sin(ang)*rr, 3.2, 0, Math.PI*2); ctx.fill();
-    });
-    requestAnimationFrame(frameFn);
-  }
-  requestAnimationFrame(frameFn);
 }
 async function openOrbRecord(id){
   const rec=orbRecord(id); if(!rec) return;
@@ -10625,7 +11649,7 @@ async function openNotification(id){
   }
   if(parts[0]==='tickets'){ go('help'); loadPastRequests(); loadHelpDesk(); return; }
 }
-function closePopup(){ $('popupRoot').innerHTML=''; }
+function closePopup(){ clearOrbSelection(); destroyCompletenessOrbs(); $('popupRoot').innerHTML=''; mountCompletenessOrbs(); }
 function closeContact(){ closePopup(); }
 function runContact(i){
   const l=leads().find(x=>x.id===state.selected); if(!l) return;
