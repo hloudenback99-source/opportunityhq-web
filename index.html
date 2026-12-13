@@ -7943,6 +7943,39 @@ async function runMark(nextState){
    duration. Under reduced motion labels snap on and off, the
    pin still holds its full duration, and nothing pulses.
 
+   Park on select and the gold selection beam (library
+   1.6.1): selection now holds the dot still. While a dot is
+   selected it parks: the position it held at selection is
+   captured, and every motion system that would move it
+   (orbital drift, band migration, the engagement pull) is
+   suspended for that dot alone, so the host's hover card
+   rides a dot that stays where the user put their eye. The
+   park is field state, not screen state: pan and zoom still
+   carry the parked dot with the view transform, and
+   selectedPosition() keeps reporting its true position.
+   Clearing the selection resumes the dot from its parked
+   point: its home is re-derived from the parked position
+   (an engagement pull in flight resumes from exactly the
+   composed point it froze at) and migration continues from
+   there, never a teleport. A user drag can still move a
+   parked dot, and a dwell re-anchor moves the park itself.
+   While a dot is selected, a plasma beam in the selection
+   gold connects the core to it for as long as the selection
+   lasts: the 1.4.0 beam's rendering at a steady intensity
+   (BEAM_SELECT_INTENSITY, the engagement beam's mid-life
+   register) with its flow running at that intensity's rate,
+   so it never decays and never runs down. The gold beam
+   takes precedence over the dot's own engagement beam
+   while it is selected; other dots' beams are unaffected.
+   Where a beam lands on the core, short electrical arcs
+   skitter on the core's rim at the beam's own current
+   intensity and in its color: they flare and decay with an
+   engagement beam's envelope and hold, gold, for the whole
+   selection. They are the beam's termination effect only:
+   no forks along the beam, no arcs anywhere else.
+   Reduced motion keeps the standing rule: no plasma, at
+   most one static straight gold connector while selected.
+
    Loading: a plain script tag sets window.HWOrb; in Node the
    same guard fills module.exports under CommonJS, and the repo's
    suites (ESM packages) evaluate the file in a vm context and
@@ -8041,6 +8074,7 @@ async function runMark(nextState){
     UNAVAILABLE_COLOR: '#b0564a', /* completeness 'unavailable': not carried, faded red */
     BEAM_DECAY_S: 1.4,         /* beam intensity + flow decay time constant, s */
     BEAM_FLOOR: 0.18,          /* the beam's intensity floor while connected */
+    BEAM_SELECT_INTENSITY: 0.6, /* the selection beam's steady intensity (1.6.1): the engagement beam's mid-life register, held for as long as the dot stays selected; identical in both themes */
     BEAM_FLOW_CYCLES: 2.0,     /* beam flow rate at full intensity, cycles/s */
     BEAM_ALPHA: 0.55,          /* beam strength at full intensity */
     ENGAGE_PULSE_FACTOR: 0.45, /* an engaged dot's glow period, x its band's */
@@ -8537,6 +8571,7 @@ async function runMark(nextState){
         alpha: 0, alphaTarget: 1, leaving: false, flare: 0,
         engageT: 0, engagedUntil: -1, dockSlot: 0,
         beamAge: 0, beamPhase: 0, selAccum: 0, engAccum: 0,
+        park: null, selBeamPhase: 0, selBeamAge: 0,
         anchor: null, anchorAngle: 0,
         grabPos: null, snapT: 1, snapFrom: null,
         trail: [], trailAccum: 0,
@@ -8551,6 +8586,12 @@ async function runMark(nextState){
 
     function homePosition(d) {
       var c = center(), R = fieldRadius();
+      /* A parked dot (1.6.1, see parkDot) has no home but its
+         park: the captured polar position, exactly, with no
+         breathing on top. */
+      if (d.park) {
+        return { x: c.x + Math.cos(d.park.angle) * R * d.park.radiusFrac, y: c.y + Math.sin(d.park.angle) * R * d.park.radiusFrac };
+      }
       /* A gentle radial breathing rides the orbit; reduced
          motion stills it with the rest of the drift. */
       var breathe = reduced ? 1 : 1 + 0.015 * Math.sin(time * 0.6 + d.angle * 3);
@@ -8579,7 +8620,12 @@ async function runMark(nextState){
       } else if (press && press.dragging && press.id === d.id && d.grabPos) {
         base = d.grabPos;
       }
-      if (d.engageT > 0) {
+      /* A parked dot is never pulled: the engagement lerp is
+         part of what parking suspends, and the dock point
+         rotates with time, so composing it would drift the
+         park. The pull resumes from its frozen engageT when
+         the park clears. */
+      if (d.engageT > 0 && !d.park) {
         var dp = dockPosition(d);
         var ee = smoothstep(d.engageT);
         base = { x: lerp(base.x, dp.x, ee), y: lerp(base.y, dp.y, ee) };
@@ -8623,6 +8669,14 @@ async function runMark(nextState){
       return D.BEAM_FLOOR + (1 - D.BEAM_FLOOR) * Math.exp(-d.beamAge / D.BEAM_DECAY_S);
     }
     function beamActive(d) { return d.engagedUntil > 0 && !d.leaving; }
+    /* The gold selection beam (1.6.1): live for the selected
+       dot in field mode for as long as the selection lasts.
+       In the nested model the selection feed is null and the
+       beam is off with it; a leaving dot's beam ends as the
+       dot departs. */
+    function selectionBeamActive(d) {
+      return mode === 'field' && selectedId !== null && d.id === selectedId && !d.leaving;
+    }
     function dotRender(d) {
       var base = baseColor(d);
       var band = bands[d.band];
@@ -8788,29 +8842,114 @@ async function runMark(nextState){
       return true;
     }
 
-    /* The user's selection (1.4.0): the host marks the dot the
-       user selected (its hover card is open, 1.6.0; the modal
-       HUD before that) and clears the mark when the card
-       closes. The dot never moves for selection: it emanates
-       gold particles while marked. An id naming no live dot
-       clears the mark instead. */
+    /* Parking (1.6.1): selecting a dot freezes it where it
+       sits. parkDot captures the dot's currently rendered
+       position as a polar park (angle, radius as a fraction
+       of the field radius, so a resize rescales the park with
+       the field). While the park holds, update() suspends
+       the dot's drift, its band migration, and its engagement
+       progression, homePosition returns the park point
+       exactly, and renderPosition never composes the
+       engagement pull on top of it. The viewport is not part
+       of the park: pan and zoom transform the parked point
+       like any other field point. */
+    function parkDot(d) {
+      if (!d || d.park) return;
+      var pos = renderPosition(d);
+      var c = center(), R = fieldRadius();
+      var dx = pos.x - c.x, dy = pos.y - c.y;
+      d.park = {
+        angle: Math.atan2(dy, dx),
+        radiusFrac: R > 0 ? Math.sqrt(dx * dx + dy * dy) / R : 0,
+      };
+      /* The captured point becomes home: any snap in flight
+         is discharged, so nothing keeps gliding underneath
+         the park. The selection beam starts its flow here. */
+      d.snapT = 1; d.snapFrom = null;
+      d.selBeamPhase = 0; d.selBeamAge = 0;
+    }
+    /* Releasing the park: the dot's home is re-derived from
+       the parked point, so normal motion resumes from exactly
+       where the dot sits. An engagement pull in flight
+       (engageT strictly between 0 and ~1) resumes from the
+       composed point it froze at: the home is solved so that
+       home lerped toward the current dock point by the frozen
+       engageT lands back on the park point. A dot parked
+       essentially at the dock (engageT past 0.9) simply stays
+       docked; its home is left alone. A migration in flight
+       restarts from the parked radius toward its target, and
+       the freed dot's small residual (the orbit's breathing)
+       resolves through the snap ease, like any release. */
+    function unparkDot(d) {
+      if (!d || !d.park) return;
+      var park = d.park;
+      d.park = null;
+      var c = center(), R = fieldRadius();
+      var px = { x: c.x + Math.cos(park.angle) * R * park.radiusFrac, y: c.y + Math.sin(park.angle) * R * park.radiusFrac };
+      var e = d.engageT > 0 ? smoothstep(d.engageT) : 0;
+      if (e > 0.9) return;
+      var home = px;
+      if (e > 0) {
+        var dock = dockPosition(d);
+        home = { x: (px.x - e * dock.x) / (1 - e), y: (px.y - e * dock.y) / (1 - e) };
+      }
+      var hx = home.x - c.x, hy = home.y - c.y;
+      var hang = Math.atan2(hy, hx);
+      /* homePosition breathes the radius by the angle; divide
+         it back out so the re-derived home renders at the
+         solved point, not a breath away from it. */
+      var breathe = reduced ? 1 : 1 + 0.015 * Math.sin(time * 0.6 + hang * 3);
+      var hfrac = R > 0 ? Math.sqrt(hx * hx + hy * hy) / (R * breathe) : 0;
+      if (d.anchor) {
+        d.anchorAngle = hang;
+        d.anchor.radius = clamp(hfrac, 0.05, 1.05);
+      } else {
+        d.angle = hang;
+        d.radius = hfrac;
+        if (d.travel < 1) { d.radiusFrom = hfrac; d.travel = 0; }
+      }
+      if (e === 0) { d.snapFrom = px; d.snapT = reduced ? 1 : 0; }
+    }
+
+    /* The user's selection (1.4.0; parking and the gold
+       selection beam, 1.6.1): the host marks the dot the user
+       selected (its hover card is open, 1.6.0; the modal HUD
+       before that) and clears the mark when the card closes.
+       While marked, the dot parks where it sits (parkDot
+       above), emanates gold particles, and carries the gold
+       selection beam. An id naming no live dot clears the
+       mark instead. */
     function setSelected(id) {
       if (destroyed) return false;
-      if (id == null) { selectedId = null; return true; }
+      if (id == null) {
+        if (selectedId !== null) unparkDot(dotsById[selectedId]);
+        selectedId = null;
+        return true;
+      }
       var key = String(id);
-      if (!dotsById[key] || dotsById[key].leaving) { selectedId = null; return false; }
-      selectedId = key;
+      if (!dotsById[key] || dotsById[key].leaving) {
+        if (selectedId !== null) unparkDot(dotsById[selectedId]);
+        selectedId = null;
+        return false;
+      }
+      if (selectedId !== key) {
+        if (selectedId !== null) unparkDot(dotsById[selectedId]);
+        selectedId = key;
+        parkDot(dotsById[key]);
+      }
       return true;
     }
 
     /* The selected dot's screen position (1.6.0): where the
        dot is drawn right now, in canvas CSS px, with its drawn
        radius scaled to screen px. The host polls this each
-       frame to anchor the selection hover card to the dot as
-       it drifts, migrates, docks, or rides a pan/zoom. Null
-       when nothing is selected, the dot is gone or leaving,
-       or the nested model is up (the card belongs to the
-       field). */
+       frame to anchor the selection hover card to the dot.
+       Since 1.6.1 the selected dot parks in the field, so the
+       feed is steady under the card; it still rides pan and
+       zoom with the view transform, which is what the host
+       follows. Null when nothing is selected, the dot is gone
+       or leaving, or the nested model is up (the card belongs
+       to the field). */
     function selectedPosition() {
       if (destroyed || mode !== 'field' || selectedId === null) return null;
       var d = dotsById[selectedId];
@@ -9043,8 +9182,11 @@ async function runMark(nextState){
         var relX = candSpot.x - c.x, relY = candSpot.y - c.y;
         var ang = Math.atan2(relY, relX);
         var rad = clamp(Math.sqrt(relX * relX + relY * relY) / (R || 1), 0.05, 1.05);
-        d.anchor = { angle: ang, radius: rad };
-        d.anchorAngle = ang;
+        /* A parked dot (1.6.1) re-anchors its park, not an
+           anchor the park would override anyway: the user's
+           deliberate move becomes the dot's new still point. */
+        if (d.park) { d.park.angle = ang; d.park.radiusFrac = rad; }
+        else { d.anchor = { angle: ang, radius: rad }; d.anchorAngle = ang; }
         d.grabPos = null;
       } else {
         snapHome(d);
@@ -9144,9 +9286,20 @@ async function runMark(nextState){
     function updateBeamsAndParticles(dt) {
       for (var i = 0; i < dots.length; i++) {
         var d = dots[i];
-        if (beamActive(d)) {
+        /* A parked dot's engagement beam does not age either
+           (1.6.1): the pull, and its fading, are suspended
+           with the rest of the dot's engagement state. */
+        if (beamActive(d) && !d.park) {
           d.beamAge += dt;
           d.beamPhase += D.BEAM_FLOW_CYCLES * Math.exp(-d.beamAge / D.BEAM_DECAY_S) * dt;
+        }
+        /* The selection beam's flow (1.6.1): a steady advance
+           at the flow rate of its held intensity, so the
+           strands keep moving for as long as the dot stays
+           selected and the phase never runs down. */
+        if (selectionBeamActive(d)) {
+          d.selBeamAge += dt;
+          d.selBeamPhase += D.BEAM_FLOW_CYCLES * D.BEAM_SELECT_INTENSITY * dt;
         }
         if (reduced) continue;
         if (selectedId !== null && d.id === selectedId && !d.leaving) {
@@ -9239,19 +9392,23 @@ async function runMark(nextState){
       for (var i = 0; i < dots.length; i++) {
         var d = dots[i];
         var band = bands[d.band];
-        if (!reduced) {
+        /* A parked dot's motion systems are suspended (1.6.1):
+           no orbital drift, no migration progression, no
+           engagement progression. Its fade, flare decay, and
+           snap still run: none of them move its home. */
+        if (!reduced && !d.park) {
           var sp = band.speed * d.sfactor * d.ssign;
           d.angle = wrapAngle(d.angle + sp * dt);
           if (d.anchor) d.anchorAngle = wrapAngle(d.anchorAngle + sp * dt);
         }
-        if (d.travel < 1) {
+        if (d.travel < 1 && !d.park) {
           d.travel = Math.min(1, d.travel + dt / D.TRAVEL_S);
           d.radius = lerp(d.radiusFrom, d.radiusTo, smoothstep(d.travel));
         }
         d.alpha = reduced ? d.alphaTarget : moveToward(d.alpha, d.alphaTarget, dt / D.FADE_S);
         if (d.leaving && d.alpha <= 0.001) dead.push(d);
         if (d.flare > 0) d.flare = Math.max(0, d.flare - dt / D.FLARE_S);
-        if (d.engagedUntil > 0) {
+        if (d.engagedUntil > 0 && !d.park) {
           if (time <= d.engagedUntil) {
             d.engageT = reduced ? 1 : Math.min(1, d.engageT + dt / D.ENGAGE_TRAVEL_S);
           } else {
@@ -9555,18 +9712,40 @@ async function runMark(nextState){
       }
     }
 
-    /* The plasma beam (1.4.0): while a dot is engaged, an
-       undulating multi-strand beam connects the core to the
-       dot, with bright packets riding the flow. The strand
-       wobble and the packet positions both read the dot's
-       accumulated beamPhase (never raw time), which is what
-       makes the movement duration-normalized. Strokes and
-       sprite blits only: no shadowBlur, no per-frame gradient.
-       Under reduced motion the beam collapses to a single
-       static straight connector line at a fixed alpha. */
+    /* The plasma beam (1.4.0; the gold selection beam,
+       1.6.1): an undulating multi-strand beam connects the
+       core to a dot, with bright packets riding the flow. The
+       strand wobble and the packet positions both read the
+       beam's accumulated phase (never raw time). The
+       engagement beam reads the dot's own beamPhase, which is
+       what makes its movement duration-normalized; the
+       selection beam reads the dot's selBeamPhase, advancing
+       at a steady rate, and renders in the selection gold at
+       BEAM_SELECT_INTENSITY for as long as the dot stays
+       selected. The gold beam takes precedence: a selected
+       dot that is also engaged shows the gold beam, never
+       both. The beam is always the one clean 3-strand
+       core-to-dot run: it never forks, and its only flourish
+       is at its feet: short electrical arcs skitter on the
+       core's rim where the beam lands, at the beam's own
+       intensity and in its color. Strokes and sprite
+       blits only: no shadowBlur, no per-frame gradient. Under
+       reduced motion the beam collapses to a single static
+       straight connector line at a fixed alpha, in the
+       beam's own color. */
     var BEAM_SEGMENTS = 22;
+    var CORE_ARCS = 3;         /* core-terminus arcs per active beam (1.6.1) */
+    var CORE_ARC_SEGS = 3;     /* segments per core arc */
     function drawBeam(d, r) {
-      if (!beamActive(d) || d.alpha <= 0.01) return;
+      if (d.alpha <= 0.01) return;
+      if (selectionBeamActive(d)) {
+        paintBeam(d, r, goldRGB, D.BEAM_SELECT_INTENSITY, d.selBeamPhase);
+        return;
+      }
+      if (!beamActive(d)) return;
+      paintBeam(d, r, r.rgb, beamIntensity(d), d.beamPhase);
+    }
+    function paintBeam(d, r, rgb, intensity, phase) {
       var c = center();
       var dx = r.pos.x - c.x, dy = r.pos.y - c.y;
       var dist = Math.sqrt(dx * dx + dy * dy);
@@ -9575,19 +9754,19 @@ async function runMark(nextState){
         ctx.beginPath();
         ctx.moveTo(c.x, c.y);
         ctx.lineTo(r.pos.x, r.pos.y);
-        ctx.strokeStyle = rgba(r.rgb, 0.30 * d.alpha);
+        ctx.strokeStyle = rgba(rgb, 0.30 * d.alpha);
         ctx.lineWidth = 1;
         ctx.stroke();
         return;
       }
-      var inten = beamIntensity(d) * D.BEAM_ALPHA * d.alpha;
+      var inten = intensity * D.BEAM_ALPHA * d.alpha;
       if (inten <= 0.01) return;
       var px = -dy / dist, py = dx / dist;
       var amp = Math.min(11, dist * 0.07);
       var strands = [
-        { off: 0, w: 5.5, a: 0.10, col: r.rgb },
-        { off: 2.1, w: 2.4, a: 0.26, col: r.rgb },
-        { off: 4.2, w: 1.2, a: 0.50, col: lerpColor(r.rgb, { r: 1, g: 1, b: 1 }, 0.4) },
+        { off: 0, w: 5.5, a: 0.10, col: rgb },
+        { off: 2.1, w: 2.4, a: 0.26, col: rgb },
+        { off: 4.2, w: 1.2, a: 0.50, col: lerpColor(rgb, { r: 1, g: 1, b: 1 }, 0.4) },
       ];
       for (var s = 0; s < strands.length; s++) {
         var st = strands[s];
@@ -9595,7 +9774,7 @@ async function runMark(nextState){
         for (var i = 0; i <= BEAM_SEGMENTS; i++) {
           var f = i / BEAM_SEGMENTS;
           var env = Math.sin(Math.PI * f);
-          var wob = Math.sin(TAU * (d.beamPhase - f * 1.6) + st.off) * amp * env;
+          var wob = Math.sin(TAU * (phase - f * 1.6) + st.off) * amp * env;
           var x = c.x + dx * f + px * wob, y = c.y + dy * f + py * wob;
           if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
         }
@@ -9606,11 +9785,38 @@ async function runMark(nextState){
       /* Flow packets: three glow sprites riding the phase,
          spaced a third of a cycle apart. */
       for (var k = 0; k < 3; k++) {
-        var pf = (d.beamPhase * 0.9 + k / 3) % 1;
+        var pf = (phase * 0.9 + k / 3) % 1;
         var env2 = Math.sin(Math.PI * pf);
-        var wob2 = Math.sin(TAU * (d.beamPhase - pf * 1.6)) * amp * env2;
-        blit(glowSprite(r.rgb), c.x + dx * pf + px * wob2, c.y + dy * pf + py * wob2,
+        var wob2 = Math.sin(TAU * (phase - pf * 1.6)) * amp * env2;
+        blit(glowSprite(rgb), c.x + dx * pf + px * wob2, c.y + dy * pf + py * wob2,
           r.radius * 3.4, inten * 0.8);
+      }
+      /* Core arcs (1.6.1): short electrical arcs skittering
+         on the core's rim where the beam lands, like charge
+         on a Tesla coil's terminus. They are the beam's
+         termination effect and nothing more: they exist only
+         at the core end of an active beam, in the beam's
+         color, at the beam's own current intensity (they
+         decay with an engagement beam's envelope and hold
+         with the selection beam's). Bounded and cheap:
+         CORE_ARCS polylines of CORE_ARC_SEGS segments each,
+         every point jittered onto the rim neighborhood
+         facing the dot (inside 1.3x the core body radius),
+         re-rolled each frame; strokes only, like the rest of
+         the beam. */
+      var rimR = fieldRadius() * D.CORE_FRAC * 0.62;
+      var landAng = Math.atan2(dy, dx);
+      for (var a = 0; a < CORE_ARCS; a++) {
+        ctx.beginPath();
+        for (var j = 0; j <= CORE_ARC_SEGS; j++) {
+          var ja = landAng + (Math.random() * 2 - 1) * 0.45;
+          var jr = rimR * (0.85 + Math.random() * 0.45);
+          var ax = c.x + Math.cos(ja) * jr, ay = c.y + Math.sin(ja) * jr;
+          if (j === 0) ctx.moveTo(ax, ay); else ctx.lineTo(ax, ay);
+        }
+        ctx.strokeStyle = rgba(rgb, inten * (1 - a * 0.22));
+        ctx.lineWidth = 1;
+        ctx.stroke();
       }
     }
 
@@ -9950,8 +10156,16 @@ async function runMark(nextState){
           view: { scale: view.scale, x: view.x, y: view.y },
           indicator: { alpha: indAlpha, text: zoomText(view.scale) },
           particles: particles.length,
-          beams: dots.filter(beamActive).map(function (d) {
-            return { id: d.id, age: d.beamAge, phase: d.beamPhase, intensity: beamIntensity(d) };
+          beams: dots.filter(function (d) { return selectionBeamActive(d) || beamActive(d); }).map(function (d) {
+            /* One entry per beamed dot, tagged by kind
+               (1.6.1): the gold selection beam reports its
+               held intensity and its steady phase; an engaged
+               dot the user has selected reports as the
+               selection beam, per the render precedence. */
+            if (selectionBeamActive(d)) {
+              return { id: d.id, kind: 'selection', color: D.SELECT_COLOR, age: d.selBeamAge, phase: d.selBeamPhase, intensity: D.BEAM_SELECT_INTENSITY };
+            }
+            return { id: d.id, kind: 'engagement', age: d.beamAge, phase: d.beamPhase, intensity: beamIntensity(d) };
           }),
         };
       },
@@ -10481,7 +10695,7 @@ async function runMark(nextState){
     };
   }
 
-  return { create: create, createCompleteness: createCompleteness, DEFAULTS: DEFAULTS, THEMES: THEMES, VERSION: '1.6.0' };
+  return { create: create, createCompleteness: createCompleteness, DEFAULTS: DEFAULTS, THEMES: THEMES, VERSION: '1.6.1' };
 });
 /* ==== END HW ORB LIBRARY ==== */
 /* ==== HW FEED LIBRARY (inlined verbatim from production/shared/hw-feed.js by production/shared/inline-feed.mjs; do not edit between the markers — edit the canonical file and re-run the tool) ==== */
