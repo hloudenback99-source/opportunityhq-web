@@ -416,6 +416,28 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
 .orbhover .oh-t{font-weight:700; font-size:13px}
 .orbhover .oh-s{color:var(--muted); font-size:12px; margin-top:2px}
 .orbhover.touch{pointer-events:auto; cursor:pointer}
+/* The selection hover card (HWOrb 1.6.0, Hayden, 2026-12-12):
+   the minimized replacement for the modal selection HUD. It
+   anchors above the tapped dot and follows it frame by frame
+   (positioned from the library's selectedPosition feed), so it
+   carries none of the popup frame: no backdrop, no scroll cap,
+   no close control. Content is the dot, the title, the state
+   pill, and the one Open Lead Profile button. */
+.orbcard{position:fixed; z-index:61; background:rgba(18,28,46,.97); border:1px solid var(--line); border-radius:12px; padding:10px 12px; box-shadow:0 12px 32px rgba(0,0,0,.5); width:230px}
+.orbcard .bigbtn{margin-top:10px; padding:9px 12px; font-size:14px}
+/* Completeness field highlight (HWOrb 1.6.0): while a
+   completeness dot's label is on display and the field is on
+   file, the matching profile box wears a gold edge with a
+   slight pulse and a few gold specks; the .rm form (reduced
+   motion) is the edge alone. Specks are one-shot CSS
+   animations spawned by the shell, capped per highlight. */
+.lprofile [data-comp-field]{position:relative}
+.lprofile .comp-hl{border-color:#ffd75e; box-shadow:0 0 0 2px rgba(255,215,94,.55), 0 0 18px rgba(255,215,94,.25); animation:compPulse 1.6s ease-in-out infinite}
+.lprofile .comp-hl.rm{animation:none}
+@keyframes compPulse{0%,100%{box-shadow:0 0 0 2px rgba(255,215,94,.45), 0 0 12px rgba(255,215,94,.18)}50%{box-shadow:0 0 0 2px rgba(255,215,94,.75), 0 0 22px rgba(255,215,94,.35)}}
+.comp-spark{position:absolute; width:5px; height:5px; border-radius:50%; background:#ffd75e; pointer-events:none; opacity:0; animation:compSpark 0.95s ease-out forwards}
+@keyframes compSpark{0%{opacity:0; transform:translate(0,0) scale(.6)}18%{opacity:.95}100%{opacity:0; transform:translate(var(--sx,0), var(--sy,-14px)) scale(1)}}
+@media (prefers-reduced-motion: reduce){ .lprofile .comp-hl{animation:none} .comp-spark{display:none} }
 .orbmini{display:block; margin:10px auto 4px}
 /* Picker clearance (defect fix, Hayden, 2026-12-10): on the
    picker screens (the gate, the plain list, a gate category
@@ -816,7 +838,7 @@ const state={
   runList:null, runItems:[], runIndex:0, runDoneCount:0, runSkipCount:0, runBusy:false, runErr:'', runMsg:'',
   notifItems:null, notifUnread:0, notifTenant:'all', notifType:'all', notifView:'active',
   floorItems:null, floorTenant:'all', floorFamily:'all', floorErr:'', floorStreamOpen:false,
-  orbFailed:false, orbLastTap:null, orbRecords:{}, orbHoverId:null, orbHoverTouch:false, homeFeedOpen:false, orbHudId:null,
+  orbFailed:false, orbLastTap:null, orbRecords:{}, orbHoverId:null, orbHoverTouch:false, homeFeedOpen:false, orbCardId:null,
   notifFrom:'choose', notifFetchedUnread:null, confirmReportId:null,
   pfeedLane:null, pfeedGroup:'working', pfeedIndex:0, pfeedView:'cards', pfeedErr:'', pfeedBusy:false, pfeedSwipeAt:0, pfeedUndo:null, pfeedExpanded:false,
   pfeedSwipe:true, pfeedSort:'recommended', pfeedAdvanced:false, pfeedStrength:'all', pfeedArea:'all', pfeedLaneFilter:'all',
@@ -5807,17 +5829,26 @@ function leadFieldRows(l){
      (a record with no date at all) omits the row instead of
      inventing one. */
   const postedRow=l.postedText!==undefined
-    ? (l.postedText?`<div class="row"><span>Posted</span><b>${esc(l.postedText)}</b></div>`:'')
-    : `<div class="row"><span>Posted</span><b>${esc(postedLabel(l))}</b></div>`;
-  return `<div class="row"><span>${esc(l.areaLabel||'County')}</span><b>${esc(l.area)}</b></div>
-        <div class="row"><span>Type</span><b>${esc(l.typeText||typeLabel(l))}</b></div>
+    ? (l.postedText?`<div class="row" data-comp-field="posted"><span>Posted</span><b>${esc(l.postedText)}</b></div>`:'')
+    : `<div class="row" data-comp-field="posted"><span>Posted</span><b>${esc(postedLabel(l))}</b></div>`;
+  /* The data-comp-field attributes (HWOrb 1.6.0) key each box
+     to the completeness catalog's field keys, so the profile
+     highlight the completeness orb asks for lands on the very
+     box that carries the field. The Contact row carries
+     'profile': platform and link routes show no raw value
+     (their label is the route), so the route row is the
+     profile field's box. Catalog fields with no box here
+     (territory industries, seat value, the demand fields)
+     simply never highlight: the label still shows. */
+  return `<div class="row" data-comp-field="area"><span>${esc(l.areaLabel||'County')}</span><b>${esc(l.area)}</b></div>
+        <div class="row" data-comp-field="type"><span>Type</span><b>${esc(l.typeText||typeLabel(l))}</b></div>
         ${l.laneLabel?`<div class="row"><span>Lane</span><b>${esc(l.laneLabel)}</b></div>`:''}
-        ${l.providerFit?`<div class="row"><span>Provider Fit</span><b>${esc(l.providerFit)}</b></div>`:''}
-        ${amt?`<div class="row"><span>Amount</span><b>${esc(amt)}</b></div>`:''}
-        <div class="row"><span>Contact</span><b>${esc(l.route)}</b></div>${contactValueRows(l)}
+        ${l.providerFit?`<div class="row" data-comp-field="providerFit"><span>Provider Fit</span><b>${esc(l.providerFit)}</b></div>`:''}
+        ${amt?`<div class="row" data-comp-field="amount"><span>Amount</span><b>${esc(amt)}</b></div>`:''}
+        <div class="row" data-comp-field="profile"><span>Contact</span><b>${esc(l.route)}</b></div>${contactValueRows(l)}
         <div class="row"><span>Status</span><b>${esc(l.statusText||statusLabel(l.status))}${l.pendingSync?' · Saving':''}</b></div>
         ${postedRow}
-        ${l.updatedAt?`<div class="row"><span>Updated</span><b>${esc(new Date(l.updatedAt).toLocaleDateString(undefined,{month:'short',day:'numeric'}))}</b></div>`:''}
+        ${l.updatedAt?`<div class="row" data-comp-field="updated"><span>Updated</span><b>${esc(new Date(l.updatedAt).toLocaleDateString(undefined,{month:'short',day:'numeric'}))}</b></div>`:''}
         ${l.nextAction?`<div class="row"><span>Next step</span><b>${esc(l.nextAction)}</b></div>`:''}`;
 }
 /* Contact values (Hayden, 2026-12-08): when a lead carries an
@@ -5829,7 +5860,7 @@ function leadFieldRows(l){
    exactly as before. */
 function contactValueRows(l){
   return (l.contacts||[]).filter(c=>(c.kind==='email'||c.kind==='phone')&&c.value)
-    .map(c=>`<div class="row"><span>${c.kind==='email'?'Email':'Phone'}</span><b>${esc(c.value)}</b></div>`).join('');
+    .map(c=>`<div class="row" data-comp-field="${c.kind}"><span>${c.kind==='email'?'Email':'Phone'}</span><b>${esc(c.value)}</b></div>`).join('');
 }
 /* One list-view row: the basic fields on the tappable row
    (title, area, type, strength word, freshness with age, amount
@@ -7046,7 +7077,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b) return;
   if(b.dataset.reveal){togglePwReveal(b); return}
   if(b.dataset.collapse!==undefined){toggleSection(b); return}
-  if(b.dataset.orbHudOpen){openOrbCard(b.dataset.orbHudOpen); return}
+  if(b.dataset.orbCardOpen){openOrbCard(b.dataset.orbCardOpen); return}
   if(b.dataset.orbOpen){openOrbRecord(b.dataset.orbOpen); return}
   if(b.dataset.orbContact){orbProfileContact(b.dataset.orbContact); return}
   if(b.dataset.orbDecide){orbProfileDecide(b.dataset.orbRec, b.dataset.orbDecide); return}
@@ -7886,6 +7917,32 @@ async function runMark(nextState){
    in and out without fading. The completeness orb is a
    static profile visual and does not pan or zoom.
 
+   The hover pass (library 1.6.0): three linked refinements.
+   (1) The field orb's selection is now read back continuously:
+   selectedPosition() returns the selected dot's current screen
+   position and radius (canvas CSS px, the same transform the
+   renderer draws with), or null when nothing live is selected,
+   so a host can anchor a small hover card to the dot and follow
+   it frame by frame instead of opening a modal. A tap on empty
+   space (a press that neither drags nor pans) now also reports
+   through options.onEmptyTap, so the host can dismiss the card
+   the way a backdrop click dismissed the old HUD. (2) The
+   completeness orb's field dots answer the pointer: hovering a
+   dot (or tapping it) briefly displays the field's label in the
+   canvas above the dot; the label holds about a second after
+   the pointer leaves, then fades. Clicking a dot pins it for
+   COMP_PIN_S seconds: the label holds, the dot wears a gold
+   ring with the selection pulse, and clicking the same dot
+   again releases the pin early; clicking another dot moves
+   it. (3) options.onHoverField(key, state) on
+   createCompleteness reports the field whose label is on
+   display (the pinned field while a pin is active, otherwise
+   the hovered/held field), with its completeness state, and
+   (null, null) when no label is displayed, so the host can
+   highlight the matching profile row for exactly the label's
+   duration. Under reduced motion labels snap on and off, the
+   pin still holds its full duration, and nothing pulses.
+
    Loading: a plain script tag sets window.HWOrb; in Node the
    same guard fills module.exports under CommonJS, and the repo's
    suites (ESM packages) evaluate the file in a vm context and
@@ -8006,6 +8063,13 @@ async function runMark(nextState){
     ZOOM_HOLD_S: 0.9,          /* indicator hold after the zoom settles, s */
     ZOOM_FADE_S: 0.35,         /* indicator fade in / out, s */
     DOUBLE_TAP_S: 0.35,        /* the double-tap window on empty space, s */
+    /* The hover pass (1.6.0): completeness label timing, the
+       pin duration, and the completeness hit radius. Identical
+       in both themes, like the zoom constants. */
+    COMP_LABEL_HOLD_S: 1.0,    /* a hovered field's label holds this long after the pointer leaves, s */
+    COMP_LABEL_FADE_S: 0.35,   /* then fades over this long, s */
+    COMP_PIN_S: 6,             /* a clicked field dot stays pinned this long, s */
+    COMP_HIT_PX: 14,           /* completeness dot hit radius, screen px */
     /* The canonical HW state palette for this theme. A caller's
        state definitions override per state; a state that omits
        its color (or alpha) inherits the theme's entry here. */
@@ -8295,6 +8359,7 @@ async function runMark(nextState){
     var onHover = typeof opts.onHover === 'function' ? opts.onHover : null;
     var onExpand = typeof opts.onExpand === 'function' ? opts.onExpand : null;
     var onCollapse = typeof opts.onCollapse === 'function' ? opts.onCollapse : null;
+    var onEmptyTap = typeof opts.onEmptyTap === 'function' ? opts.onEmptyTap : null;
 
     /* ---- Instance state ---- */
     var destroyed = false;
@@ -8724,10 +8789,11 @@ async function runMark(nextState){
     }
 
     /* The user's selection (1.4.0): the host marks the dot the
-       user selected (its quick-summary HUD is open) and clears
-       the mark when the HUD closes. The dot never moves for
-       selection: it emanates gold particles while marked. An
-       id naming no live dot clears the mark instead. */
+       user selected (its hover card is open, 1.6.0; the modal
+       HUD before that) and clears the mark when the card
+       closes. The dot never moves for selection: it emanates
+       gold particles while marked. An id naming no live dot
+       clears the mark instead. */
     function setSelected(id) {
       if (destroyed) return false;
       if (id == null) { selectedId = null; return true; }
@@ -8735,6 +8801,22 @@ async function runMark(nextState){
       if (!dotsById[key] || dotsById[key].leaving) { selectedId = null; return false; }
       selectedId = key;
       return true;
+    }
+
+    /* The selected dot's screen position (1.6.0): where the
+       dot is drawn right now, in canvas CSS px, with its drawn
+       radius scaled to screen px. The host polls this each
+       frame to anchor the selection hover card to the dot as
+       it drifts, migrates, docks, or rides a pan/zoom. Null
+       when nothing is selected, the dot is gone or leaving,
+       or the nested model is up (the card belongs to the
+       field). */
+    function selectedPosition() {
+      if (destroyed || mode !== 'field' || selectedId === null) return null;
+      var d = dotsById[selectedId];
+      if (!d || d.leaving) return null;
+      var sp = fieldToScreen(d.renderPos);
+      return { id: d.id, x: sp.x, y: sp.y, radius: dotRender(d).radius * view.scale };
     }
 
     /* ---- Pointer machine ---- */
@@ -8897,6 +8979,17 @@ async function runMark(nextState){
       if (panPress && kind === panPress.kind) {
         var pp = panPress;
         panPress = null;
+        /* An unmoved press released inside the tap slop is a
+           tap on empty space (1.6.0): the host hears it through
+           onEmptyTap (either kind) so it can dismiss the
+           selection hover card. A canceled pan and a pan that
+           actually moved never count as taps. */
+        if (!canceled && !pp.moved) {
+          var edx = pos.x - pp.sx0, edy = pos.y - pp.sy0;
+          if (Math.sqrt(edx * edx + edy * edy) <= tapSlopPx && onEmptyTap) {
+            onEmptyTap({ kind: kind, x: pos.x, y: pos.y });
+          }
+        }
         /* A touch tap on empty space: the second one inside
            the double-tap window glides the view home. A
            canceled pan (the browser took the gesture) and a
@@ -9840,6 +9933,7 @@ async function runMark(nextState){
       expandRecord: expandRecord,
       collapseRecord: collapseRecord,
       setSelected: setSelected,
+      selectedPosition: selectedPosition,
       resize: resize,
       setPaused: setPaused,
       stats: function () {
@@ -9892,7 +9986,11 @@ async function runMark(nextState){
      territories differ only in the catalog the caller builds.
      Placement is deterministic from the group and field keys.
      It paints no backdrop (the host card owns the ground) and
-     holds no data beyond the groups it was given. */
+     holds no data beyond the groups it was given. Since 1.6.0
+     its dots also answer the pointer: hover shows the field's
+     label briefly, a click pins label, gold ring, and the
+     onHoverField report for COMP_PIN_S seconds (see the
+     factory header). */
   function createCompleteness(canvas, options) {
     if (!canvas || typeof canvas.getContext !== 'function') {
       throw new Error('HWOrb.createCompleteness: a canvas element is required');
@@ -9936,11 +10034,33 @@ async function runMark(nextState){
     var missingRGB = parseColor(D.MISSING_COLOR) || fallbackRGB;
     var unavailableRGB = parseColor(D.UNAVAILABLE_COLOR) || fallbackRGB;
 
+    /* The hover pass (1.6.0): the host hears which field's
+       label is on display so it can highlight the matching
+       profile row for the label's duration. */
+    var onHoverField = typeof opts.onHoverField === 'function' ? opts.onHoverField : null;
+
     var destroyed = false;
     var groups = [];
     var counts = { fields: 0, have: 0, missing: 0, unavailable: 0 };
     var particles = [];
     var time = 0;
+    /* Hover, label, and pin state (1.6.0). hoverF is the field
+       under the pointer (mouse only; touch has no hover).
+       labelF is the field whose label the hover path is
+       displaying: it follows hoverF, then holds for
+       COMP_LABEL_HOLD_S after the pointer leaves and fades
+       over COMP_LABEL_FADE_S. pinF is the clicked field: its
+       label, gold ring, and callback hold for COMP_PIN_S
+       seconds or until it is clicked again. cbKey/cbState are
+       the last values reported through onHoverField: the
+       reported field is the pinned field while a pin is
+       active, otherwise labelF, so a hover never steals a
+       pin's highlight. */
+    var hoverF = null;
+    var labelF = null, labelAlpha = 0, labelHold = 0;
+    var pinF = null, pinT = 0;
+    var cbKey = null, cbState = null;
+    var pressC = null;         /* {x, y, field} the live press, for tap detection */
     var cssW = 0, cssH = 0, dpr = 1;
     var sprites = {};
     var softSprites = {};
@@ -10015,6 +10135,11 @@ async function runMark(nextState){
     function setData(data) {
       if (destroyed || !data) return;
       buildGroups(Array.isArray(data.groups) ? data.groups : []);
+      /* A new catalog replaces the field objects wholesale:
+         any hover, label, or pin pointed at the old ones. */
+      hoverF = null; labelF = null; labelAlpha = 0; labelHold = 0;
+      pinF = null; pinT = 0; pressC = null;
+      emitHoverField();
       render();
     }
 
@@ -10032,8 +10157,114 @@ async function runMark(nextState){
         size: 3 + Math.random() * 3.5,
       });
     }
+
+    /* ---- Hover labels and the pin (1.6.0) ----
+       The completeness dots answer the pointer. Hover (mouse
+       only) displays the field's label; a click or tap toggles
+       the pin. The reported field (onHoverField) is the field
+       whose highlight the host should show: the pinned field
+       while a pin is active, otherwise the label field, so
+       hovers during a pin show their labels without stealing
+       the pinned highlight. */
+    function compEventPoint(e) {
+      var rect = canvas.getBoundingClientRect ? canvas.getBoundingClientRect() : { left: 0, top: 0 };
+      return { x: (e.clientX || 0) - rect.left, y: (e.clientY || 0) - rect.top };
+    }
+    function fieldAt(pos) {
+      var best = null, bestDist = D.COMP_HIT_PX;
+      for (var i = 0; i < groups.length; i++) {
+        var fs = groups[i].fields;
+        for (var j = 0; j < fs.length; j++) {
+          var f = fs[j];
+          var dx = pos.x - f.px, dy = pos.y - f.py;
+          var dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist <= bestDist) { bestDist = dist; best = f; }
+        }
+      }
+      return best;
+    }
+    function emitHoverField() {
+      var eff = pinF || labelF;
+      var key = eff ? eff.key : null;
+      var st = eff ? eff.state : null;
+      if (key === cbKey && st === cbState) return;
+      cbKey = key; cbState = st;
+      if (onHoverField) onHoverField(key, st);
+    }
+    function onCompPointerMove(e) {
+      if (destroyed) return;
+      if (e.pointerType && e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+      hoverF = fieldAt(compEventPoint(e));
+    }
+    function onCompPointerDown(e) {
+      if (destroyed) return;
+      var pos = compEventPoint(e);
+      pressC = { x: pos.x, y: pos.y, field: fieldAt(pos) };
+    }
+    function onCompPointerUp(e) {
+      if (destroyed) return;
+      var pc = pressC; pressC = null;
+      if (!pc || !pc.field) return;
+      var pos = compEventPoint(e);
+      var dx = pos.x - pc.x, dy = pos.y - pc.y;
+      if (Math.sqrt(dx * dx + dy * dy) > D.TAP_SLOP_PX) return;
+      if (fieldAt(pos) !== pc.field) return;
+      /* The tap toggles the pin: the same dot releases it
+         early, a different dot takes it over with a fresh
+         COMP_PIN_S on the clock. */
+      if (pinF === pc.field) { pinF = null; pinT = 0; }
+      else { pinF = pc.field; pinT = D.COMP_PIN_S; }
+      emitHoverField();
+      render();
+    }
+    function onCompPointerLeave() {
+      hoverF = null;
+      pressC = null;
+    }
+    function updateLabels(dt) {
+      /* The pin runs on library time. When it expires, the
+         label, the dot's gold treatment, and the reported
+         field all release together (emitHoverField below
+         re-reads pinF). */
+      if (pinF) {
+        pinT -= dt;
+        if (pinT <= 0) { pinF = null; pinT = 0; }
+      }
+      if (hoverF) {
+        labelF = hoverF;
+        labelHold = D.COMP_LABEL_HOLD_S;
+        labelAlpha = reduced ? 1 : Math.min(1, labelAlpha + dt / D.COMP_LABEL_FADE_S);
+      } else if (labelF) {
+        if (reduced) { labelF = null; labelAlpha = 0; }
+        else if (labelHold > 0) {
+          labelHold -= dt;
+          labelAlpha = Math.min(1, labelAlpha + dt / D.COMP_LABEL_FADE_S);
+        } else {
+          labelAlpha -= dt / D.COMP_LABEL_FADE_S;
+          if (labelAlpha <= 0) { labelAlpha = 0; labelF = null; }
+        }
+      }
+      emitHoverField();
+    }
+    function drawFieldLabel(f, alpha) {
+      if (!f.label) return;
+      ctx.save();
+      ctx.globalAlpha = clamp(alpha * ctx.globalAlpha, 0, 1);
+      ctx.font = '600 11px system-ui, -apple-system, "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      var tw = 24;
+      try { if (typeof ctx.measureText === 'function') tw = Math.max(tw, ctx.measureText(f.label).width); } catch (e) { /* the estimate stands */ }
+      var rad = clamp(f.size * 1.05, 2.6, 4.6);
+      var x = clamp(f.px, tw / 2 + 4, Math.max(tw / 2 + 4, cssW - tw / 2 - 4));
+      var y = f.py - rad - 7;
+      if (y < 12) y = f.py + rad + 14; /* a dot near the top edge labels below instead */
+      ctx.fillStyle = D.LABEL_COLOR;
+      ctx.fillText(f.label, x, y);
+      ctx.restore();
+    }
     function update(dt) {
       time += dt;
+      updateLabels(dt);
       for (var i = 0; i < groups.length; i++) {
         var g = groups[i];
         for (var j = 0; j < g.fields.length; j++) {
@@ -10122,6 +10353,25 @@ async function runMark(nextState){
         }
         ctx.restore();
       }
+      /* The pinned dot's gold treatment (1.6.0): a gold ring
+         with the selection pulse idiom, held for exactly the
+         pin's duration. Reduced motion holds a steady ring:
+         no pulse. */
+      if (pinF) {
+        var prad = clamp(pinF.size * 1.05, 2.6, 4.6);
+        var pulse = reduced ? 0.9 : 0.62 + 0.28 * Math.sin(time * 3.2);
+        blit(glowSprite(goldRGB), pinF.px, pinF.py, prad * D.GLOW_DIAMETER * 0.8, 0.30 * pulse);
+        ctx.beginPath();
+        ctx.arc(pinF.px, pinF.py, prad + 3, 0, TAU);
+        ctx.strokeStyle = rgba(goldRGB, clamp(pulse, 0, 1));
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
+      /* Field labels (1.6.0): the pinned field's label at full
+         strength, the hover path's label at its fade alpha.
+         Paint only: no permanent text rides the orb. */
+      if (pinF) drawFieldLabel(pinF, 1);
+      if (labelF && labelF !== pinF && labelAlpha > 0.003) drawFieldLabel(labelF, labelAlpha);
     }
 
     function effectivelyPaused() { return manualPaused || autoPaused; }
@@ -10188,6 +10438,11 @@ async function runMark(nextState){
       docRef.addEventListener('visibilitychange', onVis);
     }
 
+    canvas.addEventListener('pointermove', onCompPointerMove);
+    canvas.addEventListener('pointerdown', onCompPointerDown);
+    canvas.addEventListener('pointerup', onCompPointerUp);
+    canvas.addEventListener('pointerleave', onCompPointerLeave);
+
     buildGroups(Array.isArray(opts.groups) ? opts.groups : []);
     resize();
     kick();
@@ -10203,12 +10458,21 @@ async function runMark(nextState){
           particles: particles.length,
           paused: effectivelyPaused(),
           reducedMotion: reduced,
+          hover: hoverF ? hoverF.key : null,
+          label: labelF ? labelF.key : null,
+          labelAlpha: labelAlpha,
+          pinned: pinF ? pinF.key : null,
+          pinRemaining: pinF ? Math.max(0, pinT) : 0,
         };
       },
       destroy: function () {
         destroyed = true;
         if (rafId != null && cafFn) cafFn(rafId);
         rafId = null; running = false;
+        canvas.removeEventListener('pointermove', onCompPointerMove);
+        canvas.removeEventListener('pointerdown', onCompPointerDown);
+        canvas.removeEventListener('pointerup', onCompPointerUp);
+        canvas.removeEventListener('pointerleave', onCompPointerLeave);
         if (io) { try { io.disconnect(); } catch (e) {} io = null; }
         if (docRef && onVis && typeof docRef.removeEventListener === 'function') {
           docRef.removeEventListener('visibilitychange', onVis);
@@ -10217,7 +10481,7 @@ async function runMark(nextState){
     };
   }
 
-  return { create: create, createCompleteness: createCompleteness, DEFAULTS: DEFAULTS, THEMES: THEMES, VERSION: '1.5.1' };
+  return { create: create, createCompleteness: createCompleteness, DEFAULTS: DEFAULTS, THEMES: THEMES, VERSION: '1.6.0' };
 });
 /* ==== END HW ORB LIBRARY ==== */
 /* ==== HW FEED LIBRARY (inlined verbatim from production/shared/hw-feed.js by production/shared/inline-feed.mjs; do not edit between the markers — edit the canonical file and re-run the tool) ==== */
@@ -10937,6 +11201,7 @@ function destroyOrb(){
 function stopOrb(){
   if(orbTimer){ clearInterval(orbTimer); orbTimer=null; }
   hideOrbHover();
+  clearOrbSelection();
   destroyOrb();
 }
 /* The orb's two surfaces (Build B, 2026-12-12): the Floor Feed
@@ -11000,7 +11265,13 @@ function mountOrb(){
         try{ console.debug('Floor Feed orb: dot tapped', state.orbLastTap); }catch(_){ }
         handleOrbTap({id, kind:info&&info.kind?info.kind:'mouse', x:info?info.x:0, y:info?info.y:0});
       },
+      onEmptyTap:()=>{
+        /* A tap on empty space dismisses the hover card
+           (HWOrb 1.6.0); with no card open it is a no-op. */
+        if(state.orbCardId) clearOrbSelection();
+      },
       onHover:(id,point)=>{
+        if(state.orbCardId) return; /* the hover card owns the selection; the quick look stands down */
         if(id) showOrbHover(id, point?point.x:0, point?point.y:0, false);
         else hideOrbHover();
       },
@@ -11122,6 +11393,7 @@ function floorDashHtml(tenantOpts, familyOpts){
   return `<div class="orbdash">
     <div id="orbStage">${stage}</div>
     <div id="orbHoverRoot"></div>
+    <div id="orbCardRoot"></div>
     <div class="orbdash-top">
       <h1 class="orbdash-title">Floor Feed</h1>
       <select class="field notifselect" id="floorTenantSel" aria-label="Tenant filter">${tenantOpts}</select>
@@ -11184,6 +11456,7 @@ function homeOrbHtml(v, tag){
   return `<div class="orbdash homeorb">
     <div id="orbStage">${stage}</div>
     <div id="orbHoverRoot"></div>
+    <div id="orbCardRoot"></div>
     <button class="orbtab" id="homeFeedTab" aria-expanded="${open?'true':'false'}" aria-controls="homeFeedPanel">Feed</button>
     <div class="orbstream${open?' open':''}" id="homeFeedPanel" aria-hidden="${open?'false':'true'}">
       <div class="orbstream-head">
@@ -11223,71 +11496,97 @@ function setHomeFeedOpen(open){
   if(orbInst) orbInst.resize();
 }
 /* ---- Orb interaction (Hayden's interaction spec, 2026-12-10;
-   selection two-step added 2026-12-12, HWOrb 1.4.0) ----
+   selection two-step added 2026-12-12, HWOrb 1.4.0; the
+   hover card replaced the modal HUD 2026-12-12, HWOrb 1.6.0) ----
    Selection and hover live here in the shell, never in the
    renderer: the library reports taps and hovers through its
    callbacks and the shell renders against the records loadOrbData
    already fetched (state.orbRecords), so no extra read happens
-   for a tap. A tap on a dot opens the selection HUD (the quick
-   summary with the one Open Lead Profile button, below); the
-   full Lead Profile opens from the HUD, from list rows, and
-   from the home feed rows, never directly from a dot. Hover
-   (mouse only) remains the quick look. The hover popup is
-   written straight into #orbHoverRoot, never through render():
-   a render would rebuild the panel and destroy the renderer's
-   state. The Lead Profile's top visual is the library's
-   completeness orb (createCompleteness), mounted by
-   mountCompletenessOrbs; the library's expandRecord remains
-   the library-level nested behavior other surfaces consume. */
+   for a tap. A tap on a dot opens the selection hover card
+   (below); the full Lead Profile opens from the card, from
+   list rows, and from the home feed rows, never directly from
+   a dot. Hover (mouse only) remains the quick look. The hover
+   popup and the card are written straight into #orbHoverRoot
+   and #orbCardRoot, never through render(): a render would
+   rebuild the panel and destroy the renderer's state. The
+   Lead Profile's top visual is the library's completeness orb
+   (createCompleteness), mounted by mountCompletenessOrbs; the
+   library's expandRecord remains the library-level nested
+   behavior other surfaces consume. */
 const ORB_STATE_COLORS={staged:'#6fa8bf', approved:'#5da87c', contacted:'#bfa26e', replied:'#9a86c4', booked:'#dfe6f2', archived:'#8b98a8'};
 function orbRecord(id){ return (state.orbRecords||{})[id]||null; }
 function handleOrbTap(d){
   const id=d.id||null; if(!id||!orbRecord(id)) return;
   hideOrbHover();
-  openOrbHud(id);
+  openOrbHoverCard(id);
 }
-/* The selection HUD (HWOrb 1.4.0, Hayden, 2026-12-12): a tap
-   on an orb dot no longer flies anywhere or opens the full
-   profile directly. The dot stays in place, the library marks
-   it selected (gold particles: the user's hand), and this
-   heads-up pop-up shows the quick summary with ONE action:
-   open the full Lead Profile. Esc, the backdrop, and the
-   close buttons all dismiss through closePopup, which clears
-   the library's selection mark. List rows everywhere keep
-   opening the Lead Profile directly; only orb dots take the
-   two-step. */
-function openOrbHud(id){
+/* The selection hover card (HWOrb 1.6.0, Hayden, 2026-12-12):
+   the minimized replacement for the 1.4.0 modal HUD. A tap on
+   an orb dot keeps the dot in place, the library marks it
+   selected (gold particles: the user's hand), and this small
+   card hovers just above the dot: the state-colored dot and
+   title, the state pill, and ONE action, Open Lead Profile.
+   The quick-facts rows the HUD carried are gone; that detail
+   lives in the full profile. The card is not a modal: no
+   backdrop, and the field stays live behind it. It follows
+   the dot frame by frame off the library's selectedPosition
+   feed (drift, migration, engagement dock, pan, and zoom all
+   move dots), flips below the dot when the dot rides too
+   close to the viewport top, and clamps inside the viewport.
+   Tapping another dot moves the card to that dot; a tap on
+   empty space (the library's onEmptyTap) or Esc dismisses it,
+   and every dismissal runs through clearOrbSelection, which
+   also clears the library's selection mark. List rows
+   everywhere keep opening the Lead Profile directly; only
+   orb dots take the two-step. */
+let orbCardRaf=null;
+function openOrbHoverCard(id){
   const rec=orbRecord(id); if(!rec) return;
   hideOrbHover();
-  state.orbHudId=id;
+  state.orbCardId=id;
   if(orbInst&&orbInst.setSelected) orbInst.setSelected(id);
-  const l=rec.lead||rec;
   const col=ORB_STATE_COLORS[rec.state]||'#8b98a8';
-  const amt=amountText(l.amount);
-  const rows=[
-    `<div class="row"><span>Status</span><b>${esc(statusLabel(l.status))}</b></div>`,
-    rec.area?`<div class="row"><span>Area</span><b>${esc(rec.area)}</b></div>`:'',
-    rec.type?`<div class="row"><span>Type</span><b>${esc(typeLabel(l))}</b></div>`:'',
-    amt?`<div class="row"><span>Amount</span><b>${esc(amt)}</b></div>`:'',
-    l.intent?`<div class="row"><span>Intent</span><b>${esc(l.intent)}</b></div>`:'',
-  ].join('');
-  $('popupRoot').innerHTML=`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Lead summary">
-    <button class="xbtn" id="popupX" aria-label="Close">✕</button>
+  const root=$('orbCardRoot'); if(!root) return;
+  root.innerHTML=`<div class="orbcard" role="group" aria-label="Lead summary">
     <div class="lp-head"><span class="lp-dot" style="background:${col}"></span><span class="lp-title">${esc(rec.title||'Lead')}</span></div>
     <div class="fpills"><span class="fpill on" style="border-color:${col}; color:${col}">${esc(rec.state)}</span></div>
-    <div class="rows" style="margin-top:12px">${rows}</div>
-    <div class="stack" style="margin-top:14px">
-      <button class="bigbtn primary" data-orb-hud-open="${esc(id)}">Open Lead Profile</button>
-    </div>
-    <button class="bigbtn" id="popupBack" style="margin-top:10px">← Back</button>
-    <div class="toast" id="toast"></div></div></div>`;
+    <button class="bigbtn primary" data-orb-card-open="${esc(id)}">Open Lead Profile</button>
+  </div>`;
+  positionOrbCard();
+  if(orbCardRaf===null) orbCardRaf=requestAnimationFrame(orbCardFollow);
 }
-/* Clearing the selection is part of closing a popup: the HUD
-   is the only popup the selection belongs to, and every
-   dismissal path (Esc, backdrop, ✕, Back) runs through
-   closePopup. */
+function positionOrbCard(){
+  const root=$('orbCardRoot'); const frame=$('orbCanvas');
+  const card=root&&root.firstElementChild;
+  if(!card||!frame||!orbInst||!orbInst.selectedPosition) return false;
+  const p=orbInst.selectedPosition();
+  if(!p) return false;
+  const r=frame.getBoundingClientRect();
+  const cw=card.offsetWidth, ch=card.offsetHeight, gap=10;
+  let x=r.left+p.x-cw/2;
+  let y=r.top+p.y-p.radius-gap-ch;
+  if(y<8) y=r.top+p.y+p.radius+gap; /* too close to the top: the card flips below the dot */
+  x=Math.max(8, Math.min(x, window.innerWidth-cw-8));
+  y=Math.max(8, Math.min(y, window.innerHeight-ch-8));
+  card.style.left=Math.round(x)+'px';
+  card.style.top=Math.round(y)+'px';
+  return true;
+}
+function orbCardFollow(){
+  orbCardRaf=null;
+  if(!state.orbCardId) return;
+  if(!positionOrbCard()){ clearOrbSelection(); return; }
+  orbCardRaf=requestAnimationFrame(orbCardFollow);
+}
+/* Clearing the selection closes the hover card wherever it is
+   dismissed from (Esc, an empty-space tap, the card's own
+   button on its way to the Lead Profile, a popup closing over
+   it, the orb surface going away) and clears the library's
+   selection mark. */
 function clearOrbSelection(){
-  state.orbHudId=null;
+  state.orbCardId=null;
+  if(orbCardRaf!==null){ cancelAnimationFrame(orbCardRaf); orbCardRaf=null; }
+  const root=$('orbCardRoot'); if(root) root.innerHTML='';
   if(orbInst&&orbInst.setSelected) orbInst.setSelected(null);
 }
 function showOrbHover(id, x, y, touch){
@@ -11391,9 +11690,59 @@ function mountCompletenessOrbs(){
     const groups=compRegistry[cv.dataset.comp];
     if(!groups) return;
     live.add(cv.dataset.comp);
-    try{ compInstances.push(window.HWOrb.createCompleteness(cv,{groups, coreColor:cv.dataset.compColor||undefined})); }catch(_){ }
+    try{ compInstances.push(window.HWOrb.createCompleteness(cv,{groups, coreColor:cv.dataset.compColor||undefined,
+      onHoverField:(key,st)=>compFieldHighlight(cv, key, st)})); }catch(_){ }
   });
   for(const k of Object.keys(compRegistry)){ if(!live.has(k)) delete compRegistry[k]; }
+}
+/* The completeness highlight (HWOrb 1.6.0, Hayden, 2026-12-12):
+   while a completeness dot's label is on display, the library
+   reports the field through onHoverField; when the field is on
+   file ('have'), the matching box in the same profile (the
+   data-comp-field element leadFieldRows and leadProfileHtml
+   stamp with the catalog's own keys: both render from the one
+   completenessGroups catalog, so the keys align by
+   construction) wears the gold edge for exactly the label's
+   duration: the library fires (null, null) when the label
+   releases, and the edge comes off with it. 'missing' and
+   'unavailable' fields label only, never highlight. Reduced
+   motion keeps the edge and drops the pulse and the specks. */
+function compFieldHighlight(cv, key, st){
+  const prof=cv.closest('.lprofile');
+  if(!prof) return;
+  prof.querySelectorAll('.comp-hl').forEach(el=>{ el.classList.remove('comp-hl','rm'); clearCompSparks(el); });
+  if(!key||st!=='have') return;
+  const box=prof.querySelector(`[data-comp-field="${key}"]`);
+  if(!box) return; /* a carried field with no box on this profile: the label alone */
+  const rm=REDUCED_MOTION();
+  box.classList.add('comp-hl'); if(rm) box.classList.add('rm');
+  if(!rm) spawnCompSparks(box);
+}
+function clearCompSparks(box){
+  if(box._compSparkTimer){ clearTimeout(box._compSparkTimer); box._compSparkTimer=null; }
+  box.querySelectorAll('.comp-spark').forEach(s=>s.remove());
+}
+function spawnCompSparks(box){
+  clearCompSparks(box);
+  const burst=(n)=>{
+    if(!box.isConnected||!box.classList.contains('comp-hl')) return;
+    for(let i=0;i<n;i++){
+      const s=document.createElement('span');
+      s.className='comp-spark';
+      const edge=Math.random();
+      s.style.left=(edge<0.5?Math.random()*100:(Math.random()<0.5?0:100))+'%';
+      s.style.top=(edge<0.5?(Math.random()<0.5?0:100):Math.random()*100)+'%';
+      s.style.setProperty('--sx',Math.round((Math.random()*36-18))+'px');
+      s.style.setProperty('--sy',Math.round((Math.random()*-22-4))+'px');
+      s.addEventListener('animationend',()=>s.remove());
+      box.appendChild(s);
+    }
+  };
+  burst(7);
+  /* One smaller second burst while a long highlight (the 6 s
+     pin) is still on; the chain stops itself when the edge
+     comes off, so specks stay capped and cheap. */
+  box._compSparkTimer=setTimeout(()=>{ box._compSparkTimer=null; burst(4); },1800);
 }
 /* The Lead Profile (Build B, Hayden, 2026-12-12): the one
    profile form of a lead, the raw display of the record shaped
@@ -11440,9 +11789,9 @@ function leadProfileHtml(l, ctx={}){
     <p class="muted" style="margin:2px 0 10px; text-align:center">Gold: on file · Grey: not yet collected · Faded red: not carried for this record</p>
     <div class="lp-head"><span class="lp-dot" style="background:${col}"></span><span class="lp-title">${esc(l.title||'Lead')}</span></div>
     ${ctx.tenantName?`<p class="muted" style="margin:4px 0 0">${esc(ctx.tenantName)}${l.area?' · '+esc(l.area):''}</p>`:''}
-    <div class="fpills"><span class="fpill on" style="border-color:${col}; color:${col}">${esc(l.statusText||statusLabel(l.status))}</span>${sw?`<span class="fpill on">${esc(sw)}</span>`:''}${hot?'<span class="fpill on">Hot</span>':''}</div>
+    <div class="fpills"><span class="fpill on" style="border-color:${col}; color:${col}">${esc(l.statusText||statusLabel(l.status))}</span>${sw?`<span class="fpill on" data-comp-field="strength">${esc(sw)}</span>`:''}${hot?'<span class="fpill on">Hot</span>':''}</div>
     <div class="rows" style="margin-top:12px">${leadFieldRows(l)}</div>
-    ${l.intent?`<p style="margin:10px 0 0">${esc(l.intent)}</p>`:''}
+    ${l.intent?`<p data-comp-field="intent" style="margin:10px 0 0">${esc(l.intent)}</p>`:''}
     ${latest?`<p style="margin:10px 0 0">${esc(latest.summary||latest.type||'')}</p><p class="muted" style="margin:4px 0 0">${esc(latest.actorLabel||'')} · ${esc(relTime(latest.at))}</p>`:''}
   </div>`;
 }
@@ -11877,6 +12226,7 @@ document.addEventListener('click',e=>{ if(e.target.id==='overlay') closePopup();
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&state.undoOpen){closeUndoPanel(); return}
   if(e.key==='Escape'&&state.appStatusOpen){closeAppStatus(); return}
+  if(e.key==='Escape'&&state.orbCardId){clearOrbSelection(); return}
   if(e.key==='Escape'&&$('popupRoot').innerHTML){closePopup(); return}
   /* Feed arrow keys (desktops): same four actions as swipe and tap.
      Only on the feed screen in swipe mode, never while a popup is
