@@ -439,6 +439,31 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
 @keyframes compSpark{0%{opacity:0; transform:translate(0,0) scale(.6)}18%{opacity:.95}100%{opacity:0; transform:translate(var(--sx,0), var(--sy,-14px)) scale(1)}}
 @media (prefers-reduced-motion: reduce){ .lprofile .comp-hl{animation:none} .comp-spark{display:none} }
 .orbmini{display:block; margin:10px auto 4px}
+/* The Orb Intro widget (Hayden, 2026-12-12; brief
+   ORB-INTRO-BRIEF): a small pill at the top left of every orb
+   view, collapsed to its "?" mark; on hover (and keyboard
+   focus) it expands to read "What am I looking at?", and a
+   click or tap opens the explainer popup. On the orb surfaces
+   it docks at the field's top-left corner, above the field;
+   in the demo home it rides in flow at the panel's head. The
+   expansion is pure CSS, so touch needs no hover handling:
+   a tap is a click and opens the popup directly. */
+.orbintro{
+  display:inline-flex; align-items:center; padding:0; cursor:pointer;
+  background:rgba(12,22,38,.88); color:var(--ink);
+  border:1px solid var(--line); border-radius:999px;
+  font-size:15px; font-weight:700; box-shadow:0 10px 26px rgba(0,0,0,.4);
+}
+.orbintro .oi-q{display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; flex:none}
+.orbintro .oi-label{max-width:0; opacity:0; overflow:hidden; white-space:nowrap; transition:max-width .28s ease, opacity .2s ease, padding-right .28s ease}
+.orbintro:hover .oi-label,.orbintro:focus-visible .oi-label{max-width:230px; opacity:1; padding-right:14px}
+.orbdash>.orbintro{position:absolute; top:12px; left:12px; z-index:8}
+@media (prefers-reduced-motion: reduce){ .orbintro .oi-label{transition:none} }
+/* The explainer popup's section heads ride the popup's own
+   rhythm, tighter than the screen section heads. */
+.popup .oi-sect{font-size:17px; margin:20px 0 8px; text-align:left}
+.popup .oi-list{margin:0; padding-left:20px; text-align:left}
+.popup .oi-list li{margin:0 0 7px; line-height:1.45}
 /* Picker clearance (defect fix, Hayden, 2026-12-10): on the
    picker screens (the gate, the plain list, a gate category
    list) the trailing controls are full-width buttons (the Floor
@@ -478,7 +503,7 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
 .orbdash #orbStage{position:absolute; inset:0}
 .orbdash .orbcanvas{position:absolute; inset:0; width:100%; height:100%; border-radius:0}
 .orbdash .err{margin:16px}
-.orbdash-top{position:absolute; top:12px; left:12px; right:12px; z-index:6; display:flex; align-items:center; gap:8px; pointer-events:none}
+.orbdash-top{position:absolute; top:12px; left:60px; right:12px; z-index:6; display:flex; align-items:center; gap:8px; pointer-events:none}
 .orbdash-top>*{pointer-events:auto}
 .orbdash-title{margin:0 auto 0 4px; font-size:19px; font-weight:760; letter-spacing:-.3px; text-shadow:0 1px 10px rgba(0,0,0,.7)}
 .orbdash-top select.field{background:rgba(12,22,38,.88)}
@@ -496,6 +521,17 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
   font-size:14px; font-weight:700; letter-spacing:.8px; cursor:pointer;
   box-shadow:0 10px 26px rgba(0,0,0,.4);
 }
+/* The Feed tab live dot (Hayden, 2026-12-12): a small dot
+   before the tab's word, carrying the surface feed's real
+   state. Live (the feed loaded and its refresh is healthy)
+   is red and pulses slowly; loading, failed, or stale is a
+   steady amber. The color and pulse are set from the feed
+   state the shell tracks (feedLive), never decorated.
+   Reduced motion: no pulse, steady colors. */
+.feeddot{display:inline-block; width:8px; height:8px; border-radius:50%; background:#dfa63e; margin-inline-end:7px}
+.feeddot.live{background:#e5484d; animation:feedpulse 2.2s ease-in-out infinite}
+@keyframes feedpulse{0%,100%{opacity:1}50%{opacity:.3}}
+@media (prefers-reduced-motion: reduce){ .feeddot.live{animation:none} }
 .orbstream{
   position:absolute; left:0; top:0; bottom:0; z-index:7; width:min(400px,86%);
   display:flex; flex-direction:column;
@@ -853,6 +889,7 @@ const state={
   engineFor:undefined,
   appStatus:null, appStatusOpen:false,
   hwFeedState:null, hwAchievements:null, hwSettingsFor:null, hwSettingsDone:false,
+  orbView:'orb', orbViewFor:null, feedOk:false, feedAt:0,
   demoMode:false, demoNotifs:null,
   loginErr:'', createMsg:'', ticketId:null, busy:false, fatalErr:''
 };
@@ -991,6 +1028,7 @@ async function bootstrap(){
     const me=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/me');
     state.user=me.email;
     state.tenants=me.tenants||[];
+    loadOrbViewPref();
     DATA={};
     state.busy=false;
     if(!state.tenants.length){ state.loginErr='Your account is ready. HaydenWorks still needs to attach your HQ.'; go('login'); return; }
@@ -1014,6 +1052,7 @@ async function selectTenant(slug){
     await loadTenantData(slug);
     state.lists=null; state.listsTenant=null;
     await loadLists();
+    await loadOrbViewPref();
     state.engineFor=undefined; state.homeFeedOpen=false;
     refreshBell();
     go('home');
@@ -1512,6 +1551,7 @@ async function loadHwfeedSettings(){
   try{
     const feed=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/hwfeed');
     state.hwFeedState=feed.state||null;
+    if(feed.state) state.orbView=feed.state.orbView==='legacy'?'legacy':'orb';
   }catch(e){ state.hwFeedState=null; }
   try{
     const ach=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/hwfeed/achievements');
@@ -1555,6 +1595,168 @@ function hwfeedSettingsHtml(){
   <div class="rows">${toggle}</div>
   <h2 class="sect">Your achievements</h2>
   ${achHtml}`;
+}
+/* ---- Orb Intro widget + Legacy view (Hayden, 2026-12-12;
+   brief ORB-INTRO-BRIEF) ----
+   A temporary explainer for the Orb View rollout. The widget
+   sits at the top left of every orb view (the Floor Feed and
+   the OpportunityHQ homes): collapsed to a "?" mark, expanding
+   on hover to "What am I looking at?", opening the explainer
+   popup on click or tap. The popup explains the orb, carries
+   a feedback spot that posts through the existing app-reports
+   path, and offers the Orb View off switch. The preference is
+   the person-state field orb_view ('orb' | 'legacy', unset
+   reads 'orb') on the hwfeed state contract (migration 044):
+   GET /api/hwfeed returns it as state.orbView and POST
+   /api/hwfeed/state accepts { orb_view }. No second store.
+   In legacy, the orb surfaces render the classic layouts (the
+   pre-orb home console and the Floor Feed stream as a plain
+   panel list) and the widget does not appear; the only way
+   back is the Orb View control on the Profile screen, beside
+   the HWFeed settings block. In the demo the widget shows on
+   the demo home with the explainer, but its feedback and its
+   switch are inert (Standard 7: no live writes from demo). */
+/* The stored preference, loaded once per signed-in user from
+   the same hwfeed read the settings block uses. The default
+   posture is the contract's own: unset reads 'orb', and a
+   failed read leaves the default standing. Fired from
+   bootstrap and awaited inside selectTenant, so the first
+   home render already honors a stored 'legacy'. Never called
+   from inside a render. */
+async function loadOrbViewPref(){
+  if(state.demoMode||!ACCESS_TOKEN||!state.user) return;
+  if(state.orbViewFor===state.user) return;
+  state.orbViewFor=state.user;
+  try{
+    const feed=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/hwfeed');
+    if(feed&&feed.state){
+      state.hwFeedState=feed.state;
+      state.orbView=feed.state.orbView==='legacy'?'legacy':'orb';
+    }
+  }catch(e){ /* the default posture stands: orb */ }
+  if(state.orbView==='legacy'&&(state.screen==='home'||state.screen==='floor')) render();
+}
+/* The one write behind both off switches (the explainer
+   popup's and the Profile control): POST the patch, keep the
+   returned state, and re-render the surface the user is on.
+   A failed write keeps the last known posture, exactly like
+   the HWFeed toggle. Turning off from the popup closes it
+   first, so the legacy layout lands clean. */
+async function setOrbView(next){
+  if(state.demoMode) return;
+  try{
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/hwfeed/state',{method:'POST', body:JSON.stringify({orb_view:next})});
+    if(r&&r.state) state.hwFeedState=r.state;
+    state.orbView=next==='legacy'?'legacy':'orb';
+  }catch(e){ return; }
+  if(next==='legacy') closePopup();
+  if(['home','floor','pprofile'].includes(state.screen)) render();
+}
+async function toggleOrbView(){
+  await setOrbView(state.orbView==='legacy'?'orb':'legacy');
+}
+/* The widget itself: one button, the "?" mark and the label
+   the hover expansion reveals. Its accessible name is the
+   full question, so a screen reader and a touch tap get the
+   same thing a hover shows. */
+function orbIntroWidgetHtml(){
+  return `<button class="orbintro" data-orb-intro="1" aria-label="What am I looking at?"><span class="oi-q" aria-hidden="true">?</span><span class="oi-label" aria-hidden="true">What am I looking at?</span></button>`;
+}
+/* The explainer popup (Standard 6 frame: the shared .popup,
+   its close control first): what the orb is, how to read it,
+   how to use it, the feedback spot, and the Orb View off
+   switch. The feedback posts through the existing app-reports
+   path as a suggestion whose body carries the orb-view tag,
+   because that path's contract takes kind and body only and
+   rejects anything else: the tag rides the body, no new
+   pipeline. In the demo both the feedback and the switch
+   render disabled and send nothing. */
+function openOrbIntro(){
+  const demo=state.demoMode;
+  $('popupRoot').innerHTML=`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="About the Orb View">
+    <button class="xbtn" id="popupX" aria-label="Close">✕</button>
+    <h2>What am I looking at?</h2>
+    <p style="text-align:left">This is your board as a living field. Every lead is a dot, gathered around the core. On an HQ home the core is that HQ; on the Floor Feed the core is the whole floor, every HQ together.</p>
+    <h3 class="oi-sect">How to read it</h3>
+    <ul class="oi-list">
+      <li>Bands are stages: the closer a dot sits to the core, the further along it is. Booked work rests at the core, and archived work drifts out to the rim.</li>
+      <li>Color is state: a dot's color names where that lead stands right now, the same states your lists and the stream use.</li>
+      <li>Glow and pulse quicken toward the center: hot, active leads shine brighter and move faster than quiet ones at the rim.</li>
+      <li>The core breathes with activity: the busier the last hour has been, the brighter it glows.</li>
+    </ul>
+    <h3 class="oi-sect">How to use it</h3>
+    <ul class="oi-list">
+      <li>Tap or click a dot and a small card floats above it with the lead's name and state. Its Open Lead Profile button shows the full record.</li>
+      <li>The tab on the left edge opens the list that belongs to this view, over the field.</li>
+      <li>Drag a dot to move it for this session. Drag empty space to pan, scroll or pinch to zoom from 0.3x out to 3x in, and double-click or double-tap empty space to glide back home.</li>
+      <li>If your system asks for reduced motion, the field calms down: pulses hold still and labels snap instead of fading.</li>
+    </ul>
+    <h3 class="oi-sect">Your say</h3>
+    <p style="text-align:left">Tell us what works, what confuses, or what you would change about this view.</p>
+    <form id="orbIntroForm">
+      <textarea class="field" id="orbIntroBody" placeholder="Your response, suggestion, or comment" aria-label="Your feedback on the Orb View"></textarea>
+      <button class="bigbtn primary" type="button" id="orbIntroSend"${demo?' disabled':''}>Send feedback</button>
+    </form>
+    <div id="orbIntroMsg">${demo?`<p class="demo">In the demo, feedback and the Orb View switch are off. Sign in to use them.</p>`:''}</div>
+    <h3 class="oi-sect">Prefer the classic view?</h3>
+    <p style="text-align:left">You can turn the Orb View off and go back to the classic home and list layouts. Your leads and boards do not change; only the presentation does. Turn it back on any time from the Orb View control on your Profile screen.</p>
+    <button class="bigbtn" type="button" id="orbIntroOff"${demo?' disabled':''}>Turn Orb View off</button>
+  </div></div>`;
+  if(!demo) $('orbIntroBody')?.focus();
+}
+async function sendOrbIntroFeedback(){
+  if(state.demoMode) return;
+  const text=($('orbIntroBody')?.value||'').trim();
+  const msg=$('orbIntroMsg');
+  if(!text){ if(msg) msg.innerHTML=`<p class="demo" style="color:#ff9d9d">Add a few words first.</p>`; $('orbIntroBody')?.focus(); return; }
+  try{
+    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/app-reports',{method:'POST', body:JSON.stringify({kind:'suggestion', body:'Orb view feedback: '+text})});
+    const form=$('orbIntroForm'); if(form) form.style.display='none';
+    if(msg) msg.innerHTML=`<div class="saved">Thanks, this went straight to the HWHQ team.</div>`;
+  }catch(e){
+    if(msg) msg.innerHTML=`<p class="demo" style="color:#ff9d9d">We could not send that. Please try again.</p>`;
+  }
+}
+/* The Profile screen's Orb View block: the only way back
+   once the Orb View is off (the widget is gone in legacy, by
+   design). It rides the settings stack beside the HWFeed
+   block, in the same rows idiom, and reads the same loaded
+   hwfeed state; while that load is in flight it reads as
+   loading, never as failure. */
+function orbViewSettingsHtml(){
+  if(state.demoMode) return '';
+  loadHwfeedSettings();
+  const loading=!state.hwSettingsDone;
+  const st=state.hwFeedState;
+  const cur=state.orbView==='legacy'?'legacy':'orb';
+  const row=loading?`<div class="empty">Loading your view settings…</div>`
+    :(!st&&!state.orbViewFor)?`<div class="empty">View settings are not available right now.</div>`
+    :`<div class="row"><span>Orb View<br><span style="color:var(--muted);font-size:15px">The orb home and Floor Feed. Off shows the classic home and list layouts instead. The choice follows your account in every HaydenWorks app.</span></span><button class="bigbtn" style="width:auto" data-orbview-toggle="1">${cur==='legacy'?'Off · Turn on':'On · Turn off'}</button></div>`;
+  return `<h2 class="sect">Orb View</h2>
+  <div class="rows">${row}</div>`;
+}
+/* The Feed tab live dot's truth (Hayden, 2026-12-12): live
+   means this surface's feed loaded successfully and its
+   refresh is healthy. loadOrbData stamps the outcome of the
+   read that feeds the surface's tab (the tenant lead read on
+   the home, the floor-events read on the Floor Feed): a
+   failed read is not live, and a success older than two and
+   a half refresh cycles is stale, which is not live either.
+   A Floor Feed stream error is a failed feed on its face. */
+const ORB_FEED_STALE_MS=75000;
+function feedLive(){
+  if(!orbSurface()) return false;
+  if(orbSurface()==='floor'&&state.floorErr) return false;
+  if(!state.feedOk||!state.feedAt) return false;
+  return Date.now()-state.feedAt<=ORB_FEED_STALE_MS;
+}
+/* The dots ride the tabs' markup at render; between renders
+   the refresh cycle updates them in place, the tab toggles'
+   own DOM-only idiom, so a feed going stale or recovering
+   shows without a rebuild. */
+function updateFeedDots(){
+  const live=feedLive();
+  document.querySelectorAll('[data-feeddot]').forEach(d=>{ d.classList.toggle('live', live); });
 }
 /* Collapsible console sections (Hayden, 2026-12-08): flips one
    section in place, in the DOM only. Nothing is stored, so the
@@ -2063,7 +2265,8 @@ function vHome(){
   const tagName=state.demoMode?'Demo':(v.version&&v.version!=='full'?v.version.charAt(0).toUpperCase()+v.version.slice(1):'');
   const tag=tagName?`<span class="tag">${esc(tagName)}</span>`:'';
   if(state.demoMode){
-    panel(`<h1 class="title">${esc(v.name)} OpportunityHQ${tag}</h1>
+    panel(`<div style="margin-bottom:12px">${orbIntroWidgetHtml()}</div>
+  <h1 class="title">${esc(v.name)} OpportunityHQ${tag}</h1>
   <div class="demobanner"><span>You are viewing a demo with sample data. Nothing here is a real lead.</span><button class="demobtn" data-demo-exit="1">Exit demo</button></div>
   <div class="stack">
     <button class="bigbtn primary" data-nav="opps">Opportunities</button>
@@ -2072,6 +2275,28 @@ function vHome(){
     <button class="bigbtn" data-nav="help">Help Desk</button>
   </div>
   <button class="quiet" data-demo-exit="1">Exit demo</button>`, null, true);
+    return;
+  }
+  /* The legacy home (Orb Intro package, 2026-12-12): with
+     orb_view 'legacy' the home is the classic console, the
+     pre-orb layout the demo home still wears: the heading,
+     the action buttons as a stack, and Switch HQ, in a plain
+     panel. The actions are the orb home cluster's own set,
+     so the two presentations of this home differ only in
+     presentation. The sections below the stack (the tenant's
+     new queue) live behind Opportunities here, exactly as
+     they did before the field. */
+  if(state.orbView==='legacy'){
+    panel(`<h1 class="title">${esc(v.name)} OpportunityHQ${tag}</h1>
+  <div class="stack">
+    <button class="bigbtn primary" data-nav="opps">Opportunities</button>
+    ${state.engineFor?`<a class="bigbtn" href="https://engine.haydenworks.us" target="_blank" rel="noopener">AI Engine</a>`:''}
+    ${listsOnFor(state.tenant)?`<button class="bigbtn" data-nav="lists">Saved Lists${listsPendingTotal()>0?` <span class="count">(${listsPendingTotal()})</span>`:''}</button>`:''}
+    <button class="bigbtn" data-nav="insights">Insights</button>
+    <button class="bigbtn" data-nav="help">Help Desk</button>
+    <button class="bigbtn" data-nav="search">Search</button>
+  </div>
+  <button class="quiet" data-nav="choose">Switch HQ</button>`, null, true);
     return;
   }
   /* The orb home (Build B home merge, Hayden, 2026-12-12):
@@ -5573,7 +5798,8 @@ function vPartnerProfile(){
   const p=v.partner;
   if(!p){
     panel(`<h1 class="title">Profile</h1><div class="empty">Your record will appear here once it is connected.</div>
-  ${hwfeedSettingsHtml()}`, corners('home'), true);
+  ${hwfeedSettingsHtml()}
+  ${orbViewSettingsHtml()}`, corners('home'), true);
     return;
   }
   const row=(label,val)=>val?`<div class="row"><span>${esc(label)}</span><b>${esc(val)}</b></div>`:'';
@@ -5585,7 +5811,8 @@ function vPartnerProfile(){
     p.liveNotes?`<div class="row"><span>Live notes</span><b>${esc(p.liveNotes)}</b></div>`:''].join('');
   panel(`<h1 class="title">Profile</h1>
   <div class="rows">${rows}</div>
-  ${hwfeedSettingsHtml()}`, corners('home'), true);
+  ${hwfeedSettingsHtml()}
+  ${orbViewSettingsHtml()}`, corners('home'), true);
 }
 /* Your Engine (spec §2.3): read-only leg status from the
    partner_engine_status read model — states from dated
@@ -7041,6 +7268,7 @@ async function attemptLogout(){
   state.lists=null; state.listsTenant=null; state.editListId=null; state.confirmDeleteListId=null;
   state.runList=null; state.runItems=[]; state.notifItems=null; state.notifUnread=0; state.picker=null; state.contactSplit=null;
   state.hdData=null; state.hdTenant=null; state.hdFlow=null; state.hdErr=''; state.hdNotice=''; state.hdCancelArm=null; state.hdCancelLateFor=null;
+  state.orbView='orb'; state.orbViewFor=null; state.feedOk=false; state.feedAt=0;
   closeContact();
   go('login');
 }
@@ -7051,6 +7279,7 @@ document.addEventListener('submit',e=>{
   if(e.target.id==='setPasswordForm'){ e.preventDefault(); attemptSetPassword(); }
   if(e.target.id==='conciergeForm'){ e.preventDefault(); sendConcierge(); }
   if(e.target.id==='bugForm'){ e.preventDefault(); sendBugReport(); }
+  if(e.target.id==='orbIntroForm'){ e.preventDefault(); sendOrbIntroFeedback(); }
 });
 document.addEventListener('click',e=>{
   /* The undo history panel closes on any click outside it. This
@@ -7101,6 +7330,10 @@ document.addEventListener('click',e=>{
   if(b.id==='bugSend'){sendBugReport(); return}
   if(b.id==='bellBtn'){openNotifs(state.screen); return}
   if(b.dataset.hwfeedToggle){toggleHwfeedEnabled(); return}
+  if(b.dataset.orbIntro){openOrbIntro(); return}
+  if(b.id==='orbIntroSend'){sendOrbIntroFeedback(); return}
+  if(b.id==='orbIntroOff'){setOrbView('legacy'); return}
+  if(b.dataset.orbviewToggle){toggleOrbView(); return}
   if(b.id==='retryBtn'){state.fatalErr=''; go('login'); return}
   if(b.id==='logoutBtn'){attemptLogout(); return}
   if(b.id==='floorFeedBtn'){openFloorFeed(); return}
@@ -11298,6 +11531,7 @@ async function loadFloor(){
   }
   if(state.screen==='floor') render();
   if(orbSurface()==='floor') loadOrbData();
+  updateFeedDots();
 }
 function floorPills(ev){
   const chain=Array.isArray(ev.statusChain)?ev.statusChain:[];
@@ -11427,6 +11661,7 @@ function stopOrb(){
    vHome returns before the orb home), and demo never does. */
 function orbSurface(){
   if(state.demoMode) return null;
+  if(state.orbView==='legacy') return null;
   if(state.screen==='floor') return 'floor';
   if(state.screen==='home'&&state.tenant&&tenantEntry(state.tenant)?.type!=='partner') return 'home';
   return null;
@@ -11534,9 +11769,11 @@ async function loadOrbData(){
      and the record's own floor events, attached below from the
      floor-events read. Nothing extra is fetched for the orb. */
   const records={};
+  const slugOk={};
   await Promise.all(slugs.map(async slug=>{
     try{
       const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/leads?tenant='+encodeURIComponent(slug));
+      slugOk[slug]=true;
       for(const row of (r.leads||[])){
         const l=toLead(row);
         if(!l.id||seen.has(l.id)) continue;
@@ -11554,10 +11791,17 @@ async function loadOrbData(){
      endpoint is admin-scoped, so the home orb never calls it and
      its records carry no floor events. */
   let events=[]; let volume=0;
+  /* Feed liveness (Orb Intro package, 2026-12-12): the read
+     that feeds this surface's tab is the dot's truth, the
+     tenant lead read on the home and the floor-events read
+     on the Floor Feed. slugOk and this flag carry the outcome
+     to the stamp at the end of the load. */
+  let feedOk=surface==='home'?!!slugOk[homeTenant]:false;
   if(surface==='floor'){
     try{
       const params=new URLSearchParams({tenant:state.floorTenant,family:'all',limit:'100'});
       const data=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/floor-events?'+params.toString());
+      feedOk=true;
       const hourAgo=Date.now()-3600000;
       for(const ev of (data.events||[])){
         const at=ev.createdAt?new Date(ev.createdAt).getTime():0;
@@ -11582,6 +11826,13 @@ async function loadOrbData(){
   });
   orbPayload={records:libRecords, events, volume};
   if(orbInst){ orbInst.setData(orbPayload); updateOrbThinNote(); }
+  /* The liveness stamp lands only for a load that still
+     belongs to the surface on screen (the checks above have
+     already dropped stale loads): the outcome, and the time
+     when it was a success. The tab dots update in place. */
+  state.feedOk=feedOk;
+  if(feedOk) state.feedAt=Date.now();
+  updateFeedDots();
 }
 /* The orb dashboard (layout ruling, Hayden, 2026-12-10;
    full-window and the only Floor Feed view since Build B,
@@ -11608,11 +11859,12 @@ function floorDashHtml(tenantOpts, familyOpts){
     <div id="orbStage">${stage}</div>
     <div id="orbHoverRoot"></div>
     <div id="orbCardRoot"></div>
+    ${orbIntroWidgetHtml()}
     <div class="orbdash-top">
       <h1 class="orbdash-title">Floor Feed</h1>
       <select class="field notifselect" id="floorTenantSel" aria-label="Tenant filter">${tenantOpts}</select>
     </div>
-    <button class="orbtab" id="floorStreamTab" aria-expanded="${open?'true':'false'}" aria-controls="floorStreamPanel">Stream</button>
+    <button class="orbtab" id="floorStreamTab" aria-expanded="${open?'true':'false'}" aria-controls="floorStreamPanel"><span class="feeddot${feedLive()?' live':''}" data-feeddot="1" aria-hidden="true"></span>Stream</button>
     <div class="orbstream${open?' open':''}" id="floorStreamPanel" aria-hidden="${open?'false':'true'}">
       <div class="orbstream-head">
         <span class="strong">Stream</span>
@@ -11671,7 +11923,8 @@ function homeOrbHtml(v, tag){
     <div id="orbStage">${stage}</div>
     <div id="orbHoverRoot"></div>
     <div id="orbCardRoot"></div>
-    <button class="orbtab" id="homeFeedTab" aria-expanded="${open?'true':'false'}" aria-controls="homeFeedPanel">Feed</button>
+    ${orbIntroWidgetHtml()}
+    <button class="orbtab" id="homeFeedTab" aria-expanded="${open?'true':'false'}" aria-controls="homeFeedPanel"><span class="feeddot${feedLive()?' live':''}" data-feeddot="1" aria-hidden="true"></span>Feed</button>
     <div class="orbstream${open?' open':''}" id="homeFeedPanel" aria-hidden="${open?'false':'true'}">
       <div class="orbstream-head">
         <span class="strong">New opportunities</span>
@@ -12091,6 +12344,21 @@ function floorStreamBodyHtml(){
 function vFloor(){
   const tenantOpts=`<option value="all"${state.floorTenant==='all'?' selected':''}>All tenants</option>`+(state.tenants||[]).map(t=>`<option value="${esc(t.tenant)}"${state.floorTenant===t.tenant?' selected':''}>${esc(t.name||tenantMeta(t.tenant).name)}</option>`).join('');
   const familyOpts=FLOOR_FAMILY_FILTERS.map(([v,l])=>`<option value="${v}"${state.floorFamily===v?' selected':''}>${l}</option>`).join('');
+  /* The legacy Floor Feed (Orb Intro package, 2026-12-12):
+     with orb_view 'legacy' the stream is a plain panel list,
+     the pre-orb presentation: the title, the two filter
+     dropdowns (the same selects, so the same change handlers
+     drive them), and the stream's own body. No field mounts
+     and no timer runs; loadFloor still owns the data. */
+  if(state.orbView==='legacy'){
+    panel(`<h1 class="title">Floor Feed</h1>
+  <div class="stack" style="margin-bottom:14px">
+    <select class="field" id="floorTenantSel" aria-label="Tenant filter">${tenantOpts}</select>
+    <select class="field" id="floorFamilySel" aria-label="Event family filter">${familyOpts}</select>
+  </div>
+  ${floorStreamBodyHtml()}`, cornersLite('choose'));
+    return;
+  }
   /* The orb is the Floor Feed's only view (Build B, 2026-12-12):
      the full-window dashboard. The panel sheds its card chrome
      (panel-dash), the field fills the whole window, and the
