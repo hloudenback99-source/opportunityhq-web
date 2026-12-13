@@ -505,7 +505,12 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
 .homeorb-top{position:fixed; top:12px; left:50%; transform:translateX(-50%); z-index:6; width:min(620px,calc(100% - 24px)); text-align:center}
 .homeorb-title{margin:0 0 10px; font-size:22px; font-weight:760; letter-spacing:-.5px; text-shadow:0 1px 10px rgba(0,0,0,.75)}
 .homeorb-actions{display:flex; flex-wrap:wrap; gap:8px; justify-content:center}
-.homeorb-actions .bigbtn{width:auto; padding:9px 16px; background:rgba(16,28,48,.88); text-decoration:none}
+.homeorb-actions .bigbtn{width:auto; padding:9px 16px; text-decoration:none}
+/* The translucent ground belongs to the plain pills only: the
+   primary keeps its cyan gradient. Its text is the dark ink
+   tuned for that gradient, so the dark ground under it read
+   as blacked out (Hayden, 2026-12-12). */
+.homeorb-actions .bigbtn:not(.primary){background:rgba(16,28,48,.88)}
 .homeorb-actions a.bigbtn{display:inline-block}
 .homeorb-top .quiet{text-shadow:0 1px 8px rgba(0,0,0,.8)}
 /* The Lead Profile (Build B, 2026-12-12): the one profile form
@@ -9720,7 +9725,6 @@ async function runMark(nextState){
       pillEl.setAttribute('type', 'button');
       pillEl.setAttribute('aria-label', 'Open HWFeed');
       pillEl.appendChild(el('span', 'hwf-pill-mark', 'HW'));
-      pillEl.appendChild(el('span', null, 'Feed'));
       pillBadge = el('span', 'hwf-badge', '');
       pillEl.appendChild(pillBadge);
       pillEl.addEventListener('click', function () { setOpen(true); });
