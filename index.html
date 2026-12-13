@@ -430,13 +430,19 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
    file, the matching profile box wears a gold edge with a
    slight pulse and a few gold specks; the .rm form (reduced
    motion) is the edge alone. Specks are one-shot CSS
-   animations spawned by the shell, capped per highlight. */
+   animations spawned by the shell, capped per highlight.
+   The Effects slider (HWOrb 1.7.0) scales this surface too,
+   through the --fx custom property applyEffectsIntensity
+   sets on the root: the pulse's glow alphas and the specks'
+   peak opacity ride it, and the speck counts scale in
+   spawnCompSparks; at --fx 0 the gold border edge remains
+   and the glow and specks are off. */
 .lprofile [data-comp-field]{position:relative}
-.lprofile .comp-hl{border-color:#ffd75e; box-shadow:0 0 0 2px rgba(255,215,94,.55), 0 0 18px rgba(255,215,94,.25); animation:compPulse 1.6s ease-in-out infinite}
+.lprofile .comp-hl{border-color:#ffd75e; box-shadow:0 0 0 2px rgba(255,215,94,calc(.55 * var(--fx,1))), 0 0 18px rgba(255,215,94,calc(.25 * var(--fx,1))); animation:compPulse 1.6s ease-in-out infinite}
 .lprofile .comp-hl.rm{animation:none}
-@keyframes compPulse{0%,100%{box-shadow:0 0 0 2px rgba(255,215,94,.45), 0 0 12px rgba(255,215,94,.18)}50%{box-shadow:0 0 0 2px rgba(255,215,94,.75), 0 0 22px rgba(255,215,94,.35)}}
+@keyframes compPulse{0%,100%{box-shadow:0 0 0 2px rgba(255,215,94,calc(.45 * var(--fx,1))), 0 0 12px rgba(255,215,94,calc(.18 * var(--fx,1)))}50%{box-shadow:0 0 0 2px rgba(255,215,94,calc(.75 * var(--fx,1))), 0 0 22px rgba(255,215,94,calc(.35 * var(--fx,1)))}}
 .comp-spark{position:absolute; width:5px; height:5px; border-radius:50%; background:#ffd75e; pointer-events:none; opacity:0; animation:compSpark 0.95s ease-out forwards}
-@keyframes compSpark{0%{opacity:0; transform:translate(0,0) scale(.6)}18%{opacity:.95}100%{opacity:0; transform:translate(var(--sx,0), var(--sy,-14px)) scale(1)}}
+@keyframes compSpark{0%{opacity:0; transform:translate(0,0) scale(.6)}18%{opacity:calc(.95 * var(--fx,1))}100%{opacity:0; transform:translate(var(--sx,0), var(--sy,-14px)) scale(1)}}
 @media (prefers-reduced-motion: reduce){ .lprofile .comp-hl{animation:none} .comp-spark{display:none} }
 .orbmini{display:block; margin:10px auto 4px}
 /* The Orb Intro widget (Hayden, 2026-12-12; brief
@@ -889,7 +895,7 @@ const state={
   engineFor:undefined,
   appStatus:null, appStatusOpen:false,
   hwFeedState:null, hwAchievements:null, hwSettingsFor:null, hwSettingsDone:false,
-  orbView:'orb', orbViewFor:null, feedOk:false, feedAt:0,
+  orbView:'orb', orbViewFor:null, effectsIntensity:0.5, feedOk:false, feedAt:0,
   demoMode:false, demoNotifs:null,
   loginErr:'', createMsg:'', ticketId:null, busy:false, fatalErr:''
 };
@@ -1552,6 +1558,7 @@ async function loadHwfeedSettings(){
     const feed=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/hwfeed');
     state.hwFeedState=feed.state||null;
     if(feed.state) state.orbView=feed.state.orbView==='legacy'?'legacy':'orb';
+    if(feed.state) applyEffectsIntensity(feed.state.effectsIntensity);
   }catch(e){ state.hwFeedState=null; }
   try{
     const ach=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/hwfeed/achievements');
@@ -1632,8 +1639,14 @@ async function loadOrbViewPref(){
     if(feed&&feed.state){
       state.hwFeedState=feed.state;
       state.orbView=feed.state.orbView==='legacy'?'legacy':'orb';
+      /* The effects slider rides the same read (1.7.0): the
+         stored value is applied here, before the first orb
+         mount, so a returning user's field opens at their
+         intensity; mountOrb also passes it at construction
+         for any mount this read did not precede. */
+      applyEffectsIntensity(feed.state.effectsIntensity);
     }
-  }catch(e){ /* the default posture stands: orb */ }
+  }catch(e){ /* the default posture stands: orb, full effects */ }
   if(state.orbView==='legacy'&&(state.screen==='home'||state.screen==='floor')) render();
 }
 /* The one write behind both off switches (the explainer
@@ -1733,6 +1746,58 @@ function orbViewSettingsHtml(){
     :(!st&&!state.orbViewFor)?`<div class="empty">View settings are not available right now.</div>`
     :`<div class="row"><span>Orb View<br><span style="color:var(--muted);font-size:15px">The orb home and Floor Feed. Off shows the classic home and list layouts instead. The choice follows your account in every HaydenWorks app.</span></span><button class="bigbtn" style="width:auto" data-orbview-toggle="1">${cur==='legacy'?'Off · Turn on':'On · Turn off'}</button></div>`;
   return `<h2 class="sect">Orb View</h2>
+  <div class="rows">${row}</div>`;
+}
+/* ---- Effects intensity (HWOrb 1.7.0, Hayden, 2026-12-13) ----
+   Every particle and intensity effect on the orb surfaces is
+   reducible from Settings: one slider, 0 to 100 percent,
+   persisted as the person-state field effects_intensity on
+   the hwfeed state contract (migration 045: GET /api/hwfeed
+   returns it as state.effectsIntensity, resolved to 0.5 when
+   unset (Hayden ruling, 2026-12-13: half is the default
+   posture; a value the user set stands); POST
+   /api/hwfeed/state accepts { effects_intensity }).
+   The one apply path: state.effectsIntensity is the shell's
+   copy; applying pushes the value into the live field orb and
+   every live completeness orb through their setEffects, and
+   into the DOM effects (the Lead Profile highlight's pulse
+   and specks) through the --fx custom property. The stored
+   value is applied by the same loader that reads orb_view
+   (loadOrbViewPref, extended, not duplicated), before the
+   first mount; mountOrb and mountCompletenessOrbs also pass
+   it at construction. Dragging the slider applies live and
+   writes nothing; releasing it persists. Demo never renders
+   the control (Standard 7). */
+function resolveEffectsIntensity(v){
+  return (typeof v==='number'&&isFinite(v)&&v>=0&&v<=1)?v:0.5;
+}
+function applyEffectsIntensity(v){
+  state.effectsIntensity=resolveEffectsIntensity(v);
+  try{ document.documentElement.style.setProperty('--fx',String(state.effectsIntensity)); }catch(_){ }
+  if(orbInst&&orbInst.setEffects) orbInst.setEffects(state.effectsIntensity);
+  for(const inst of compInstances){ if(inst&&inst.setEffects) inst.setEffects(state.effectsIntensity); }
+}
+async function persistEffectsIntensity(){
+  if(state.demoMode) return;
+  try{
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/hwfeed/state',{method:'POST', body:JSON.stringify({effects_intensity:state.effectsIntensity})});
+    if(r&&r.state) state.hwFeedState=r.state;
+  }catch(e){ /* the slider keeps its last known value on failure, like the toggles */ }
+}
+/* The Profile screen's Effects block: the slider row beside
+   the Orb View block, in the same rows idiom, reading the
+   same loaded hwfeed state; while that load is in flight it
+   reads as loading, never as failure. */
+function effectsSettingsHtml(){
+  if(state.demoMode) return '';
+  loadHwfeedSettings();
+  const loading=!state.hwSettingsDone;
+  const st=state.hwFeedState;
+  const pct=Math.round(state.effectsIntensity*100);
+  const row=loading?`<div class="empty">Loading your effects settings…</div>`
+    :(!st&&!state.orbViewFor)?`<div class="empty">Effects settings are not available right now.</div>`
+    :`<div class="row"><span>Effects intensity<br><span style="color:var(--muted);font-size:15px">Particles, glow, pulse, and the plasma beam on the orb views. Slide it down for a calmer field, or to zero for a clean static orb; the orb and every control work the same at any setting. The choice follows your account in every HaydenWorks app.</span></span><span style="display:flex;align-items:center;gap:10px"><input type="range" id="fxSlider" min="0" max="100" step="1" value="${pct}" data-fx-slider="1" aria-label="Effects intensity"><b data-fx-pct="1">${pct}%</b></span></div>`;
+  return `<h2 class="sect">Effects</h2>
   <div class="rows">${row}</div>`;
 }
 /* The Feed tab live dot's truth (Hayden, 2026-12-12): live
@@ -5799,7 +5864,8 @@ function vPartnerProfile(){
   if(!p){
     panel(`<h1 class="title">Profile</h1><div class="empty">Your record will appear here once it is connected.</div>
   ${hwfeedSettingsHtml()}
-  ${orbViewSettingsHtml()}`, corners('home'), true);
+  ${orbViewSettingsHtml()}
+  ${effectsSettingsHtml()}`, corners('home'), true);
     return;
   }
   const row=(label,val)=>val?`<div class="row"><span>${esc(label)}</span><b>${esc(val)}</b></div>`:'';
@@ -5812,7 +5878,8 @@ function vPartnerProfile(){
   panel(`<h1 class="title">Profile</h1>
   <div class="rows">${rows}</div>
   ${hwfeedSettingsHtml()}
-  ${orbViewSettingsHtml()}`, corners('home'), true);
+  ${orbViewSettingsHtml()}
+  ${effectsSettingsHtml()}`, corners('home'), true);
 }
 /* Your Engine (spec §2.3): read-only leg status from the
    partner_engine_status read model — states from dated
@@ -7269,6 +7336,7 @@ async function attemptLogout(){
   state.runList=null; state.runItems=[]; state.notifItems=null; state.notifUnread=0; state.picker=null; state.contactSplit=null;
   state.hdData=null; state.hdTenant=null; state.hdFlow=null; state.hdErr=''; state.hdNotice=''; state.hdCancelArm=null; state.hdCancelLateFor=null;
   state.orbView='orb'; state.orbViewFor=null; state.feedOk=false; state.feedAt=0;
+  applyEffectsIntensity(0.5); /* a signed-out surface never keeps the last user's slider */
   closeContact();
   go('login');
 }
@@ -8209,6 +8277,28 @@ async function runMark(nextState){
    Reduced motion keeps the standing rule: no plasma, at
    most one static straight gold connector while selected.
 
+   Effects intensity (library 1.7.0, Hayden, 2026-12-13): the
+   Settings slider over every particle and intensity effect in
+   this file. Both factories accept options.effects (0..1,
+   default 1, full) and expose setEffects(v) to change it live
+   without a rebuild. The value scales, multiplicatively, the
+   decoration only: particle emission counts and alphas, glow
+   and halo alphas, pulse and breath depths, and the beam
+   intensity (through the one choke point each beam's
+   intensity passes before paintBeam reads it: beamIntensity
+   for the engagement beam, the scaled BEAM_SELECT_INTENSITY
+   for the gold selection beam; the strands, the flow
+   packets, and the core-terminus arcs all read that scaled
+   value, so both beams and their arcs scale together). The flare ring and
+   orbit trail and the ambient comets scale with it as well;
+   the dock ring and the selection ring are state marks, not
+   intensity effects, and stay. At effects 0 there are
+   no particles, no beam, no arcs, and no pulse or glow swell:
+   a clean static orb whose dots, bands, core, labels, and
+   interactions are fully functional and legible. Reduced
+   motion's hard offs stay off at any slider value; the slider
+   scales whatever reduced motion leaves.
+
    Loading: a plain script tag sets window.HWOrb; in Node the
    same guard fills module.exports under CommonJS, and the repo's
    suites (ESM packages) evaluate the file in a vm context and
@@ -8423,6 +8513,9 @@ async function runMark(nextState){
   /* ---- Small utilities ---- */
 
   function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+  /* The effects slider's value (1.7.0): a finite number
+     clamps into [0, 1]; anything else is the default, full. */
+  function clampFx(v) { return typeof v === 'number' && isFinite(v) ? clamp(v, 0, 1) : 1; }
   function lerp(a, b, t) { return a + (b - a) * t; }
   function smoothstep(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
   function easeOutCubic(t) {
@@ -8621,6 +8714,16 @@ async function runMark(nextState){
     var maxDots = typeof opts.maxDots === 'number' ? opts.maxDots : D.MAX_DOTS;
     var expandCap = typeof opts.expandCap === 'number' ? opts.expandCap : D.EXPAND_CAP;
     var cometsOn = (typeof opts.comets === 'boolean' ? opts.comets : D.COMETS_DEFAULT) && !reduced;
+
+    /* Effects intensity (1.7.0): the Settings slider's value,
+       set at construction from options.effects and changeable
+       live through setEffects. It scales the decoration only
+       (see the factory header); the interaction state below
+       never reads it. */
+    var fx = clampFx(opts.effects);
+    function setEffects(v) {
+      if (typeof v === 'number' && isFinite(v)) fx = clamp(v, 0, 1);
+    }
 
     var onSelect = typeof opts.onSelect === 'function' ? opts.onSelect : null;
     var onHover = typeof opts.onHover === 'function' ? opts.onHover : null;
@@ -8887,6 +8990,7 @@ async function runMark(nextState){
         period = band.glowPeriod * D.ENGAGE_PULSE_FACTOR;
         depth = Math.min(1, band.glowDepth + D.ENGAGE_PULSE_DEPTH_ADD);
       }
+      depth *= fx; /* the slider shallows every pulse (1.7.0); at 0 the glow sits steady */
       var wave = 0.5 + 0.5 * Math.sin(TAU * time / period + d.twPhase);
       return (1 - depth) + depth * wave;
     }
@@ -8899,7 +9003,12 @@ async function runMark(nextState){
        long the beam stays connected: movement is
        duration-normalized. */
     function beamIntensity(d) {
-      return D.BEAM_FLOOR + (1 - D.BEAM_FLOOR) * Math.exp(-d.beamAge / D.BEAM_DECAY_S);
+      /* The slider scales the beam here, at its one choke
+         point (1.7.0): the strands, the flow packets, and the
+         core-terminus arcs all read this value, so one
+         multiplication quiets them together; at 0 the beam
+         is off and drawBeam's intensity check never draws. */
+      return (D.BEAM_FLOOR + (1 - D.BEAM_FLOOR) * Math.exp(-d.beamAge / D.BEAM_DECAY_S)) * fx;
     }
     function beamActive(d) { return d.engagedUntil > 0 && !d.leaving; }
     /* The gold selection beam (1.6.1): live for the selected
@@ -9506,6 +9615,7 @@ async function runMark(nextState){
        to unbounded work. Reduced motion spawns nothing and
        ages no beam (its connector is a static line). */
     function spawnParticle(x, y, rgb, spread) {
+      if (fx <= 0) return; /* the slider at zero: no particles at all (1.7.0) */
       if (particles.length >= D.PARTICLE_CAP) return;
       var ang = Math.random() * TAU;
       var sp = 6 + Math.random() * spread;
@@ -9536,11 +9646,11 @@ async function runMark(nextState){
         }
         if (reduced) continue;
         if (selectedId !== null && d.id === selectedId && !d.leaving) {
-          d.selAccum += D.SELECT_SPAWN_PER_S * dt;
+          d.selAccum += D.SELECT_SPAWN_PER_S * fx * dt;
           while (d.selAccum >= 1) { d.selAccum -= 1; spawnParticle(d.renderPos.x, d.renderPos.y, goldRGB, 22); }
         }
         if (beamActive(d)) {
-          d.engAccum += D.ENGAGE_SPAWN_PER_S * dt;
+          d.engAccum += D.ENGAGE_SPAWN_PER_S * fx * dt;
           var col = baseColor(d);
           while (d.engAccum >= 1) { d.engAccum -= 1; spawnParticle(d.renderPos.x, d.renderPos.y, col, 18); }
         }
@@ -9829,8 +9939,9 @@ async function runMark(nextState){
        motion parks the pulse at its midpoint. */
     function bandPulse() {
       if (reduced) return 1 - D.BAND_PULSE_DEPTH / 2;
+      var depth = D.BAND_PULSE_DEPTH * fx; /* the slider shallows the bands' breath too (1.7.0) */
       var wave = 0.5 + 0.5 * Math.sin(TAU * time / D.BAND_PULSE_PERIOD_S);
-      return (1 - D.BAND_PULSE_DEPTH) + D.BAND_PULSE_DEPTH * wave;
+      return (1 - depth) + depth * wave;
     }
 
     function drawBands() {
@@ -9878,7 +9989,7 @@ async function runMark(nextState){
       var volumeNorm = clamp(volume / 40, 0, 1);
       var activity = activityLevel(volumeNorm);
       var period = lerp(D.BREATH_PERIOD_S, D.BREATH_PERIOD_ACTIVE_S, activity);
-      var depth = lerp(D.BREATH_DEPTH, D.BREATH_DEPTH_ACTIVE, activity);
+      var depth = lerp(D.BREATH_DEPTH, D.BREATH_DEPTH_ACTIVE, activity) * fx; /* slider: at 0 the core holds still (1.7.0) */
       var wave = reduced ? 0.5 : breathWave(period);
       /* The breath factor swells the core's glow: (1 - depth) at
          the bottom of the exhale, 1 at the top of the inhale.
@@ -9931,7 +10042,7 @@ async function runMark(nextState){
       ctx.beginPath();
       ctx.moveTo(c.x, c.y);
       ctx.lineTo(r.pos.x, r.pos.y);
-      ctx.strokeStyle = rgba(r.rgb, 0.30 * r.flare * d.alpha);
+      ctx.strokeStyle = rgba(r.rgb, 0.30 * r.flare * d.alpha * fx);
       ctx.lineWidth = 1;
       ctx.stroke();
       var n = d.trail.length;
@@ -9940,7 +10051,7 @@ async function runMark(nextState){
         var p = d.trail[i];
         ctx.beginPath();
         ctx.arc(p.x, p.y, 0.6 + r.radius * 0.42 * frac, 0, TAU);
-        ctx.fillStyle = rgba(r.rgb, r.flare * 0.5 * frac * d.alpha);
+        ctx.fillStyle = rgba(r.rgb, r.flare * 0.5 * frac * d.alpha * fx);
         ctx.fill();
       }
     }
@@ -9971,8 +10082,15 @@ async function runMark(nextState){
     var CORE_ARC_SEGS = 3;     /* segments per core arc */
     function drawBeam(d, r) {
       if (d.alpha <= 0.01) return;
+      if (fx <= 0) return; /* slider at zero: no beam in any form, the reduced-motion static connector included (1.7.0) */
       if (selectionBeamActive(d)) {
-        paintBeam(d, r, goldRGB, D.BEAM_SELECT_INTENSITY, d.selBeamPhase);
+        /* The selection beam's steady intensity passes
+           through the same slider scaling at this choke
+           point (1.7.0): paintBeam's strands, flow packets,
+           and core-terminus arcs all read the scaled value,
+           exactly as the engagement beam's do through
+           beamIntensity. */
+        paintBeam(d, r, goldRGB, D.BEAM_SELECT_INTENSITY * fx, d.selBeamPhase);
         return;
       }
       if (!beamActive(d)) return;
@@ -10063,7 +10181,7 @@ async function runMark(nextState){
       for (var i = 0; i < particles.length; i++) {
         var p = particles[i];
         var lf = 1 - p.age / p.life;
-        blit(glowSprite(p.rgb), p.x, p.y, p.size * (0.5 + 0.5 * lf), D.PARTICLE_ALPHA * lf);
+        blit(glowSprite(p.rgb), p.x, p.y, p.size * (0.5 + 0.5 * lf), D.PARTICLE_ALPHA * lf * fx);
       }
       ctx.restore();
     }
@@ -10077,12 +10195,12 @@ async function runMark(nextState){
         var ringR = reduced ? r.radius + 13 : r.radius + (1 - r.flare) * 26;
         ctx.beginPath();
         ctx.arc(r.pos.x, r.pos.y, ringR, 0, TAU);
-        ctx.strokeStyle = rgba(r.rgb, r.flare * 0.45 * d.alpha);
+        ctx.strokeStyle = rgba(r.rgb, r.flare * 0.45 * d.alpha * fx);
         ctx.lineWidth = 1.5;
         ctx.stroke();
         ctx.beginPath();
         ctx.arc(r.pos.x, r.pos.y, r.radius * 2.1, 0, TAU);
-        ctx.fillStyle = rgba(r.rgb, 0.20 * r.flare);
+        ctx.fillStyle = rgba(r.rgb, 0.20 * r.flare * fx);
         ctx.fill();
       }
       if (d.engageT > 0.02) {
@@ -10100,7 +10218,7 @@ async function runMark(nextState){
 
     function drawComet() {
       if (!comet) return;
-      var env = Math.sin(Math.PI * clamp(comet.age / comet.life, 0, 1)) * D.COMET_ALPHA;
+      var env = Math.sin(Math.PI * clamp(comet.age / comet.life, 0, 1)) * D.COMET_ALPHA * fx;
       var len = Math.sqrt(comet.vx * comet.vx + comet.vy * comet.vy) || 1;
       var ux = comet.vx / len, uy = comet.vy / len;
       ctx.lineWidth = 1.2;
@@ -10240,18 +10358,23 @@ async function runMark(nextState){
       /* The core's halo breathes with it: the breath factor
          swells both the halo's reach and its strength. */
       var swell = (1 - D.BREATH_SWELL / 2) + D.BREATH_SWELL * ci.pulse;
-      blit(coreSprite, c0.x, c0.y, R0 * D.CORE_FRAC * 5.4 * D.CORE_GLOW_SCALE * swell, 0.11 * ci.intensity * ci.breath);
-      blit(coreSprite, c0.x, c0.y, R0 * D.CORE_FRAC * 3.1 * D.CORE_GLOW_SCALE * swell, 0.17 * ci.intensity * ci.breath);
-      blit(coreSprite, c0.x, c0.y, R0 * D.CORE_FRAC * 1.8 * D.CORE_GLOW_SCALE * swell, 0.20 * ci.intensity * ci.breath);
+      /* The whole additive halo pass is glow enhancement: the
+         slider scales it as one (1.7.0), and at 0 none of it
+         paints, leaving the soft rims and bodies to carry the
+         field. The dots' discs and the core body draw outside
+         this pass and are never scaled. */
+      blit(coreSprite, c0.x, c0.y, R0 * D.CORE_FRAC * 5.4 * D.CORE_GLOW_SCALE * swell, 0.11 * ci.intensity * ci.breath * fx);
+      blit(coreSprite, c0.x, c0.y, R0 * D.CORE_FRAC * 3.1 * D.CORE_GLOW_SCALE * swell, 0.17 * ci.intensity * ci.breath * fx);
+      blit(coreSprite, c0.x, c0.y, R0 * D.CORE_FRAC * 1.8 * D.CORE_GLOW_SCALE * swell, 0.20 * ci.intensity * ci.breath * fx);
       dots.forEach(function (d, i) {
         var r = renders[i];
         var halo = r.radius * 7;
-        blit(glowSprite(r.rgb), r.pos.x, r.pos.y, halo, r.alpha * (0.16 + 0.55 * r.flare) * bands[r.band].halo);
+        blit(glowSprite(r.rgb), r.pos.x, r.pos.y, halo, r.alpha * (0.16 + 0.55 * r.flare) * bands[r.band].halo * fx);
         /* The dot's own glow: a tighter sprite in its state
            color, pulsing at its band's rate (faster and deeper
            toward the core), under the disc the soft rim and
            body draw later. */
-        blit(glowSprite(r.rgb), r.pos.x, r.pos.y, r.radius * D.GLOW_DIAMETER, r.alpha * D.GLOW_ALPHA * r.glow * bands[r.band].halo);
+        blit(glowSprite(r.rgb), r.pos.x, r.pos.y, r.radius * D.GLOW_DIAMETER, r.alpha * D.GLOW_ALPHA * r.glow * bands[r.band].halo * fx);
       });
       ctx.restore();
       drawCore();
@@ -10375,6 +10498,7 @@ async function runMark(nextState){
       selectedPosition: selectedPosition,
       resize: resize,
       setPaused: setPaused,
+      setEffects: setEffects,
       stats: function () {
         return {
           records: totalRecords,
@@ -10385,6 +10509,7 @@ async function runMark(nextState){
           fit: fitMode,
           paused: effectivelyPaused(),
           reducedMotion: reduced,
+          effects: fx,
           selected: selectedId,
           view: { scale: view.scale, x: view.x, y: view.y },
           indicator: { alpha: indAlpha, text: zoomText(view.scale) },
@@ -10396,7 +10521,7 @@ async function runMark(nextState){
                dot the user has selected reports as the
                selection beam, per the render precedence. */
             if (selectionBeamActive(d)) {
-              return { id: d.id, kind: 'selection', color: D.SELECT_COLOR, age: d.selBeamAge, phase: d.selBeamPhase, intensity: D.BEAM_SELECT_INTENSITY };
+              return { id: d.id, kind: 'selection', color: D.SELECT_COLOR, age: d.selBeamAge, phase: d.selBeamPhase, intensity: D.BEAM_SELECT_INTENSITY * fx };
             }
             return { id: d.id, kind: 'engagement', age: d.beamAge, phase: d.beamPhase, intensity: beamIntensity(d) };
           }),
@@ -10485,6 +10610,17 @@ async function runMark(nextState){
        label is on display so it can highlight the matching
        profile row for the label's duration. */
     var onHoverField = typeof opts.onHoverField === 'function' ? opts.onHoverField : null;
+
+    /* Effects intensity (1.7.0): the same slider value as the
+       field orb's, from options.effects, changeable live
+       through setEffects. It scales this orb's decoration:
+       the 'have' dots' gold particle emission and alpha, their
+       glow, and the pin ring's glow and pulse. The dots, the
+       labels, and the pin's duration never scale. */
+    var fx = clampFx(opts.effects);
+    function setEffects(v) {
+      if (typeof v === 'number' && isFinite(v)) fx = clamp(v, 0, 1);
+    }
 
     var destroyed = false;
     var groups = [];
@@ -10595,6 +10731,7 @@ async function runMark(nextState){
       return { x: cssW / 2 + Math.cos(f.angle) * R * f.radiusFrac, y: cssH / 2 + Math.sin(f.angle) * R * f.radiusFrac };
     }
     function spawnParticle(x, y) {
+      if (fx <= 0) return; /* the slider at zero: no particles at all (1.7.0) */
       if (particles.length >= D.COMP_PARTICLE_CAP) return;
       var ang = Math.random() * TAU;
       var sp = 5 + Math.random() * 16;
@@ -10720,7 +10857,7 @@ async function runMark(nextState){
           var pos = fieldPos(f);
           f.px = pos.x; f.py = pos.y;
           if (!reduced && f.state === 'have') {
-            f.accum += D.COMP_GOLD_SPAWN_PER_S * dt;
+            f.accum += D.COMP_GOLD_SPAWN_PER_S * fx * dt;
             while (f.accum >= 1) { f.accum -= 1; spawnParticle(f.px, f.py); }
           }
         }
@@ -10772,7 +10909,7 @@ async function runMark(nextState){
           var tw = reduced ? 1 : 0.5 + 0.5 * Math.sin(time * 1.3 + f.twPhase);
           if (f.state === 'have') {
             blit(softSprite(goldRGB), pos.x, pos.y, rad * 2 * D.SOFT_DISC_SCALE, 0.95);
-            blit(glowSprite(goldRGB), pos.x, pos.y, rad * D.GLOW_DIAMETER * 0.8, 0.30 * (0.75 + 0.25 * tw));
+            blit(glowSprite(goldRGB), pos.x, pos.y, rad * D.GLOW_DIAMETER * 0.8, 0.30 * (0.75 + 0.25 * tw) * fx);
             ctx.beginPath();
             ctx.arc(pos.x, pos.y, rad, 0, TAU);
             ctx.fillStyle = rgba(goldRGB, 0.95);
@@ -10796,7 +10933,7 @@ async function runMark(nextState){
         for (var pi = 0; pi < particles.length; pi++) {
           var pp = particles[pi];
           var lf = 1 - pp.age / pp.life;
-          blit(glowSprite(goldRGB), pp.x, pp.y, pp.size * (0.5 + 0.5 * lf), D.PARTICLE_ALPHA * lf);
+          blit(glowSprite(goldRGB), pp.x, pp.y, pp.size * (0.5 + 0.5 * lf), D.PARTICLE_ALPHA * lf * fx);
         }
         ctx.restore();
       }
@@ -10806,11 +10943,16 @@ async function runMark(nextState){
          no pulse. */
       if (pinF) {
         var prad = clamp(pinF.size * 1.05, 2.6, 4.6);
-        var pulse = reduced ? 0.9 : 0.62 + 0.28 * Math.sin(time * 3.2);
-        blit(glowSprite(goldRGB), pinF.px, pinF.py, prad * D.GLOW_DIAMETER * 0.8, 0.30 * pulse);
+        /* The ring's pulse shallows with the slider (1.7.0):
+           its swing scales by fx around its base, and its glow
+           scales outright; the ring's stroke keeps a presence
+           at any value above zero because it is the pin's mark,
+           and at zero the label alone carries the pin. */
+        var pulse = reduced ? 0.9 : 0.62 + 0.28 * fx * Math.sin(time * 3.2);
+        blit(glowSprite(goldRGB), pinF.px, pinF.py, prad * D.GLOW_DIAMETER * 0.8, 0.30 * pulse * fx);
         ctx.beginPath();
         ctx.arc(pinF.px, pinF.py, prad + 3, 0, TAU);
-        ctx.strokeStyle = rgba(goldRGB, clamp(pulse, 0, 1));
+        ctx.strokeStyle = rgba(goldRGB, clamp(pulse, 0, 1) * fx);
         ctx.lineWidth = 1.6;
         ctx.stroke();
       }
@@ -10898,6 +11040,7 @@ async function runMark(nextState){
       setData: setData,
       resize: resize,
       setPaused: setPaused,
+      setEffects: setEffects,
       stats: function () {
         return {
           groups: groups.length,
@@ -10905,6 +11048,7 @@ async function runMark(nextState){
           particles: particles.length,
           paused: effectivelyPaused(),
           reducedMotion: reduced,
+          effects: fx,
           hover: hoverF ? hoverF.key : null,
           label: labelF ? labelF.key : null,
           labelAlpha: labelAlpha,
@@ -10928,7 +11072,7 @@ async function runMark(nextState){
     };
   }
 
-  return { create: create, createCompleteness: createCompleteness, DEFAULTS: DEFAULTS, THEMES: THEMES, VERSION: '1.6.1' };
+  return { create: create, createCompleteness: createCompleteness, DEFAULTS: DEFAULTS, THEMES: THEMES, VERSION: '1.7.0' };
 });
 /* ==== END HW ORB LIBRARY ==== */
 /* ==== HW FEED LIBRARY (inlined verbatim from production/shared/hw-feed.js by production/shared/inline-feed.mjs; do not edit between the markers — edit the canonical file and re-run the tool) ==== */
@@ -11705,6 +11849,7 @@ function mountOrb(){
     const core=orbCoreLabel();
     orbInst=window.HWOrb.create(cv,{
       bands:ORB_BANDS, states:ORB_STATES,
+      effects:state.effectsIntensity, /* the Settings slider's stored value (HWOrb 1.7.0); applyEffectsIntensity keeps a live instance current */
       fit:'cover', /* both mounts are full-window fields (Build B): the constellation covers the window, bleeding off the short edges */
       families:ORB_FAMILY_COLORS, eventFamilies:ORB_EVENT_FAMILIES,
       core:{label:core.label, sublabel:core.sublabel},
@@ -12158,6 +12303,7 @@ function mountCompletenessOrbs(){
     if(!groups) return;
     live.add(cv.dataset.comp);
     try{ compInstances.push(window.HWOrb.createCompleteness(cv,{groups, coreColor:cv.dataset.compColor||undefined,
+      effects:state.effectsIntensity, /* the same slider value as the field orb (HWOrb 1.7.0) */
       onHoverField:(key,st)=>compFieldHighlight(cv, key, st)})); }catch(_){ }
   });
   for(const k of Object.keys(compRegistry)){ if(!live.has(k)) delete compRegistry[k]; }
@@ -12191,6 +12337,10 @@ function clearCompSparks(box){
 }
 function spawnCompSparks(box){
   clearCompSparks(box);
+  /* The speck counts ride the Effects slider (HWOrb 1.7.0):
+     full at 1, none at 0, scaled between; their glow alphas
+     ride the same value through the --fx property. */
+  const fxN=resolveEffectsIntensity(state.effectsIntensity);
   const burst=(n)=>{
     if(!box.isConnected||!box.classList.contains('comp-hl')) return;
     for(let i=0;i<n;i++){
@@ -12205,11 +12355,11 @@ function spawnCompSparks(box){
       box.appendChild(s);
     }
   };
-  burst(7);
+  burst(Math.round(7*fxN));
   /* One smaller second burst while a long highlight (the 6 s
      pin) is still on; the chain stops itself when the edge
      comes off, so specks stay capped and cheap. */
-  box._compSparkTimer=setTimeout(()=>{ box._compSparkTimer=null; burst(4); },1800);
+  box._compSparkTimer=setTimeout(()=>{ box._compSparkTimer=null; burst(Math.round(4*fxN)); },1800);
 }
 /* The Lead Profile (Build B, Hayden, 2026-12-12): the one
    profile form of a lead, the raw display of the record shaped
@@ -12669,10 +12819,12 @@ function exitDemo(){
   go('login');
 }
 document.addEventListener('input',e=>{
+  if(e.target.id==='fxSlider'){ const pct=Math.max(0,Math.min(100,Number(e.target.value)||0)); applyEffectsIntensity(pct/100); const wrap=e.target.parentElement; const lbl=wrap&&wrap.querySelector('[data-fx-pct]'); if(lbl) lbl.textContent=pct+'%'; }
   if(e.target.id==='chooseSearchInput'){state.chooseSearch=e.target.value; updateChooseList();}
   if(e.target.id==='searchInput'){state.lastSearch=e.target.value; render(); const si=$('searchInput'); if(si){si.focus(); si.setSelectionRange(si.value.length,si.value.length)}}
 });
 document.addEventListener('change',e=>{
+  if(e.target.id==='fxSlider'){ applyEffectsIntensity(Math.max(0,Math.min(100,Number(e.target.value)||0))/100); persistEffectsIntensity(); }
   if(e.target.id==='notifTenantSel'){state.notifTenant=e.target.value; loadNotifs(false);}
   if(e.target.id==='notifTypeSel'){state.notifType=e.target.value; loadNotifs(false);}
   if(e.target.id==='floorTenantSel'){state.floorTenant=e.target.value; loadFloor();}
