@@ -183,6 +183,19 @@ a.bigbtn{display:block;text-decoration:none}
    an unbuilt surface reads as unbuilt before it is tapped. */
 .pstateline{border:1px solid rgba(148,184,255,.35); border-radius:14px; padding:14px 16px; font-size:16px; line-height:1.5; text-align:left; margin:0 0 8px}
 .pstateline .psrc{display:block; color:var(--muted); font-size:13px; margin-top:6px}
+/* The HADOS exception strip (S3, 2026-12-13): the ranked
+   exception glance on the HADOS Buyers home and board header.
+   Words carry the state, never color alone: the type labels,
+   the counts, and the as-of are all text. The ground is the
+   pstateline border family so the strip reads as one more
+   operational line, not a decoration. */
+.hadosstrip{border:1px solid rgba(148,184,255,.35); border-radius:14px; padding:14px 16px; font-size:16px; line-height:1.5; text-align:left; margin:0 0 14px; background:rgba(8,13,24,.55)}
+.hadosstrip-head{display:flex; flex-wrap:wrap; gap:6px 14px; align-items:baseline}
+.hadosstrip-title{font-weight:720}
+.hadosstrip-asof{color:var(--muted); font-size:14px; margin-left:auto}
+.hadosstrip-counts{display:flex; flex-wrap:wrap; gap:4px 16px; margin-top:6px}
+.hadosstrip-top{margin-top:10px}
+.hadosstrip-note{color:var(--muted)}
 .navstate{color:var(--muted); font-size:15px; font-weight:500}
 .sect{margin:28px 0 14px; font-size:20px; font-weight:720; text-align:center}
 /* Connections catalog (Standard 11, 2026-12-13): every entry's
@@ -1245,7 +1258,22 @@ async function loadTenantData(slug){
     return;
   }
   const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/leads?tenant='+encodeURIComponent(slug));
-  DATA[slug]={name:meta.name, version:meta.version, leads:(r.leads||[]).map(toLead), sync:r.sync||null};
+  /* HADOS exception snapshot probe (S3, 2026-12-13): only the
+     hados-buyers tenant carries the exception strip, so only
+     its load asks. The endpoint answers the tenant's current
+     snapshot (or snapshot: null when the derivation has never
+     published); any failure, including the endpoint's 503
+     before migration 047 is applied, leaves hadosExceptions
+     undefined and the strip renders nothing rather than
+     inventing exception state. */
+  let hadosExceptions;
+  if(slug==='hados-buyers'){
+    try{
+      const hr=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/hados/exceptions?tenant='+encodeURIComponent(slug));
+      if(hr&&'snapshot' in hr) hadosExceptions={snapshot:hr.snapshot||null};
+    }catch(e){ hadosExceptions=undefined; }
+  }
+  DATA[slug]={name:meta.name, version:meta.version, leads:(r.leads||[]).map(toLead), sync:r.sync||null, hadosExceptions};
 }
 async function bootstrap(){
   // Session bootstrap: /api/me is the only source of who this is and
@@ -2731,6 +2759,54 @@ function vChooseList(){
   panelClass('panel-picker');
   panel(`<h1 class="title">Choose your HQ</h1>${search}<div class="stack" id="chooseHqList">${chooseCatListHtml()}</div>`, corners('choosegate'), true);
 }
+/* The HADOS exception strip (S3, 2026-12-13; HADOS lane GUI
+   plan RES-0001 item S3): the ranked exception glance on the
+   HADOS Buyers HQ home and its Opportunities board header, fed
+   by the tenant's exception snapshot (GET /api/hados/exceptions;
+   the HADOS derivation writes it through the secret-gated POST;
+   contract HADOS-S3-CONTRACT.md). Tenant-gated here as well as
+   at the endpoint: any other tenant renders nothing, in any
+   state. The strip only surfaces work: its one interactive
+   element opens the candidate record through the lead profile
+   path (data-hados-open), and it carries no control that
+   changes a candidate's state. Three honest states, in words:
+   - a snapshot with open exceptions: the total, the counts by
+     type in the snapshot's own rank order, the top ranked
+     lines, and the snapshot's as-of on the face;
+   - a snapshot with none: the stored empty line, verbatim
+     ("No open exceptions, as of [time]"), so a clear queue is
+     a stated fact with a time on it, not a blank space;
+   - no snapshot yet: the not-reported wording, never invented
+     zeros: a derivation that has not published is not a
+     pipeline with no exceptions.
+   When the probe never landed (the endpoint not configured
+   yet), the strip renders nothing at all, this codebase's
+   deploy-before-migration posture. */
+function hadosAsOfText(iso){
+  const d=new Date(iso);
+  if(Number.isNaN(d.getTime())) return String(iso||'');
+  return d.toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+}
+function hadosStripHtml(){
+  if(state.tenant!=='hados-buyers') return '';
+  const hx=info()?.hadosExceptions;
+  if(!hx) return '';
+  const s=hx.snapshot;
+  if(!s){
+    return `<div class="hadosstrip" data-hados-strip="1"><span class="hadosstrip-title">Exceptions</span><br><span class="hadosstrip-note">Exception status has not been reported yet. The HADOS engine has not published its first exception snapshot for this HQ, so there is nothing to show here yet.</span></div>`;
+  }
+  if(s.totalOpen===0){
+    const line=s.emptyLine||('No open exceptions, as of '+s.asOf);
+    return `<div class="hadosstrip" data-hados-strip="1"><span class="hadosstrip-title">Exceptions</span><br>${esc(line)}</div>`;
+  }
+  const counts=(s.byType||[]).map(e=>`<span>${esc(e.label)}: <b>${e.count}</b></span>`).join('');
+  const top=(s.top||[]).map(t=>`<button class="row leadbtn" data-hados-open="${esc(t.recordRef)}"><span class="lt">${esc(t.line)}</span><span class="lm">${esc(t.label)}</span></button>`).join('');
+  return `<div class="hadosstrip" data-hados-strip="1">
+    <div class="hadosstrip-head"><span class="hadosstrip-title">Exceptions</span><b>${s.totalOpen} open</b><span class="hadosstrip-asof">As of ${esc(hadosAsOfText(s.asOf))}</span></div>
+    <div class="hadosstrip-counts">${counts}</div>
+    ${top?`<div class="rows hadosstrip-top">${top}</div>`:''}
+  </div>`;
+}
 function vHome(){
   const v=info();
   /* PartnerHQ home (Mirror Increment 1, 2026-12-08): the home is
@@ -2894,6 +2970,7 @@ function vHome(){
      they did before the field. */
   if(state.orbView==='legacy'){
     panel(`<h1 class="title">${esc(v.name)} OpportunityHQ${tag}</h1>
+  ${hadosStripHtml()}
   ${freshnessHtml(v.sync)}
   <div class="stack">
     <button class="bigbtn primary" data-nav="opps">Opportunities</button>
@@ -7276,6 +7353,12 @@ function vFeed(){
   ${viewToggle}${listCtl}
   <button class="chip${state.feedSwipe?' on':''}" id="feedSwipeToggle" aria-pressed="${state.feedSwipe}">Swipe mode: ${state.feedSwipe?'On':'Off'}</button></div>${freshnessHtml((info()||{}).sync)}`;
   const q=feedQueue();
+  /* The HADOS exception strip rides the board header (S3,
+     2026-12-13): for hados-buyers it sits directly under the
+     title on every board presentation; for every other tenant
+     hadosStripHtml() is empty and the board renders exactly as
+     before. */
+  const hadosStrip=hadosStripHtml();
   if(state.feedView==='list'){
     /* List view (Hayden, 2026-11-25): the same filtered queue
        as one scrollable list instead of cards. No swipe chrome
@@ -7287,19 +7370,19 @@ function vFeed(){
     stopFeedDemo();
     feedGlowClear();
     if(!q.length){
-      bare(`<h1 class="title">${title}</h1>${filters}
+      bare(`<h1 class="title">${title}</h1>${hadosStrip}${filters}
     <div class="empty">You are all caught up.</div>`, cornersFeed(), true);
       return;
     }
     const items=feedListQueue(q).map(l=>feedListRow(l)).join('');
-    bare(`<h1 class="title">${title}</h1>${filters}
+    bare(`<h1 class="title">${title}</h1>${hadosStrip}${filters}
   <div class="rows feedlist">${items}</div>
   ${state.feedErr?`<p class="demo" style="color:#ff9d9d">${esc(state.feedErr)}</p>`:''}`, cornersFeed(), true);
     return;
   }
   const l=q[state.feedIndex]||null;
   if(!l){
-    bare(`<h1 class="title">${title}</h1>${filters}
+    bare(`<h1 class="title">${title}</h1>${hadosStrip}${filters}
     <div class="empty">You are all caught up.</div>`, cornersFeed(), true);
     return;
   }
@@ -7329,7 +7412,7 @@ function vFeed(){
      in button mode the card's buttons name themselves. */
   const demo=state.feedSwipe
     ? `<div class="feeddemo" id="feedDemoTip" aria-hidden="true"></div><span class="sr-only">Swipe up for next lead, down for previous lead, right to approve, left to archive.</span>`:'';
-  bare(`<h1 class="title">${title}</h1>${filters}
+  bare(`<h1 class="title">${title}</h1>${hadosStrip}${filters}
   <div class="feedpos">${state.feedIndex+1} of ${q.length} · ${q.length-state.feedIndex-1} left</div>
   <div class="feedstage">${card}${demo}</div>
   ${state.feedErr?`<p class="demo" style="color:#ff9d9d">${esc(state.feedErr)}</p>`:''}`, cornersFeed(), true);
@@ -8455,6 +8538,7 @@ document.addEventListener('click',e=>{
   if(b.id==='feedContactBtn'){const fl=feedCurrent(); if(fl){state.selected=fl.id; openContact();} return}
   if(b.dataset.county){state.oppView='county'; state.county=b.dataset.county; return go('list')}
   if(b.dataset.lcontact){state.selected=b.dataset.lcontact; openContact(); return}
+  if(b.dataset.hadosOpen){state.selected=b.dataset.hadosOpen; state.detailBack=state.screen==='feed'?'feed':'home'; return go('detail')}
   if(b.dataset.lead){state.selected=b.dataset.lead; state.detailBack=state.screen==='feed'?'feed':'list'; return go('detail')}
   if(b.dataset.insight){state.lastInsightsView=b.dataset.insight; return go('insights')}
   if(b.dataset.status){setStatus(b.dataset.status); return}
@@ -13356,6 +13440,7 @@ function homeOrbHtml(v, tag){
       <button class="bigbtn" data-nav="help">Help Desk</button>
       <button class="bigbtn" data-nav="search">Search</button>
     </div>
+    ${hadosStripHtml()}
     <button class="quiet" data-nav="choose">Switch HQ</button>
   </div>`;
 }
