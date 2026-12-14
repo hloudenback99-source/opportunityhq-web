@@ -566,7 +566,26 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
    so the field reads through), and Switch HQ under it. The
    cluster is fixed, so it holds its place while the field
    animates beneath it; the floats keep their own corners. */
-.homeorb-top{position:fixed; top:12px; left:50%; transform:translateX(-50%); z-index:6; width:min(620px,calc(100% - 24px)); text-align:center}
+.homeorb-top{position:fixed; top:12px; left:50%; transform:translateX(-50%); z-index:6; width:min(620px,calc(100% - 24px)); text-align:center; pointer-events:none}
+/* Only the cluster's real controls take pointer events (defect
+   fix, Hayden, 2026-12-13): the cluster is a SIBLING of the
+   field layer (.orbdash, z-index 2), so its z-index 6 lifts its
+   whole box above the field's entire subtree, the feed overlay
+   included (the overlay's own z-index 7 competes only inside
+   the field's stacking context). The title's box spans the
+   cluster's full width across the overlay close button's band,
+   so wherever the centered cluster overlapped that button (any
+   viewport up to about 1400px wide; nearly everywhere on phone
+   and tablet, where the cluster is almost full width and the
+   wrapped actions make it taller) the box, not the button,
+   received the click and the X read as dead. The floor's top
+   bar never had this failure: it rides INSIDE the field layer
+   at z-index 6, under the overlay's 7. The cluster therefore
+   takes the floor bar's posture, tightened: box and title are
+   click-transparent (the floor bar's child-wide auto would
+   re-arm the title here), and the buttons and links are the
+   only live targets. */
+.homeorb-top button,.homeorb-top a{pointer-events:auto}
 .homeorb-title{margin:0 0 10px; font-size:22px; font-weight:760; letter-spacing:-.5px; text-shadow:0 1px 10px rgba(0,0,0,.75)}
 .homeorb-actions{display:flex; flex-wrap:wrap; gap:8px; justify-content:center}
 .homeorb-actions .bigbtn{width:auto; padding:9px 16px; text-decoration:none}
@@ -1696,6 +1715,7 @@ function openOrbIntro(){
       <li>Color is state: a dot's color names where that lead stands right now, the same states your lists and the stream use.</li>
       <li>Glow and pulse quicken toward the center: hot, active leads shine brighter and move faster than quiet ones at the rim.</li>
       <li>The core breathes with activity: the busier the last hour has been, the brighter it glows.</li>
+      <li>On the Floor Feed, each dot is one lead on the selected board: fresh floor activity flares its dot, and the core brightens with the last hour's event volume.</li>
     </ul>
     <h3 class="oi-sect">How to use it</h3>
     <ul class="oi-list">
@@ -3086,8 +3106,12 @@ function partnerDetailRows(it){
       .map(([k,v])=>evRow(evKeyLabel(k), Array.isArray(v)?v.join(', '):v)),
   ].join('');
 }
-function openInvDetail(itemId){
-  const it=partnerItemById(itemId); if(!it) return;
+function openInvDetail(itemId, directItem){
+  /* A caller holding the item itself (the Floor Feed's partner
+     records, which ride the orb load rather than a tenant's
+     pipeline state) passes it directly; partner surfaces look
+     the item up in the loaded pipeline, as before. */
+  const it=directItem||partnerItemById(itemId); if(!it) return;
   const rows=partnerDetailRows(it);
   $('popupRoot').innerHTML=`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Lead details">
     <button class="xbtn" id="popupX" aria-label="Close">✕</button>
@@ -7378,6 +7402,9 @@ document.addEventListener('click',e=>{
   if(b.dataset.orbOpen){openOrbRecord(b.dataset.orbOpen); return}
   if(b.dataset.orbContact){orbProfileContact(b.dataset.orbContact); return}
   if(b.dataset.orbDecide){orbProfileDecide(b.dataset.orbRec, b.dataset.orbDecide); return}
+  if(b.dataset.orbPdecide){orbPartnerDecide(b.dataset.orbRec, b.dataset.orbPdecide); return}
+  if(b.dataset.orbPcontact){orbPartnerContact(b.dataset.orbPcontact); return}
+  if(b.dataset.orbPdetail){orbPartnerDetail(b.dataset.orbPdetail); return}
   if(b.dataset.homeLead){openOrbCard(b.dataset.homeLead); return}
   if(state.screen==='feed'&&state.feedSwipeAt&&Date.now()-state.feedSwipeAt<250) return;
   if(state.screen==='invfeed'&&state.pfeedSwipeAt&&Date.now()-state.pfeedSwipeAt<250) return;
@@ -11912,28 +11939,64 @@ function updateOrbThinNote(){
 async function loadOrbData(){
   const surface=orbSurface();
   if(!surface||state.demoMode) return;
-  /* The lead read is the shell's own tenant-scoped path, the same
-     /api/leads call loadTenantData makes. On the Floor Feed it
-     runs for the selected tenant (or every non-partner HQ when
-     the filter is All tenants; partner HQs hold no leads); on
-     the home it runs for the tenant whose home it is, and only
-     that tenant. A tenant that fails to load leaves the other
+  /* The reads are the shell's own tenant-scoped paths. Board
+     tenants read their leads (the same /api/leads call
+     loadTenantData makes); partner tenants hold no leads, so
+     their floor dots come from the partner pipeline read the
+     partner surfaces use (/api/partner/pipeline, membership-
+     gated per tenant), adapted by partnerItemAdapter (Floor
+     Feed partner inventory fix, 2026-12-13: the floor used to
+     skip partner HQs outright, zeroing Michael, Austin, and
+     Regene against their own views). On the Floor Feed the
+     reads run for the selected tenant, or for every HQ when
+     the filter is All tenants; on the home they run for the
+     tenant whose home it is, and only that tenant (partner
+     homes never mount an orb, so the home read is always the
+     lead read). A tenant that fails to load leaves the other
      tenants' dots standing. */
   const homeTenant=surface==='home'?state.tenant:null;
   const slugs=surface==='home'
     ?[state.tenant]
     :(state.floorTenant==='all'
-      ?(state.tenants||[]).filter(t=>t.type!=='partner').map(t=>t.tenant)
+      ?(state.tenants||[]).map(t=>t.tenant)
       :[state.floorTenant]);
   const dots=[]; const seen=new Set();
-  /* The selection card's records ride the same two reads: one
+  /* The selection card's records ride the same reads: one
      entry per dot with the summary fields the stream card shows
      and the record's own floor events, attached below from the
-     floor-events read. Nothing extra is fetched for the orb. */
+     floor-events read (board records only: floor events name
+     board records, so partner records carry none). Nothing
+     extra is fetched for the orb. */
   const records={};
   const slugOk={};
   await Promise.all(slugs.map(async slug=>{
     try{
+      if((tenantEntry(slug)||{}).type==='partner'){
+        /* Partner branch: the pipeline read the partner's own
+           surfaces use, with no kind filter (every kind is
+           floor inventory). Each item adapts through the one
+           adapter, so its dot takes the adapter's orbState:
+           the band the item's own stage honestly supports
+           (working, approved, archived -> staged, approved,
+           archived), never a contacted, replied, or booked
+           band a partner stage cannot mean. The record carries
+           its family (kind 'partner', its sourceKind, the raw
+           item, and the adapted record) so the hover card, the
+           profile, and the thinning count all know what it is.
+           The adapter stamps the viewing tenant on its record;
+           the floor record's tenant is the item's own HQ. */
+        const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/pipeline?tenant='+encodeURIComponent(slug));
+        slugOk[slug]=true;
+        for(const it of (r.items||[])){
+          if(!it.id||seen.has(it.id)) continue;
+          seen.add(it.id);
+          const ad=partnerItemAdapter(it);
+          ad.tenant=slug;
+          dots.push({id:it.id, state:ad.orbState});
+          records[it.id]={id:it.id, tenant:slug, kind:'partner', sourceKind:ad.sourceKind||'', title:ad.title||'', state:ad.orbState, status:ad.status||'', statusText:ad.statusText||'', area:ad.area||'', type:ad.type||'', amount:null, intent:ad.intent||'', item:it, partner:ad, events:[]};
+        }
+        return;
+      }
       const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/leads?tenant='+encodeURIComponent(slug));
       slugOk[slug]=true;
       for(const row of (r.leads||[])){
@@ -12036,7 +12099,6 @@ function floorDashHtml(tenantOpts, familyOpts){
       <div class="orbstream-body">${floorStreamBodyHtml()}</div>
     </div>
     <div class="orbdash-cap">
-      <p class="muted" style="margin:0">One dot per lead on the selected board: the closer to the core, the hotter its stage; color is pipeline state. Fresh floor activity flares its dot; the core brightens with the last hour's event volume.</p>
       <p class="muted" id="orbThinNote" style="margin:4px 0 0"></p>
     </div>
   </div>`;
@@ -12431,6 +12493,7 @@ function leadProfileHtml(l, ctx={}){
 }
 function openOrbCard(id){
   const rec=orbRecord(id); if(!rec) return;
+  if(rec.kind==='partner') return openOrbPartnerCard(id);
   hideOrbHover();
   clearOrbSelection();
   const evs=rec.events||[];
@@ -12494,6 +12557,89 @@ async function openOrbRecord(id){
   closePopup(); hideOrbHover();
   if(rec.tenant&&rec.tenant!==state.tenant){ await selectTenant(rec.tenant); }
   state.selected=id; state.detailBack='list'; go('detail');
+}
+/* The partner family's profile on an orb surface (Floor Feed
+   partner inventory fix, 2026-12-13): a partner dot's profile
+   is the partner item's own record through the one adapter —
+   the same leadProfileHtml the partner surfaces render, with
+   the item's native stage text as its status word and its own
+   capability set — never a lead status and never the lead
+   write path. Contact opens the partner contact popup on the
+   item (and renders only when the item carries a contact
+   route, the partner surfaces' own rule); the decision verbs
+   are the partner pipeline's, shown only for the kinds that
+   can decide, in the group the item sits in; Open record
+   opens the item's full-record detail popup. */
+function openOrbPartnerCard(id){
+  const rec=orbRecord(id); if(!rec||rec.kind!=='partner') return;
+  hideOrbHover();
+  clearOrbSelection();
+  const ad=rec.partner||partnerItemAdapter(rec.item);
+  const caps=ad.capabilities||{};
+  const tname=(tenantEntry(rec.tenant)||{}).name||tenantMeta(rec.tenant).name||rec.tenant;
+  const group=invGroupOf(rec.item);
+  const decideBtns=!caps.canDecide?''
+    :group==='working'
+    ?`<button class="bigbtn" data-orb-pdecide="approve" data-orb-rec="${esc(id)}">Approve</button>
+      <button class="bigbtn" data-orb-pdecide="archive" data-orb-rec="${esc(id)}">Archive</button>`
+    :group==='approved'
+    ?`<button class="bigbtn" data-orb-pdecide="archive" data-orb-rec="${esc(id)}">Archive</button>
+      <button class="bigbtn" data-orb-pdecide="reopen" data-orb-rec="${esc(id)}">Move back</button>`
+    :`<button class="bigbtn" data-orb-pdecide="reopen" data-orb-rec="${esc(id)}">Move back</button>`;
+  $('popupRoot').innerHTML=`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Lead Profile">
+    <button class="xbtn" id="popupX" aria-label="Close">✕</button>
+    ${leadProfileHtml(ad,{tenantName:tname, events:[]})}
+    <div class="stack" style="margin-top:14px">
+      ${caps.canContact?`<button class="bigbtn primary" data-orb-pcontact="${esc(id)}">Contact</button>`:''}
+      ${decideBtns}
+      <button class="bigbtn" data-orb-pdetail="${esc(id)}">Open record</button>
+    </div>
+    <button class="bigbtn" id="popupBack" style="margin-top:10px">← Back</button>
+    <div class="toast" id="toast"></div></div></div>`;
+  mountCompletenessOrbs();
+}
+/* Contact from a partner profile on an orb surface: the
+   partner contact popup, opened on the record's own item. Its
+   routes are the item's contact values and it reads nothing
+   tenant-scoped, so no tenant switch is needed. */
+function orbPartnerContact(id){
+  const rec=orbRecord(id); if(!rec||rec.kind!=='partner'||!rec.item) return;
+  state.pcontactSplit=null;
+  partnerContactPopup(rec.item);
+}
+/* A partner decision from an orb surface: the partner
+   browsers' own audited action, posted the partner way (the
+   actions endpoint, an Idempotency-Key, the confirmation the
+   pipeline_decide kind requires), except the command names
+   the RECORD's tenant and the record's own lane, so a
+   decision made from the Floor Feed lands on the HQ the
+   record belongs to without switching context. On success
+   the popup closes and the orb data reloads, so the dot
+   takes the band the server's new stage gives it; on failure
+   the popup stays and says so plainly. */
+async function orbPartnerDecide(id, decision){
+  const rec=orbRecord(id); if(!rec||rec.kind!=='partner'||state.demoMode) return;
+  const ad=rec.partner||partnerItemAdapter(rec.item);
+  try{
+    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/actions',{method:'POST',headers:{'Idempotency-Key':crypto.randomUUID()},body:JSON.stringify({
+      tenant:rec.tenant, kind:'pipeline_decide', confirmed:true,
+      payload:{itemId:id, lane:ad.lane, decision},
+    })});
+    closePopup();
+    loadOrbData();
+  }catch(e){
+    const t=$('toast');
+    if(t) t.textContent='We could not save that change. Please try again.';
+  }
+}
+/* Open record for a partner item on an orb surface: the
+   item's full record in the partner detail popup (the same
+   builder the partner surfaces' More info renders), sourced
+   from the floor record itself rather than a tenant's loaded
+   pipeline. */
+function orbPartnerDetail(id){
+  const rec=orbRecord(id); if(!rec||rec.kind!=='partner'||!rec.item) return;
+  openInvDetail(id, rec.item);
 }
 
 /* The stream body, shared verbatim by the Stream view and by
