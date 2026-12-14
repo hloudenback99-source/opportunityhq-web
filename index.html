@@ -242,6 +242,12 @@ a.bigbtn{display:block;text-decoration:none}
   display:inline-block; padding:3px 11px; border-radius:999px;
   background:var(--cyan); color:#04121a; font-size:11px; font-weight:800; letter-spacing:.3px;
 }
+/* Command palette (GUI P4): group labels inside the results
+   list, and the keyboard-active result carries a visible
+   outline in the cyan family (never color alone: the active
+   row also takes the surface tint). */
+.palgroup{font-size:12px; font-weight:700; letter-spacing:.6px; text-transform:uppercase; color:var(--muted); margin:12px 2px 4px}
+.palitem.active{background:#12283d; outline:2px solid var(--cyan); outline-offset:-2px}
 .field{
   width:100%; padding:11px 12px; margin:0 0 14px;
   background:#0c1626; border:1px solid var(--line); border-radius:10px; color:var(--ink); font-size:15px;
@@ -1093,6 +1099,11 @@ const state={
   notifItems:null, notifUnread:0, notifTenant:'all', notifType:'all', notifView:'active',
   floorItems:null, floorTenant:'all', floorFamily:'all', floorErr:'', floorStreamOpen:false,
   orbFailed:false, orbLastTap:null, orbRecords:{}, orbHoverId:null, orbHoverTouch:false, homeFeedOpen:false, orbCardId:null,
+  /* GUI P4: the keyboard-walked orb selection (orbKbdId), the
+     home field's state snapshot for home-cluster round trips
+     (orbHomeSnap), and the command palette's session state. */
+  orbKbdId:null, orbHomeSnap:null,
+  paletteOpen:false, paletteQuery:'', paletteIndex:0, paletteItems:[],
   notifFrom:'choose', notifFetchedUnread:null, confirmReportId:null,
   pfeedLane:null, pfeedGroup:'working', pfeedIndex:0, pfeedView:'cards', pfeedErr:'', pfeedBusy:false, pfeedSwipeAt:0, pfeedUndo:null, pfeedExpanded:false,
   pfeedSwipe:true, pfeedSort:'recommended', pfeedAdvanced:false, pfeedStrength:'all', pfeedArea:'all', pfeedLaneFilter:'all',
@@ -1267,6 +1278,7 @@ async function bootstrap(){
 /* Pick an HQ: only now does that tenant's data load, then Home. */
 async function selectTenant(slug){
   state.tenant=slug;
+  state.orbHomeSnap=null; /* a field snapshot belongs to the HQ it was taken on (GUI P4) */
   go('loading');
   try{
     await loadTenantData(slug);
@@ -2560,7 +2572,23 @@ function chooseHqRowsHtml(shown){
     const st=[typeLabel,statusText(t.status)].filter(Boolean).join(' · ');
     // The badge exists only for a real count above zero: no badge at
     // zero, and none when the API did not send a count at all.
-    const badge=(typeof t.newLeads==='number'&&t.newLeads>0)?`<span class="badge">${t.newLeads} new</span>`:'';
+    /* Needs-attention counts (GUI P4, A10): the gate itself
+       answers "what needs me". Opportunity and Territory HQs
+       show their new count with the hot share named (hot is
+       the feed's own definition: new, posted within the last
+       12 hours; the count basis is the /api/me summary's
+       hotLeads, counted server-side per tenant). PartnerHQs
+       show their equivalent, the pipeline items whose next
+       action is the partner's own (partnerAttention). A field
+       the API did not send renders nothing, so a row never
+       shows a count without its basis; the words carry the
+       numbers, never color alone. */
+    let badge='';
+    if(t.type==='partner'){
+      if(typeof t.partnerAttention==='number'&&t.partnerAttention>0) badge=`<span class="badge">${t.partnerAttention} need you</span>`;
+    }else if(typeof t.newLeads==='number'&&t.newLeads>0){
+      badge=`<span class="badge">${t.newLeads} new${typeof t.hotLeads==='number'&&t.hotLeads>0?` · ${t.hotLeads} hot`:''}</span>`;
+    }
     const meta=(st||badge)?`<span class="hqmeta">${st?`<span class="hqstatus">${esc(st)}</span>`:''}${badge}</span>`:'';
     return `<button class="bigbtn hqbtn" data-hq="${esc(t.tenant)}"><span class="hqname">${esc(name)}</span>${meta}</button>`;
   }).join('');
@@ -6880,6 +6908,14 @@ function feedAction(name){
    and carry no confirmation gate, so a swipe can never trigger the
    engaged / outreach_sent attestations, which stay in the detail
    flow. On failure the card stays put and the error shows plainly. */
+/* Optimistic decisions (GUI P4, A4): the decision renders the
+   moment it is taken (the status applies locally and the feed
+   advances in the same pass), and the command then reconciles
+   with the server. A refusal rolls the lead back to its prior
+   status and its place in the queue, with the reason stated in
+   words on the card (state.feedErr). The write itself is the
+   one existing path: same endpoint, same Idempotency-Key, same
+   undo-history refresh on success. */
 async function feedDecide(target){
   if(state.feedBusy) return;
   const l=feedCurrent(); if(!l) return;
@@ -6894,16 +6930,24 @@ async function feedDecide(target){
     return;
   }
   state.feedBusy=true; state.feedErr='';
+  const prevStatus=l.status;
+  l.status=target; l.pendingSync=true;
+  state.feedExpanded=false;
+  render();
   try{
     await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/leads/'+encodeURIComponent(l.id)+'/status',{
       method:'POST',
       headers:{'Idempotency-Key': crypto.randomUUID()},
       body:JSON.stringify({tenant:state.tenant, status:target, confirmConversation:false, confirmSent:false})
     });
-    l.status=target; l.pendingSync=true;
-    state.feedExpanded=false;
   }catch(e){
+    l.status=prevStatus; l.pendingSync=false;
     state.feedErr=STATUS_ERRORS[e.code]||'We could not save that change. Please try again.';
+    const at=feedQueue().findIndex(x=>x.id===l.id);
+    if(at>=0) state.feedIndex=at;
+    state.feedBusy=false;
+    render();
+    return;
   }
   state.feedBusy=false;
   loadUndoActions();
@@ -7851,6 +7895,147 @@ function vSearch(){
   <input class="field searchbox" id="searchInput" placeholder="Type to search" value="${esc(state.lastSearch||'')}" aria-label="Search">
   <div class="rows">${results}</div>`, corners('home'), true);
 }
+/* ---- Command palette (GUI P4, A6; the HO-0174 command
+   palette adoption) ----
+   Cmd-K / Ctrl-K anywhere in the signed-in shell opens the
+   palette: a Standard 6 popup (the shared .popup frame, the
+   sticky ✕ as its first control) holding one search field and
+   one results list. It searches only what this session already
+   lawfully holds, and fetches nothing: the user's own HQs (the
+   /api/me entries in state.tenants), the screens of the HQ on
+   screen, and the open HQ's loaded leads. Cross-tenant
+   isolation is therefore structural: a session's palette can
+   never name another tenant's HQ, counts, or leads, because
+   none are in its memory. Actions are navigation only: jump
+   to an HQ, a screen, or a lead's detail. No state-changing
+   command rides the palette. Keyboard-first: arrows move the
+   active result, Enter jumps, Escape closes, Tab stays inside
+   the palette while it is open, and closing returns focus to
+   whatever held it before the palette opened. Demo: the
+   palette never opens (Standard 7), and Cmd-K keeps its old
+   road to the Search screen there. */
+let paletteReturnFocus=null;
+function paletteScreens(){
+  const out=[];
+  const t=state.tenant?tenantEntry(state.tenant):null;
+  if(state.tenant&&t){
+    out.push({kind:'screen', screen:'home', label:'Home', sub:(t.name||chooseTenantName(t))+' home'});
+    if(t.type!=='partner'){
+      out.push({kind:'screen', screen:'opps', label:'Opportunities', sub:'The opportunity menu'});
+      out.push({kind:'screen', screen:'feed', label:'Feed', sub:'New leads, one at a time'});
+      out.push({kind:'screen', screen:'insights', label:'Insights', sub:'This HQ at a glance'});
+      if(listsOnFor(state.tenant)) out.push({kind:'screen', screen:'lists', label:'Saved Lists', sub:'Lists for this HQ'});
+      out.push({kind:'screen', screen:'help', label:'Help Desk', sub:'Book a session'});
+    }
+    out.push({kind:'screen', screen:'search', label:'Search', sub:'Search this HQ'});
+  }
+  if(isAdmin()) out.push({kind:'screen', screen:'floor', label:'Floor Feed', sub:'Every HQ on one field'});
+  out.push({kind:'screen', screen:'choose', label:'Choose your HQ', sub:'The HQ picker'});
+  return out;
+}
+function paletteBuild(){
+  const q=(state.paletteQuery||'').trim().toLowerCase();
+  const match=s=>!q||String(s||'').toLowerCase().includes(q);
+  const items=[];
+  let n=0;
+  for(const t of (state.tenants||[])){
+    if(n>=8) break;
+    const name=chooseTenantName(t);
+    const sub=[HQ_TYPE_LABELS[t.type]||'', statusText(t.status)].filter(Boolean).join(' · ');
+    if(match(name+' '+sub)){ items.push({kind:'hq', tenant:t.tenant, label:name, sub, group:'Your HQs'}); n++; }
+  }
+  n=0;
+  for(const s of paletteScreens()){
+    if(n>=8) break;
+    if(match(s.label+' '+s.sub)){ items.push({...s, group:'Go to'}); n++; }
+  }
+  /* Leads ride only a typed query: the group is the open HQ's
+     loaded board, never another tenant's, and an untyped
+     palette stays a jump list, not a board dump. */
+  if(q&&state.tenant){
+    const t=tenantEntry(state.tenant);
+    if(t&&t.type!=='partner'){
+      n=0;
+      for(const l of leads()){
+        if(n>=8) break;
+        if(match(l.title+' '+(l.area||'')+' '+statusLabel(l.status))) items.push({kind:'lead', id:l.id, label:l.title||'Lead', sub:[l.area||'', statusLabel(l.status)].filter(Boolean).join(' · '), group:'Leads in this HQ'});
+      }
+    }
+  }
+  return items;
+}
+function paletteResultsHtml(){
+  const items=state.paletteItems;
+  if(!items.length) return '<div class="empty">No matches.</div>';
+  let lastGroup='';
+  return items.map((it,i)=>{
+    const head=it.group!==lastGroup?`<div class="palgroup">${esc(it.group)}</div>`:'';
+    lastGroup=it.group;
+    return `${head}<button class="row leadbtn palitem${i===state.paletteIndex?' active':''}" data-pal="${i}" role="option" aria-selected="${i===state.paletteIndex?'true':'false'}"><span class="lt">${esc(it.label)}</span><span class="lm">${esc(it.sub||'')}</span></button>`;
+  }).join('');
+}
+function renderPaletteResults(){
+  const root=$('paletteResults');
+  if(root) root.innerHTML=paletteResultsHtml();
+}
+function openPalette(){
+  if(state.demoMode||!state.user) return;
+  if($('popupRoot').innerHTML) return; /* the palette never replaces another popup */
+  paletteReturnFocus=document.activeElement||null;
+  state.paletteOpen=true; state.paletteQuery=''; state.paletteIndex=0;
+  state.paletteItems=paletteBuild();
+  openPopup(`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Command palette">
+    <button class="xbtn" id="popupX" aria-label="Close">✕</button>
+    <h2 class="ptitle">Jump to</h2>
+    <input class="field" id="paletteInput" type="text" placeholder="Search HQs, screens, leads" aria-label="Search HQs, screens, leads" autocomplete="off">
+    <div class="rows" id="paletteResults" role="listbox" aria-label="Results">${paletteResultsHtml()}</div>
+  </div></div>`, 'command-palette');
+  const inp=$('paletteInput'); if(inp) inp.focus();
+}
+function closePalette(){
+  if(!state.paletteOpen) return;
+  state.paletteOpen=false; state.paletteItems=[]; state.paletteQuery=''; state.paletteIndex=0;
+  const pat=popupStack.findIndex(p=>p.key==='command-palette');
+  if(pat>=0){ $(popupStack[pat].root).innerHTML=''; popupStack.splice(pat,1); syncPopupToast(); }
+  const back=paletteReturnFocus; paletteReturnFocus=null;
+  if(back&&document.contains(back)&&typeof back.focus==='function') back.focus();
+}
+function paletteMove(dir){
+  const n=state.paletteItems.length; if(!n) return;
+  state.paletteIndex=((state.paletteIndex+dir)%n+n)%n;
+  renderPaletteResults();
+}
+function paletteActivate(item){
+  if(!item) return;
+  closePalette();
+  if(item.kind==='hq'){
+    if(item.tenant!==state.tenant) selectTenant(item.tenant);
+    else go('home');
+    return;
+  }
+  if(item.kind==='screen'){
+    if(item.screen==='choose'){ showChoose(); return; }
+    if(item.screen==='floor'){ openFloorFeed(); return; }
+    if(item.screen==='feed'){ openFeed('all'); return; }
+    go(item.screen);
+    return;
+  }
+  if(item.kind==='lead'){
+    state.selected=item.id; state.detailBack='home'; go('detail');
+    return;
+  }
+}
+/* Focus trap: while the palette is open, Tab cycles among the
+   palette's own focusable elements (the field, the results,
+   the close control) and never leaves for the screen behind. */
+function paletteTrapTab(e){
+  const root=$('popupRoot'); if(!root) return;
+  const focusables=[...root.querySelectorAll('button, input')].filter(el=>!el.disabled&&el.offsetParent!==null);
+  if(!focusables.length) return;
+  const first=focusables[0], last=focusables[focusables.length-1];
+  if(e.shiftKey&&document.activeElement===first){ e.preventDefault(); last.focus(); }
+  else if(!e.shiftKey&&document.activeElement===last){ e.preventDefault(); first.focus(); }
+}
 function render(){
   if(state.screen!=='feed') stopFeedChrome();
   if(!['invfeed','newterritory','liveopps'].includes(state.screen)) clearPartnerZones();
@@ -8274,6 +8459,8 @@ document.addEventListener('click',e=>{
   if(b.dataset.insight){state.lastInsightsView=b.dataset.insight; return go('insights')}
   if(b.dataset.status){setStatus(b.dataset.status); return}
   if(b.id==='contactBtn'){openContact(); return}
+  if(b.id==='popupX'&&state.paletteOpen){closePalette(); return}
+  if(b.dataset.pal!==undefined){paletteActivate(state.paletteItems[Number(b.dataset.pal)]); return}
   if(b.id==='popupX'){closePopup(); return}
   if(b.id==='popupBack'){closePopup(); return}
   if(b.id==='pickerBack'){state.contactSplit=null; renderContactPopup(); return}
@@ -8702,18 +8889,27 @@ function vListRun(){
   </div>
   ${vRunDecisions(it)}`, corners('lists'), true);
 }
+/* Optimistic (GUI P4, A4), the feed's pattern on the runner:
+   the decision and its confirmation line render at once, the
+   command reconciles behind them, and a refusal restores the
+   lead's prior status and replaces the line with the reason,
+   in words, where the decision was taken. */
 async function runDecide(target){
   const lead=runLead(); if(!lead||state.runBusy) return;
   state.runBusy=true; state.runErr=''; state.runMsg='';
+  const prevStatus=lead.status;
+  lead.status=target; lead.pendingSync=true;
+  state.runMsg=target==='reviewing'?'Approved.':'Archived.';
+  render();
   try{
     await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/leads/'+encodeURIComponent(lead.id)+'/status',{
       method:'POST',
       headers:{'Idempotency-Key': crypto.randomUUID()},
       body:JSON.stringify({tenant:state.tenant, status:target, confirmConversation:false, confirmSent:false})
     });
-    lead.status=target; lead.pendingSync=true;
-    state.runMsg=target==='reviewing'?'Approved.':'Archived.';
   }catch(e){
+    lead.status=prevStatus; lead.pendingSync=false;
+    state.runMsg='';
     state.runErr=STATUS_ERRORS[e.code]||'We could not save that change. Please try again.';
   }
   state.runBusy=false;
@@ -10130,6 +10326,80 @@ async function runMark(nextState){
       return { id: d.id, x: sp.x, y: sp.y, radius: dotRender(d).radius * view.scale };
     }
 
+    /* ---- Keyboard navigation (additive, GUI P4) ----
+       The host's keyboard path steps the SAME selection a
+       pointer tap sets (setSelected above, with everything it
+       carries: the gold emanation today, the park and the gold
+       beam where the selection build provides them), so a
+       keyboard selection and a tapped selection are the same
+       state, never parallel ones. The cycle order is stable and
+       documented: band first (outermost band to innermost),
+       then the dot's placement angle (its anchor angle when
+       re-anchored), then id as the final tiebreak. The order is
+       computed from the field's geometry at the moment the live
+       dot SET last changed and is cached against that set, so
+       ambient drift and band travel between keypresses can
+       never reorder the walk mid-sequence; a data refresh that
+       adds or removes dots rebuilds it. Leaving dots are not
+       in the order. In the nested model there is no field to
+       walk: both entry points stand down. */
+    var navOrder = null;
+    var navOrderKey = '';
+    function computeNavOrder() {
+      var live = dots.filter(function (d) { return !d.leaving; });
+      var key = live.map(function (d) { return d.id; }).sort().join('|');
+      if (navOrder && key === navOrderKey) return navOrder;
+      var sorted = live.slice().sort(function (a, b) {
+        if (a.band !== b.band) return a.band - b.band;
+        var aa = wrapAngle(a.anchor ? a.anchorAngle : a.angle);
+        var bb = wrapAngle(b.anchor ? b.anchorAngle : b.angle);
+        if (aa !== bb) return aa - bb;
+        return a.id < b.id ? -1 : (a.id > b.id ? 1 : 0);
+      });
+      navOrder = sorted.map(function (d) { return d.id; });
+      navOrderKey = key;
+      return navOrder;
+    }
+    function cycleOrder() {
+      if (destroyed || mode !== 'field') return [];
+      return computeNavOrder().slice();
+    }
+    /* Step the selection one dot along the cycle order,
+       wrapping at both ends. With no selection (or a selection
+       the field no longer holds), forward starts at the first
+       dot and backward at the last. Returns the newly selected
+       id, or null when the field holds no dot to select. */
+    function cycleSelection(dir) {
+      if (destroyed || mode !== 'field') return null;
+      var order = computeNavOrder();
+      if (!order.length) return null;
+      var step = dir < 0 ? -1 : 1;
+      var idx = selectedId === null ? -1 : order.indexOf(selectedId);
+      var next = idx < 0
+        ? (step > 0 ? order[0] : order[order.length - 1])
+        : order[(idx + step + order.length) % order.length];
+      if (!setSelected(next)) return null;
+      return next;
+    }
+
+    /* Restore a viewport captured from stats().view (additive,
+       GUI P4): the host snapshots the view before a screen that
+       replaces the field unmounts it and hands the snapshot
+       back when the field remounts, so the user's pan and zoom
+       survive the round trip. The scale clamps to the zoom
+       range and the pan re-clamps against the current canvas,
+       exactly as a live gesture would leave it; a reset glide
+       in flight is cancelled. */
+    function restoreView(v) {
+      if (destroyed || !v) return false;
+      view.scale = (typeof v.scale === 'number' && isFinite(v.scale)) ? clamp(v.scale, D.ZOOM_MIN, D.ZOOM_MAX) : 1;
+      view.x = (typeof v.x === 'number' && isFinite(v.x)) ? v.x : 0;
+      view.y = (typeof v.y === 'number' && isFinite(v.y)) ? v.y : 0;
+      viewAnim = null;
+      clampPan();
+      return true;
+    }
+
     /* ---- Pointer machine ---- */
     function eventPoint(e) {
       var rect = canvas.getBoundingClientRect ? canvas.getBoundingClientRect() : { left: 0, top: 0 };
@@ -11318,6 +11588,9 @@ async function runMark(nextState){
       collapseRecord: collapseRecord,
       setSelected: setSelected,
       selectedPosition: selectedPosition,
+      cycleOrder: cycleOrder,
+      cycleSelection: cycleSelection,
+      restoreView: restoreView,
       resize: resize,
       setPaused: setPaused,
       setEffects: setEffects,
@@ -12678,12 +12951,30 @@ const ORB_STATE_BY_STATUS=Object.freeze({
   closed:'archived',
   expired:'archived',
 });
-let orbTimer=null, orbInst=null, orbCanvasEl=null, orbPayload=null;
+let orbTimer=null, orbInst=null, orbCanvasEl=null, orbPayload=null, orbSurfaceKind=null;
+/* The home cluster's panel screens (GUI P4, A2): the panels
+   reached from the orb home's own action cluster (Saved Lists
+   and its chain, Help Desk, Search) plus Notifications. A trip
+   from the home to one of these keeps the field's state; trips
+   to the surfaces that genuinely replace the field (Insights,
+   the Opportunities lead browser) and everywhere else do not. */
+const ORB_CLUSTER_SCREENS=new Set(['lists','listdetail','listrun','help','search','notifs']);
 function destroyOrb(){
   if(orbInst){ try{ orbInst.destroy(); }catch(_){ } orbInst=null; }
   orbCanvasEl=null;
+  orbSurfaceKind=null;
 }
 function stopOrb(){
+  /* Home backdrop persistence (GUI P4, A2): leaving the orb
+     home for a home-cluster panel snapshots the field's state
+     (viewport + selection + the open card) before the instance
+     goes, and mountOrb restores it on the return trip, so the
+     field the user left is the field they come back to. The
+     snapshot is taken before the selection is cleared below. */
+  if(orbInst&&orbSurfaceKind==='home'&&ORB_CLUSTER_SCREENS.has(state.screen)){
+    const st=orbInst.stats();
+    state.orbHomeSnap={tenant:state.tenant, selectedId:st.selected||null, view:st.view, cardId:state.orbCardId||null};
+  }
   if(orbTimer){ clearInterval(orbTimer); orbTimer=null; }
   hideOrbHover();
   clearOrbSelection();
@@ -12765,6 +13056,7 @@ function mountOrb(){
       },
     });
     orbCanvasEl=cv;
+    orbSurfaceKind=orbSurface();
   }catch(e){
     orbInst=null; orbCanvasEl=null; state.orbFailed=true;
     const stage=$('orbStage');
@@ -12774,6 +13066,23 @@ function mountOrb(){
     return;
   }
   if(orbPayload) orbInst.setData(orbPayload);
+  /* Home-cluster round trip (GUI P4, A2): a snapshot taken
+     when a home-cluster panel replaced the field restores the
+     viewport and the selection on the fresh instance, and the
+     hover card reopens when it was open. One-shot: the snapshot
+     clears as it is consumed, and a snapshot naming another
+     HQ never applies here. */
+  const snap=state.orbHomeSnap;
+  if(snap&&orbSurface()==='home'){
+    state.orbHomeSnap=null;
+    if(snap.tenant===state.tenant){
+      if(orbInst.restoreView) orbInst.restoreView(snap.view);
+      if(snap.selectedId&&orbInst.setSelected&&orbInst.setSelected(snap.selectedId)){
+        state.orbKbdId=snap.selectedId;
+        if(snap.cardId&&snap.cardId===snap.selectedId) openOrbHoverCard(snap.selectedId);
+      }
+    }
+  }
   updateOrbThinNote();
 }
 /* The thinning count is the library's own: when a board outgrows
@@ -13085,6 +13394,7 @@ const ORB_STATE_COLORS={staged:'#6fa8bf', approved:'#5da87c', contacted:'#bfa26e
 function orbRecord(id){ return (state.orbRecords||{})[id]||null; }
 function handleOrbTap(d){
   const id=d.id||null; if(!id||!orbRecord(id)) return;
+  state.orbKbdId=id; /* a tap and the keyboard walk share one selection: Enter and the arrows continue from here */
   hideOrbHover();
   openOrbHoverCard(id);
 }
@@ -13153,9 +13463,28 @@ function orbCardFollow(){
    selection mark. */
 function clearOrbSelection(){
   state.orbCardId=null;
+  state.orbKbdId=null;
   if(orbCardRaf!==null){ cancelAnimationFrame(orbCardRaf); orbCardRaf=null; }
   const root=$('orbCardRoot'); if(root) root.innerHTML='';
   if(orbInst&&orbInst.setSelected) orbInst.setSelected(null);
+}
+/* Keyboard orb navigation (GUI P4, A6): the arrow keys walk
+   the field's selection one dot at a time through the
+   library's cycle order (band, then placement angle, then
+   id), and the walk sets the LIBRARY's selection, the same
+   state a pointer tap sets, so the selection presentation
+   (the parked dot, its emanation, the beam where the build
+   carries it) is identical for keyboard and pointer. With
+   the hover card open, the walk moves the card to the new
+   dot, exactly as tapping another dot does; with it closed,
+   the selection presentation alone marks the dot until Enter
+   opens its card through handleOrbTap, the tap's own path. */
+function orbCycle(dir){
+  if(!orbInst||typeof orbInst.cycleSelection!=='function') return;
+  const id=orbInst.cycleSelection(dir);
+  if(!id) return;
+  state.orbKbdId=id;
+  if(state.orbCardId) openOrbHoverCard(id);
 }
 function showOrbHover(id, x, y, touch){
   const rec=orbRecord(id); const root=$('orbHoverRoot'); const frame=$('orbCanvas');
@@ -13410,26 +13739,35 @@ async function orbProfileContact(id){
    status endpoint, an Idempotency-Key, no confirmation gates
    from 'new'), except the command names the RECORD's tenant,
    so a decision made from the Floor Feed lands on the HQ the
-   record belongs to without switching context. On success the
-   popup closes and the orb data reloads, so the dot takes its
-   new band; on failure the popup stays and says so plainly. */
+   record belongs to without switching context. Optimistic
+   (GUI P4, A4), the feed's pattern: the record takes its new
+   state at once, the popup closes, and the orb data reloads
+   so the dot takes its new band; the command reconciles
+   behind it, and a refusal restores the record's prior state,
+   reloads again so the dot returns to its band, and states
+   the reason in words. */
 async function orbProfileDecide(id, target){
   const rec=orbRecord(id); if(!rec||state.demoMode) return;
+  const prevStatus=rec.status, prevLeadStatus=rec.lead?rec.lead.status:null, prevState=rec.state;
+  rec.status=target;
+  if(rec.lead) rec.lead.status=target;
+  rec.state=ORB_STATE_BY_STATUS[target]||rec.state;
+  closePopup();
+  loadOrbData();
   try{
     await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/leads/'+encodeURIComponent(id)+'/status',{
       method:'POST',
       headers:{'Idempotency-Key': crypto.randomUUID()},
       body:JSON.stringify({tenant:rec.tenant, status:target, confirmConversation:false, confirmSent:false})
     });
-    rec.status=target;
-    if(rec.lead) rec.lead.status=target;
-    rec.state=ORB_STATE_BY_STATUS[target]||rec.state;
-    closePopup();
     loadUndoActions();
     loadOrbData();
   }catch(e){
-    const t=$('toast');
-    if(t) t.textContent='We could not save that change. Please try again.';
+    rec.status=prevStatus;
+    if(rec.lead) rec.lead.status=prevLeadStatus;
+    rec.state=prevState;
+    loadOrbData();
+    alert(STATUS_ERRORS[e.code]||'We could not save that change. Please try again.');
   }
 }
 async function openOrbRecord(id){
@@ -13701,7 +14039,7 @@ async function openNotification(id){
    top popup only; the paths that leave the surface entirely
    (sign-out, a cross-HQ switch, opening a record) call
    closeAllPopups. */
-function closePopup(){ clearOrbSelection();
+function closePopup(){ if(state.paletteOpen){ closePalette(); return; } clearOrbSelection();
   if(popupStack.length>1){
     const top=popupStack.pop();
     $(top.root).innerHTML='';
@@ -13785,20 +14123,29 @@ async function setStatus(target){
   let confirmConversation=false, confirmSent=false;
   if(target==='engaged'){ if(!confirm('Was there a real two-way conversation?')) return; confirmConversation=true; }
   if(target==='outreach_sent'){ if(!confirm('Was outreach actually sent outside this app?')) return; confirmSent=true; }
+  /* Optimistic (GUI P4, A4): the gates above run FIRST, before
+     anything renders; a declined gate sends nothing and changes
+     nothing, exactly as before. Past the gates the decision
+     renders at once and the command reconciles behind it.
+     202 = the command is validated and queued for write-back:
+     it is not "saved" until the worker verifies it in Notion,
+     so the local status is flagged as saving (pendingSync) and
+     the next refresh shows the verified state. A refusal rolls
+     the status back and states the reason in words. */
+  const l=leads().find(x=>x.id===state.selected);
+  const prevStatus=l?l.status:null;
+  if(l){ l.status=target; l.pendingSync=true; }
+  go('detail');
   try{
     await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/leads/'+encodeURIComponent(state.selected)+'/status',{
       method:'POST',
       headers:{'Idempotency-Key': crypto.randomUUID()},
       body:JSON.stringify({tenant:state.tenant, status:target, confirmConversation, confirmSent})
     });
-    // 202 = the command is validated and queued for write-back. It is not
-    // "saved" until the worker verifies it in Notion, so flag it as saving
-    // and let the next refresh show the verified state.
-    const l=leads().find(x=>x.id===state.selected);
-    if(l){ l.status=target; l.pendingSync=true; }
-    go('detail');
   }catch(e){
+    if(l){ l.status=prevStatus; l.pendingSync=false; }
     alert(STATUS_ERRORS[e.code]||'We could not save that change. Please try again.');
+    if(state.screen==='detail') render();
   }
 }
 /* ---- Login-screen demo (Hayden, 2026-12-08) ----
@@ -13931,6 +14278,7 @@ document.addEventListener('input',e=>{
   if(e.target.id==='fxSlider'){ const pct=Math.max(0,Math.min(100,Number(e.target.value)||0)); applyEffectsIntensity(pct/100); const wrap=e.target.parentElement; const lbl=wrap&&wrap.querySelector('[data-fx-pct]'); if(lbl) lbl.textContent=pct+'%'; }
   if(e.target.id==='chooseSearchInput'){state.chooseSearch=e.target.value; updateChooseList();}
   if(e.target.id==='searchInput'){state.lastSearch=e.target.value; render(); const si=$('searchInput'); if(si){si.focus(); si.setSelectionRange(si.value.length,si.value.length)}}
+  if(e.target.id==='paletteInput'){state.paletteQuery=e.target.value; state.paletteIndex=0; state.paletteItems=paletteBuild(); renderPaletteResults();}
 });
 document.addEventListener('change',e=>{
   if(e.target.id==='fxSlider'){ applyEffectsIntensity(Math.max(0,Math.min(100,Number(e.target.value)||0))/100); persistEffectsIntensity(); }
@@ -13966,12 +14314,48 @@ document.addEventListener('change',e=>{
   if(e.target.id==='naTerritorySel'){state.naTerritory=e.target.value; state.naIndustry=''; state.naErr=''; render();}
   if(e.target.id==='naIndustrySel'){state.naIndustry=e.target.value; state.naErr=''; render();}
 });
-document.addEventListener('click',e=>{ if(e.target.id==='overlay') closePopup(); });
+document.addEventListener('click',e=>{ if(e.target.id==='overlay'){ if(state.paletteOpen) closePalette(); else closePopup(); } });
 document.addEventListener('keydown',e=>{
+  /* Command palette keys (GUI P4): while the palette is open it
+     owns the keyboard: Escape closes it (with focus returned),
+     the arrows move the active result, Enter jumps, and Tab is
+     trapped inside it. Nothing behind it sees these keys. */
+  if(state.paletteOpen){
+    if(e.key==='Escape'){closePalette(); return}
+    if(e.key==='ArrowDown'){e.preventDefault(); paletteMove(1); return}
+    if(e.key==='ArrowUp'){e.preventDefault(); paletteMove(-1); return}
+    if(e.key==='Enter'){const it=state.paletteItems[state.paletteIndex]; if(it){e.preventDefault(); paletteActivate(it);} return}
+    if(e.key==='Tab'){paletteTrapTab(e); return}
+    return;
+  }
   if(e.key==='Escape'&&state.undoOpen){closeUndoPanel(); return}
   if(e.key==='Escape'&&state.appStatusOpen){closeAppStatus(); return}
-  if(e.key==='Escape'&&state.orbCardId){clearOrbSelection(); return}
+  if(e.key==='Escape'&&(state.orbCardId||state.orbKbdId)){clearOrbSelection(); return}
   if(e.key==='Escape'&&$('popupRoot').innerHTML){closePopup(); return}
+  /* Orb keyboard navigation (GUI P4, A6): on the orb surfaces,
+     with no popup open and focus off any interactive control
+     (the same discipline the feed's arrows use), the arrow
+     keys walk the field's selection dot by dot and Enter opens
+     the selected dot's hover card through the tap's own path.
+     The walk's selection is the library's, so the presentation
+     is the tap's presentation. Reduced motion is the library's
+     standing behavior and is untouched by the walk. */
+  if(orbSurface()&&!$('popupRoot').innerHTML&&(e.key.startsWith('Arrow')||e.key==='Enter')){
+    const ae=document.activeElement;
+    const onControl=ae&&(['BUTTON','SELECT','INPUT','TEXTAREA'].includes(ae.tagName)||ae.isContentEditable);
+    if(!onControl){
+      if(e.key.startsWith('Arrow')){
+        e.preventDefault();
+        orbCycle(e.key==='ArrowRight'||e.key==='ArrowDown'?1:-1);
+        return;
+      }
+      if(e.key==='Enter'&&state.orbKbdId&&orbRecord(state.orbKbdId)){
+        e.preventDefault();
+        handleOrbTap({id:state.orbKbdId});
+        return;
+      }
+    }
+  }
   /* Feed arrow keys (desktops): same four actions as swipe and tap.
      Only on the feed screen in swipe mode, never while a popup is
      open, and never while focus sits on an interactive control:
@@ -14026,7 +14410,16 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&document.activeElement?.id==='fu'){e.preventDefault(); attemptForgot(); return}
   if(e.key==='Enter'&&document.activeElement?.id==='np'){e.preventDefault(); attemptSetPassword(); return}
   const inField=['INPUT','TEXTAREA'].includes(document.activeElement?.tagName);
-  if(((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k')||(e.key==='/'&&!inField)){
+  /* Cmd-K / Ctrl-K opens the command palette (GUI P4); in the
+     demo, where the palette never opens, it keeps its old road
+     to the Search screen. The '/' shortcut is unchanged. */
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){
+    e.preventDefault();
+    if(state.user&&!state.demoMode) openPalette();
+    else if(state.user) go('search');
+    return;
+  }
+  if(e.key==='/'&&!inField){
     e.preventDefault(); if(state.user) go('search');
   }
   if(e.key==='Escape'&&state.tenant) go('home');
