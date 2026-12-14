@@ -450,7 +450,71 @@ button.row:hover{border-color:rgba(31,226,255,.55)}
   font-size:12px; font-weight:800; display:grid; place-items:center;
 }
 .badge.late{background:var(--glow-archive); color:#fff}
+/* The profile button (MissionHQ package, 2026-12-14): the bell's
+   cluster mate, same chrome, parked to the bell's LEFT so the bell
+   keeps its top-right corner. Initials from the login email; the
+   person glyph when no initials can be derived. */
+.profile-float{
+  position:fixed; right:76px; top:calc(16px + env(safe-area-inset-top, 0px)); z-index:40;
+  width:52px; height:52px; border-radius:50%;
+  background:rgba(22,35,58,.92); border:1px solid var(--line); color:var(--ink);
+  font-size:15px; font-weight:700; display:grid; place-items:center;
+  box-shadow:0 14px 34px rgba(0,0,0,.45);
+}
 .notifdot{display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--cyan); margin-right:8px; vertical-align:1px}
+/* MissionHQ (Hayden, 2026-12-14): the bell panel's three tabs,
+   the current-step pulse, the bell nudge and completion flash,
+   and the Sphere of Achievements. Color language: GOLD
+   (#d9b45c) is the current target and the nudge; NEON BLUE
+   (#57c8ff) marks what unlocks next; NEON PURPLE (#9a86c4) is
+   the completion accent. The pulse honors reduced motion with
+   a static outline. */
+.belltabs{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px}
+.belltab{position:relative; padding:10px 16px; border-radius:999px; background:rgba(22,35,58,.55); border:1px solid var(--line); color:var(--ink); font-size:15px; font-weight:600; cursor:pointer}
+.belltab.on{border-color:var(--cyan); color:var(--cyan); font-weight:750}
+.bell-tabdot{position:absolute; top:6px; right:8px; width:8px; height:8px; border-radius:50%; background:#d9b45c; box-shadow:0 0 7px rgba(217,180,92,.85)}
+.bell-dot{position:absolute; top:3px; left:3px; width:11px; height:11px; border-radius:50%; background:#d9b45c; box-shadow:0 0 8px rgba(217,180,92,.85)}
+.mission-pulse{outline:2px solid #d9b45c; outline-offset:2px; box-shadow:0 0 0 4px rgba(217,180,92,.22), 0 0 18px rgba(217,180,92,.45); animation:missionpulse 2s ease-in-out infinite}
+@keyframes missionpulse{0%,100%{box-shadow:0 0 0 3px rgba(217,180,92,.16), 0 0 10px rgba(217,180,92,.30)}50%{box-shadow:0 0 0 6px rgba(217,180,92,.30), 0 0 22px rgba(217,180,92,.55)}}
+.bell-nudge{animation:missionpulse 1.2s ease-in-out 2}
+.bell-flash{animation:bellflash 1.25s ease}
+@keyframes bellflash{0%{box-shadow:0 0 0 0 rgba(154,134,196,0)}30%{box-shadow:0 0 0 6px rgba(154,134,196,.45), 0 0 26px rgba(154,134,196,.60)}100%{box-shadow:0 0 0 0 rgba(154,134,196,0)}}
+@media (prefers-reduced-motion: reduce){
+  .mission-pulse{animation:none}
+  .bell-nudge{animation:none; outline:2px solid #d9b45c; outline-offset:2px}
+  .bell-flash{animation:none}
+}
+.mhead{display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap}
+.mchip{flex:none; padding:4px 12px; border-radius:999px; border:1px solid rgba(217,180,92,.55); color:#d9b45c; font-size:13px; font-weight:750}
+.mtoggle{display:flex; align-items:center; gap:9px; font-size:15px; font-weight:600; margin:10px 0 4px; cursor:pointer}
+.mtoggle input{width:20px; height:20px; accent-color:#d9b45c}
+.mcard{padding:16px; background:rgba(22,35,58,.55); border:1px solid var(--line); border-radius:14px; margin-top:14px}
+.mcard h3{margin:0 0 4px; font-size:18px}
+.mpurpose{color:var(--muted); font-size:15px; margin:0 0 12px}
+.mstep{display:flex; gap:11px; align-items:flex-start; padding:8px 0; border-top:1px solid rgba(140,170,200,.12)}
+.mstep:first-of-type{border-top:0}
+.mmark{flex:none; width:24px; height:24px; border-radius:50%; border:2px solid var(--line); display:grid; place-items:center; font-size:14px; font-weight:800; color:transparent; margin-top:1px}
+.mstep.done .mmark{border-color:#9a86c4; background:#9a86c4; color:#160b2a}
+.mstep.current .mmark{border-color:#d9b45c; box-shadow:0 0 0 3px rgba(217,180,92,.25), 0 0 10px rgba(217,180,92,.4)}
+.mstep .mt{font-size:15px; font-weight:650}
+.mstep .mh{color:var(--muted); font-size:14px; margin-top:2px}
+.mshow{margin-top:7px; padding:7px 14px; border-radius:999px; background:transparent; border:1px solid rgba(217,180,92,.6); color:#d9b45c; font-size:14px; font-weight:700; cursor:pointer}
+.mladder{margin-top:16px; display:flex; flex-direction:column; gap:8px}
+.mrun{display:flex; justify-content:space-between; align-items:center; gap:10px; width:100%; text-align:left; padding:12px 14px; border-radius:12px; background:rgba(22,35,58,.4); border:1px solid var(--line); color:var(--ink); font-size:15px; font-weight:650; cursor:pointer}
+.mrun .mst{font-size:13px; font-weight:750; color:var(--muted)}
+.mrun.next{border-color:rgba(87,200,255,.55)}
+.mrun.next .mst{color:#57c8ff}
+.mrun.done .mst{color:#9a86c4}
+.mdaily{margin-top:16px}
+.xpbar{height:9px; border-radius:99px; background:rgba(140,170,200,.18); overflow:hidden; margin:10px 0 6px}
+.xpbar>i{display:block; height:100%; background:#d9b45c; border-radius:99px}
+.lvlbadge{display:inline-grid; place-items:center; min-width:46px; height:46px; padding:0 10px; border-radius:50%; border:2px solid #d9b45c; color:#d9b45c; font-weight:800; font-size:17px}
+.spherewrap{display:flex; flex-direction:column; align-items:center; gap:8px; margin-top:8px}
+#sphereCanvas{touch-action:none; cursor:grab}
+.sphere-detail{min-height:22px; text-align:center; font-size:15px}
+.sphere-legend{display:flex; gap:14px; flex-wrap:wrap; justify-content:center; font-size:13px; color:var(--muted)}
+.sphere-legend i{display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px}
+.achviewrow{display:flex; gap:8px; margin:10px 0 4px}
 /* Engine leg cards (Phase 2B, 2026-12-03): compact leg cards
    mirroring the engine map's state treatments (endpoint contract
    Section 5) in the shell's own idiom. Each leg card carries its
@@ -977,7 +1041,7 @@ html[data-theme="light"] .overlay{background:rgba(15,25,40,.45)}
 html[data-theme="light"] .xbtn,
 html[data-theme="light"] .appbtn,
 html[data-theme="light"] .demobtn,
-html[data-theme="light"] .bell-float{background:rgba(255,255,255,.94)}
+html[data-theme="light"] .bell-float, html[data-theme="light"] .profile-float{background:rgba(255,255,255,.94)}
 html[data-theme="light"] .apppanel,
 html[data-theme="light"] .undopanel{background:rgb(255,255,255); box-shadow:0 30px 80px rgba(23,43,66,.28)}
 html[data-theme="light"] .appbtn,
@@ -997,6 +1061,14 @@ html[data-theme="light"] .orbdash-title,
 html[data-theme="light"] .homeorb-title{text-shadow:0 1px 10px rgba(255,255,255,.8)}
 html[data-theme="light"] .orbdash-cap{text-shadow:0 1px 8px rgba(255,255,255,.85)}
 html[data-theme="light"] .homeorb-top .quiet{text-shadow:0 1px 8px rgba(255,255,255,.8)}
+html[data-theme="light"] .belltab,
+html[data-theme="light"] .mcard,
+html[data-theme="light"] .mrun{background:rgba(255,255,255,.88)}
+html[data-theme="light"] .mchip{color:#8a6d1f; border-color:rgba(138,109,31,.55)}
+html[data-theme="light"] .mshow{color:#8a6d1f; border-color:rgba(138,109,31,.6)}
+html[data-theme="light"] .mission-pulse{outline-color:#b8933d; box-shadow:0 0 0 4px rgba(184,147,61,.25), 0 0 18px rgba(184,147,61,.4)}
+html[data-theme="light"] .lvlbadge{color:#8a6d1f; border-color:#b8933d}
+html[data-theme="light"] .xpbar>i{background:#b8933d}
 html[data-theme="light"] .feeddemo{text-shadow:0 1px 10px rgba(255,255,255,.75), 0 0 3px rgba(255,255,255,.6)}
 html[data-theme="light"] .pstateline{border-color:rgba(31,120,168,.4)}
 @media (max-width:480px){
@@ -1018,6 +1090,7 @@ html[data-theme="light"] .pstateline{border-color:rgba(31,120,168,.4)}
   .feed-back-float{padding:10px 16px; font-size:15px}
   .panel-back-float{padding:10px 16px; font-size:15px}
   .bell-float{width:44px; height:44px; font-size:19px}
+  .profile-float{width:44px; height:44px; font-size:13px; right:68px}
   .undo-main,.undo-chev{min-height:40px; font-size:14px}
   .undo-main{padding:8px 12px}
   .undo-chev{width:40px; padding:8px 0}
@@ -1110,6 +1183,15 @@ const state={
   detailList:null, detailItems:[],
   runList:null, runItems:[], runIndex:0, runDoneCount:0, runSkipCount:0, runBusy:false, runErr:'', runMsg:'',
   notifItems:null, notifUnread:0, notifTenant:'all', notifType:'all', notifView:'active',
+  /* MissionHQ (2026-12-14): the bell panel's tab, the mission
+     state as the server holds it (loaded with the hwfeed state;
+     the derived profile and today's assignment ride with it),
+     the tab's focus mission, the Achievements tab's record and
+     view, and the session-only nudge bookkeeping
+     (sessionStepDone is runtime only, never persisted). */
+  bellTab:'notifs', missionState:null, missionProfile:null, missionDailyDef:null,
+  missionFocus:null, sessionStepDone:false, missionNudgeDone:false,
+  bellAch:null, bellAchLoaded:false, achView:'sphere', sphereSel:null,
   floorItems:null, floorTenant:'all', floorFamily:'all', floorErr:'', floorStreamOpen:false,
   orbFailed:false, orbLastTap:null, orbRecords:{}, orbHoverId:null, orbHoverTouch:false, homeFeedOpen:false, orbCardId:null,
   /* GUI P4: the keyboard-walked orb selection (orbKbdId), the
@@ -1316,6 +1398,7 @@ async function selectTenant(slug){
     state.engineFor=undefined; state.homeFeedOpen=false;
     refreshBell();
     go('home');
+    missionEvent('look-around');
     refreshEngine();
   }catch(e){
     state.tenant=null;
@@ -1478,6 +1561,7 @@ function panel(html,cornersHtml,concierge){
   renderPanelBack();
   renderConcierge(concierge);
   renderBell();
+  refreshMissionPulse();
   renderAppCluster();
   renderHwfeed();
   renderFeedBack(false);
@@ -1496,6 +1580,7 @@ function bare(html,cornersHtml,concierge){
   renderPanelBack();
   renderConcierge(concierge);
   renderBell();
+  refreshMissionPulse();
   renderAppCluster();
   renderHwfeed();
   renderFeedBack(true);
@@ -1651,6 +1736,7 @@ async function runUndoRedo(a,mode){
   }catch(e){
     state.feedErr=UNDO_ERRORS[e.code]||'We could not save that change. Please try again.';
   }
+  if(mode==='undo'&&!state.feedErr) missionEvent('feed-undo');
   state.undoBusy=false;
   await loadUndoActions();
   render();
@@ -1814,13 +1900,17 @@ async function loadHwfeedSettings(){
     if(feed.state) state.orbView=feed.state.orbView==='legacy'?'legacy':'orb';
     if(feed.state) applyEffectsIntensity(feed.state.effectsIntensity);
     if(feed.state&&feed.state.uiTheme) adoptUiTheme(feed.state.uiTheme);
+    /* MissionHQ (2026-12-14): the mission state, the derived
+       profile, and today's assignment ride this same read;
+       adopting them starts the bell nudge for the session. */
+    if(feed.state){ adoptMissionState(feed.state); startMissionNudge(); }
   }catch(e){ state.hwFeedState=null; }
   try{
     const ach=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/hwfeed/achievements');
     state.hwAchievements=Array.isArray(ach.items)?ach.items:[];
   }catch(e){ state.hwAchievements=null; }
   state.hwSettingsDone=true;
-  if(state.screen==='pprofile') render();
+  if(state.screen==='pprofile'||state.screen==='profile') render();
 }
 async function toggleHwfeedEnabled(){
   const next=!(state.hwFeedState&&state.hwFeedState.feedEnabled!==false);
@@ -1829,7 +1919,7 @@ async function toggleHwfeedEnabled(){
     if(r&&r.state) state.hwFeedState=r.state;
   }catch(e){ /* the toggle keeps its last known state on failure */ }
   hwfeedRemount();
-  if(state.screen==='pprofile') render();
+  if(state.screen==='pprofile'||state.screen==='profile') render();
 }
 /* The Profile screen's HWFeed block (2026-12-11): the on/off
    toggle (the ONLY way back after Ignore Feed, per the spec) and
@@ -1919,7 +2009,7 @@ async function setOrbView(next){
     state.orbView=next==='legacy'?'legacy':'orb';
   }catch(e){ return; }
   if(next==='legacy') closePopup();
-  if(['home','floor','pprofile'].includes(state.screen)) render();
+  if(['home','floor','pprofile','profile'].includes(state.screen)) render();
 }
 async function toggleOrbView(){
   await setOrbView(state.orbView==='legacy'?'orb':'legacy');
@@ -1928,8 +2018,573 @@ async function toggleOrbView(){
    the hover expansion reveals. Its accessible name is the
    full question, so a screen reader and a touch tap get the
    same thing a hover shows. */
+/* ---- MissionHQ (Hayden, 2026-12-14; design
+   MISSIONHQ-DESIGN-2026-12-14.md; migration 048) ----
+   The step-by-step mission ladder, living in the bell panel's
+   Missions tab, with the Achievements tab (level header + the
+   Sphere of Achievements) beside it. The definitions below
+   mirror lib/missionhq.mjs's constants for display; XP and
+   levels are the SERVER's derivation, read from the state
+   block, never computed here for record. Progress persists in
+   mission_state on the hwfeed state row: the shell loads it
+   with the hwfeed settings read and posts it back on every
+   step event. session_step_done is runtime only. */
+const MISSION_DEFS=[
+  {key:'helpful-start', name:'Helpful Start', purpose:'Learn the shape of your HQ, from the orb field to your first saved list.', steps:[
+    {key:'orb-view', label:'See your leads as orbs', hint:'Open an HQ home and look at the orb field.', target:'orb', need:1},
+    {key:'orb-select', label:'Tap a dot to meet a lead', hint:'Tap any dot in the orb field.', target:'orb', need:1},
+    {key:'lead-profile', label:'Open the full lead profile', hint:'Open a lead and choose More info.', target:'orb', need:1},
+    {key:'decide', label:'Make your first call on a lead', hint:'Approve or archive in the feed, or change a lead status.', target:'feed', need:1},
+    {key:'find', label:'Find a lead fast', hint:'Use Search, or open the command palette.', target:'search', need:1},
+    {key:'look-around', label:'Look at another view', hint:'Open the Floor Feed, or switch to another HQ.', target:'switch-hq', need:1},
+    {key:'list-make', label:'Start a saved list', hint:'Create a list, or add a lead to one.', target:'lists', need:1},
+    {key:'list-run', label:'Work your list', hint:'Open a saved list and run it.', target:'lists', need:1},
+  ]},
+  {key:'first-contact', name:'First Contact', purpose:'Reach out for the first time, the HQ way.', steps:[
+    {key:'contact-open', label:'Open Contact on a lead', hint:'Open a lead and tap Contact.', target:'contact', need:1},
+    {key:'contact-list', label:'Put a call or email on a list', hint:'In Contact, choose Call later or Email later.', target:'contact', need:1},
+    {key:'outreach', label:'Log an outreach', hint:'Move a lead to Outreach sent, or log a partner outcome.', target:'contact', need:1},
+  ]},
+  {key:'feed-flow', name:'Feed Flow', purpose:'Get fast in the feed.', steps:[
+    {key:'feed-five', label:'Decide on 5 leads in the feed', hint:'Approve or archive five leads in the feed.', target:'feed', need:5},
+    {key:'feed-undo', label:'Undo once, just to feel it', hint:'Use Undo after a feed decision.', target:'feed', need:1},
+    {key:'guide', label:'Read the Orb View guide', hint:'Tap the ? on the orb field.', target:'guide', need:1},
+  ]},
+  {key:'list-builder', name:'List Builder', purpose:'Make saved lists do real work.', steps:[
+    {key:'list-five', label:'Grow a list to 5 leads', hint:'Add leads until one list holds five.', target:'lists', need:5},
+    {key:'list-work', label:'Decide on 3 leads from inside a list', hint:'Run a list and decide as you go.', target:'lists', need:3},
+    {key:'list-search', label:'Build a list from search', hint:'Find a lead in Search and add it to a list.', target:'search', need:1},
+  ]},
+  {key:'around-hq', name:'Around Your HQ', purpose:'See the rest of your HQ.', steps:[
+    {key:'floor-filter', label:'Filter the Floor Feed to another HQ', hint:'On the Floor Feed, pick one HQ in the filter.', target:'floor-filter', need:1},
+    {key:'insights', label:'Check Insights', hint:'Open Insights from your HQ home.', target:'insights', need:1},
+    {key:'connections', label:'Open your Connections', hint:'Open Profile and look at Connections.', target:'connections', need:1},
+    {key:'theme', label:'Try the other theme', hint:'In Profile, set Appearance to Light or Dark.', target:'theme', need:1},
+    {key:'help-desk', label:'See the Help Desk', hint:'Open the Help Desk.', target:'help-desk', need:1},
+  ]},
+];
+/* Level thresholds for display (the progress bar's math); the
+   level and title themselves are the server's derivation. */
+const MISSION_LEVELS=[[1,'Newcomer',0],[2,'Explorer',100],[3,'Operator',250],[4,'Specialist',500],[5,'Strategist',900],[6,'Commander',1400],[7,'Director',2100],[8,'Executive',3000],[9,'Visionary',4200],[10,'Luminary',6000]];
+const MISSION_DAILY_TITLES={view:'View 10 leads', engage:'Engage 5 leads', 'list-create':'Create a saved list', 'list-execute':'Work 4 leads from a saved list'};
+const MISSION_DAILY_WORDS={view:'leads viewed', engage:'leads engaged', 'list-create':'saved lists created', 'list-execute':'list leads worked'};
+
+function missionEntry(mkey){
+  const ms=state.missionState;
+  return (ms&&ms.missions&&ms.missions[mkey])||{steps:{}, counts:{}};
+}
+function missionStepDone(mkey, skey){
+  const e=missionEntry(mkey);
+  return !!(e.steps&&e.steps[skey]!=null);
+}
+function missionDone(mkey){
+  const e=missionEntry(mkey);
+  return !!(e&&e.completed_at!=null);
+}
+function missionActiveDef(){
+  return MISSION_DEFS.find(d=>!missionDone(d.key))||null;
+}
+function missionCardDef(){
+  const focus=state.missionFocus?MISSION_DEFS.find(d=>d.key===state.missionFocus):null;
+  return focus||missionActiveDef();
+}
+/* The current step: the first incomplete step of the active
+   mission (the first incomplete mission, or the mission the
+   user opened in the tab). */
+function missionCurrent(){
+  const def=missionCardDef();
+  if(!def) return null;
+  const step=def.steps.find(s=>!missionStepDone(def.key, s.key));
+  return step?{mission:def, step}:null;
+}
+function missionNudgesOn(){
+  return !!state.missionState&&state.missionState.nudges!==false;
+}
+
+let missionSaveTimer=null;
+function saveMissionState(){
+  if(state.demoMode||!state.missionState) return;
+  if(missionSaveTimer) clearTimeout(missionSaveTimer);
+  missionSaveTimer=setTimeout(async ()=>{
+    missionSaveTimer=null;
+    try{
+      const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/hwfeed/state',{method:'POST', body:JSON.stringify({mission_state:state.missionState})});
+      if(r&&r.state) adoptMissionState(r.state);
+    }catch(e){ /* progress stays in memory; the next event retries the save */ }
+  }, 350);
+}
+/* Adopt a state block's MissionHQ slice (the normalized state,
+   the derived profile, today's assignment) from any hwfeed
+   read or state write. */
+function adoptMissionState(feedState){
+  if(!feedState) return;
+  if(feedState.missionState) state.missionState=feedState.missionState;
+  state.missionProfile={xp:feedState.xp??0, level:feedState.level??1, title:feedState.title??'Newcomer', nextLevelXp:feedState.nextLevelXp??100};
+  state.missionDailyDef=feedState.daily||null;
+}
+
+/* Daily progress: the day's record lives in mission_state.daily
+   and is re-minted whenever the server's assignment for today
+   differs from the stored record's date. Kinds map from the
+   mission events: view (orb-select, lead-profile), engage
+   (decide, outreach), list-create (a list is created),
+   list-execute (decisions from inside a list). */
+function missionDailyBump(kind){
+  const ms=state.missionState, def=state.missionDailyDef;
+  if(!ms||!def||!missionDone('helpful-start')) return false;
+  if(!ms.daily||ms.daily.date!==def.date||ms.daily.type!==def.type){
+    ms.daily={date:def.date, type:def.type, progress:0};
+  }
+  if(ms.daily.type!==kind||ms.daily.completed_at!=null) return false;
+  ms.daily.progress=Math.min(def.quota,(ms.daily.progress||0)+1);
+  if(ms.daily.progress>=def.quota) ms.daily.completed_at=Date.now();
+  return true;
+}
+
+/* The one detection hook: existing action handlers call
+   missionEvent(name, detail) at their success points. It
+   stamps steps, counts cumulative progress, completes
+   missions, feeds the daily, persists, and refreshes the
+   highlight. Unknown names and demo mode are no-ops. */
+function missionEvent(name, detail={}){
+  if(state.demoMode||!state.missionState) return;
+  const ms=state.missionState;
+  ms.missions=ms.missions||{};
+  let changed=false;
+  const entry=(mkey)=>ms.missions[mkey]??(ms.missions[mkey]={steps:{}});
+  const stamp=(mkey, skey)=>{
+    const e=entry(mkey); e.steps=e.steps||{};
+    if(e.steps[skey]==null){ e.steps[skey]=Date.now(); changed=true; }
+  };
+  const bump=(mkey, skey, by=1)=>{
+    const e=entry(mkey); e.counts=e.counts||{};
+    const n=(e.counts[skey]||0)+by;
+    if(n!==(e.counts[skey]||0)){ e.counts[skey]=n; changed=true; }
+    const def=MISSION_DEFS.find(d=>d.key===mkey);
+    const step=def&&def.steps.find(s=>s.key===skey);
+    if(step&&n>=step.need) stamp(mkey, skey);
+  };
+  switch(name){
+    case 'orb-view': stamp('helpful-start','orb-view'); break;
+    case 'orb-select': stamp('helpful-start','orb-select'); if(missionDailyBump('view')) changed=true; break;
+    case 'lead-profile': stamp('helpful-start','lead-profile'); if(missionDailyBump('view')) changed=true; break;
+    case 'decide':
+      stamp('helpful-start','decide');
+      if(detail.feed) bump('feed-flow','feed-five');
+      if(detail.inList){ bump('list-builder','list-work'); if(missionDailyBump('list-execute')) changed=true; }
+      if(missionDailyBump('engage')) changed=true;
+      break;
+    case 'feed-undo': stamp('feed-flow','feed-undo'); break;
+    case 'find': stamp('helpful-start','find'); break;
+    case 'look-around': stamp('helpful-start','look-around'); break;
+    case 'list-make': {
+      stamp('helpful-start','list-make');
+      if(detail.fromSearch) stamp('list-builder','list-search');
+      if(detail.created&&missionDailyBump('list-create')) changed=true;
+      if(detail.listTotal!=null){
+        const e=entry('list-builder'); e.counts=e.counts||{};
+        if(detail.listTotal>(e.counts['list-five']||0)){ e.counts['list-five']=detail.listTotal; changed=true; }
+        if(detail.listTotal>=5) stamp('list-builder','list-five');
+      }
+      break;
+    }
+    case 'list-run': stamp('helpful-start','list-run'); break;
+    case 'contact-open': stamp('first-contact','contact-open'); break;
+    case 'contact-list': stamp('first-contact','contact-list'); break;
+    case 'outreach': stamp('first-contact','outreach'); if(missionDailyBump('engage')) changed=true; break;
+    case 'guide': stamp('feed-flow','guide'); break;
+    case 'floor-filter': stamp('around-hq','floor-filter'); break;
+    case 'insights': stamp('around-hq','insights'); break;
+    case 'connections': stamp('around-hq','connections'); break;
+    case 'theme': stamp('around-hq','theme'); break;
+    case 'help-desk': stamp('around-hq','help-desk'); break;
+    default: return;
+  }
+  let completed=null;
+  for(const def of MISSION_DEFS){
+    const e=ms.missions[def.key];
+    if(e&&e.completed_at==null&&def.steps.every(s=>e.steps&&e.steps[s.key]!=null)){
+      e.completed_at=Date.now(); completed=def; changed=true;
+    }
+  }
+  if(!changed) return;
+  state.sessionStepDone=true;
+  stopMissionNudge();
+  saveMissionState();
+  if(completed) missionFlash();
+  refreshMissionPulse();
+  renderBell();
+  if(state.screen==='notifs'&&state.bellTab==='missions') render();
+}
+
+/* The current step's highlight: a pulsing gold outline on the
+   step's target control, found by its data-mission-target
+   attribute. Removed whenever the step completes, the screen
+   changes, or another step becomes current (every render
+   funnels through here). */
+function refreshMissionPulse(){
+  document.querySelectorAll('.mission-pulse').forEach(el=>el.classList.remove('mission-pulse'));
+  if(state.demoMode||!state.missionState) return;
+  const cur=missionCurrent();
+  if(!cur) return;
+  const el=document.querySelector(`[data-mission-target="${cur.step.target}"]`);
+  if(el) el.classList.add('mission-pulse');
+}
+
+/* The bell nudge: while nudges are on, no step has completed
+   this session, and a current step exists, the bell button
+   pulses gold for two beats every ~45 seconds. It stops
+   permanently for the session when any step completes, the
+   bell panel opens, or nudges turn off. */
+let missionNudgeTimer=null;
+function missionNudgeLive(){
+  if(state.demoMode||!missionNudgesOn()) return false;
+  if(state.sessionStepDone||state.missionNudgeDone) return false;
+  if(state.screen==='notifs') return false;
+  return !!missionCurrent();
+}
+function startMissionNudge(){
+  if(missionNudgeTimer) return;
+  missionNudgeTimer=setInterval(()=>{
+    if(!missionNudgeLive()){ stopMissionNudge(); return; }
+    const btn=document.querySelector('.bell-float');
+    if(!btn) return;
+    btn.classList.add('bell-nudge');
+    setTimeout(()=>btn.classList.remove('bell-nudge'), 2450);
+  }, 45000);
+}
+function stopMissionNudge(){
+  if(missionNudgeTimer){ clearInterval(missionNudgeTimer); missionNudgeTimer=null; }
+  const btn=document.querySelector('.bell-float');
+  if(btn) btn.classList.remove('bell-nudge');
+}
+/* One purple pulse across the bell button and the panel when a
+   mission completes. */
+function missionFlash(){
+  for(const el of [document.querySelector('.bell-float'), $('panel'), document.querySelector('.belltabs')]){
+    if(!el) continue;
+    el.classList.remove('bell-flash');
+    void el.offsetWidth;
+    el.classList.add('bell-flash');
+    setTimeout(()=>el.classList.remove('bell-flash'), 1300);
+  }
+}
+
+/* Show me: navigate to the step's screen with the shell's own
+   navigation, then let the pulse land on the target. */
+function missionShowMe(mkey, skey){
+  state.missionFocus=mkey;
+  const def=MISSION_DEFS.find(d=>d.key===mkey);
+  const step=def&&def.steps.find(s=>s.key===skey);
+  if(!step) return;
+  const pulse=()=>setTimeout(refreshMissionPulse, 80);
+  switch(step.target){
+    case 'orb': if(state.screen!=='home') go('home'); pulse(); break;
+    case 'feed': go('feed'); pulse(); break;
+    case 'search': go('search'); pulse(); break;
+    case 'switch-hq': showChoose(); pulse(); break;
+    case 'lists': loadLists().then(()=>{ go('lists'); pulse(); }); break;
+    case 'contact': if(state.selected) go('detail'); else go('feed'); pulse(); break;
+    case 'guide':
+      if(state.screen!=='home'&&state.screen!=='floor'){ go('home'); setTimeout(()=>openOrbIntro(), 120); }
+      else openOrbIntro();
+      break;
+    case 'floor-filter': openFloorFeed(); pulse(); break;
+    case 'insights': go('insights'); pulse(); break;
+    case 'connections': case 'theme': go(isPartnerTenant()?'pprofile':'profile'); pulse(); break;
+    case 'help-desk': go('help'); loadPastRequests(); loadHelpDesk(); pulse(); break;
+    default: break;
+  }
+}
+
+/* The bell panel's tab header. Demo shows Notifications only:
+   missions and the personal record are signed-in features. */
+function bellTabsHtml(){
+  if(state.demoMode) return '';
+  const tab=state.bellTab||'notifs';
+  const dot=missionCurrent()&&missionNudgesOn()?'<span class="bell-tabdot"></span>':'';
+  return `<div class="belltabs" role="tablist">
+    <button class="belltab${tab==='notifs'?' on':''}" data-bell-tab="notifs" role="tab">Notifications</button>
+    <button class="belltab${tab==='missions'?' on':''}" data-bell-tab="missions" role="tab">Missions${dot}</button>
+    <button class="belltab${tab==='achievements'?' on':''}" data-bell-tab="achievements" role="tab">Achievements</button>
+  </div>`;
+}
+
+function missionsTabHtml(){
+  const ms=state.missionState;
+  const tabs=bellTabsHtml();
+  if(!ms) return `<h1 class="title">MissionHQ</h1>${tabs}<div class="empty">Loading your missions…</div>`;
+  const prof=state.missionProfile||{level:1, title:'Newcomer'};
+  const card=missionCardDef();
+  const active=missionActiveDef();
+  const cur=missionCurrent();
+  let cardHtml='';
+  if(!card){
+    cardHtml=`<div class="mcard"><h3>All missions complete. Your record below shows the run.</h3></div>`;
+  }else{
+    const rows=card.steps.map(s=>{
+      const done=missionStepDone(card.key, s.key);
+      const isCur=cur&&cur.mission.key===card.key&&cur.step.key===s.key;
+      const count=missionEntry(card.key).counts?.[s.key]||0;
+      const progress=s.need>1&&!done&&count>0?` <span class="mh">(${count} of ${s.need})</span>`:'';
+      return `<div class="mstep${done?' done':isCur?' current':''}">
+        <span class="mmark">${done?'✓':''}</span>
+        <span><span class="mt">${esc(s.label)}</span>${progress}
+        ${done?'':`<div class="mh">${esc(s.hint)}</div><button class="mshow" data-mission-show="${card.key}:${s.key}">Show me</button>`}
+        </span></div>`;
+    }).join('');
+    cardHtml=`<div class="mcard"><h3>${esc(card.name)}</h3><p class="mpurpose">${esc(card.purpose)}</p>${rows}</div>`;
+  }
+  const ladder=MISSION_DEFS.map((d, i)=>{
+    const done=missionDone(d.key);
+    const isActive=active&&d.key===active.key;
+    const anySteps=Object.keys(missionEntry(d.key).steps||{}).length>0;
+    const word=done?'Complete':isActive?(anySteps?'In progress':'Up next'):'Locked';
+    const cls=done?'done':isActive&&!anySteps?'next':'';
+    return `<button class="mrun ${cls}" data-mission-open="${d.key}"><span>${esc(d.name)}</span><span class="mst">${word}</span></button>`;
+  }).join('');
+  let dailyHtml='';
+  if(missionDone('helpful-start')){
+    const def=state.missionDailyDef;
+    if(def){
+      const stored=ms.daily&&ms.daily.date===def.date?ms.daily:{progress:0};
+      const progress=Math.min(def.quota, stored.progress||0);
+      const doneLine=stored.completed_at!=null?' · Done for today.':'';
+      dailyHtml=`<div class="mcard mdaily"><h3>Today's Mission</h3>
+      <p class="mpurpose">${esc(MISSION_DAILY_TITLES[def.type]||def.label)}</p>
+      <div>${progress} of ${def.quota} ${esc(MISSION_DAILY_WORDS[def.type]||'done')}${doneLine}</div></div>`;
+    }
+  }else{
+    dailyHtml=`<p class="mpurpose" style="margin-top:16px">Complete Helpful Start to unlock daily missions.</p>`;
+  }
+  return `<div class="mhead"><h1 class="title">MissionHQ</h1><span class="mchip">L${prof.level} · ${esc(prof.title)}</span></div>
+  ${tabs}
+  <label class="mtoggle"><input type="checkbox" id="missionNudgesToggle"${ms.nudges!==false?' checked':''}> Nudges</label>
+  ${cardHtml}
+  <div class="mladder">${ladder}</div>
+  ${dailyHtml}`;
+}
+
+/* The Achievements tab: the level header, then the Sphere of
+   Achievements (default) or the plain record list. The record
+   is the viewer's own HWFeed events, fetched on first open. */
+async function loadBellAchievements(){
+  if(state.demoMode||state.bellAchLoaded) return;
+  state.bellAchLoaded=true;
+  try{
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/hwfeed/achievements');
+    state.bellAch=(r&&r.items)||[];
+  }catch(e){ state.bellAch=[]; }
+  if(state.screen==='notifs'&&state.bellTab==='achievements') render();
+}
+function achievementsTabHtml(){
+  const prof=state.missionProfile||{xp:0, level:1, title:'Newcomer', nextLevelXp:100};
+  const row=missionLevelRow(prof.level);
+  const next=missionLevelRow(prof.level+1);
+  const pct=next?Math.max(0, Math.min(100, Math.round(((prof.xp-row[2])/(next[2]-row[2]))*100))):100;
+  const nextLine=next?`${next[2]-prof.xp} XP to ${next[1]}`:'Top level reached';
+  const view=state.achView||'sphere';
+  let body='';
+  if(state.bellAch===null){
+    body=`<div class="empty">Loading your record…</div>`;
+  }else if(view==='list'){
+    body=state.bellAch.length
+      ?`<div class="rows">${state.bellAch.map(a=>`<div class="row"><span>${esc(a.headline||'')}<br><span style="color:var(--muted);font-size:14px">${esc(appStatusWhen(a.createdAt)||'')}</span></span></div>`).join('')}</div>`
+      :`<div class="empty">Nothing yet. Complete a mission and it lands here.</div>`;
+  }else{
+    const dots=sphereDotsFrom(state.bellAch);
+    body=`<div class="spherewrap">
+      <canvas id="sphereCanvas" width="380" height="380" style="width:min(78vw,380px);height:min(78vw,380px)" aria-label="Sphere of Achievements"></canvas>
+      <div class="sphere-detail" id="sphereDetail">${dots.length?'Tap a dot to see what it marks.':'Nothing here yet. Complete a mission and the first dot is yours.'}</div>
+      <div class="sphere-legend">
+        <span><i style="background:#d9b45c"></i>Missions</span>
+        <span><i style="background:#57c8ff"></i>Dailies</span>
+        <span><i style="background:#b78cff"></i>Level-ups</span>
+        <span><i style="background:#f5e7c1"></i>Special</span>
+      </div>
+    </div>`;
+  }
+  return `<div class="mhead"><h1 class="title">Achievements</h1><span class="lvlbadge">L${prof.level}</span></div>
+  ${bellTabsHtml()}
+  <div style="margin-top:6px"><span style="font-size:17px;font-weight:750">${esc(prof.title)}</span> <span style="color:var(--muted)">${prof.xp} XP</span></div>
+  <div class="xpbar"><i style="width:${pct}%"></i></div>
+  <div style="color:var(--muted);font-size:14px">${esc(nextLine)}</div>
+  <div class="achviewrow">
+    <button class="belltab${view==='sphere'?' on':''}" data-ach-view="sphere">Sphere</button>
+    <button class="belltab${view==='list'?' on':''}" data-ach-view="list">List</button>
+  </div>
+  ${body}`;
+}
+function missionLevelRow(level){
+  return MISSION_LEVELS.find(r=>r[0]===level)||null;
+}
+
+/* ---- The Sphere of Achievements (Hayden, 2026-12-14) ----
+   A shell-local 3D renderer: the viewer's achievement events
+   as color-coded dots on a sphere (Fibonacci distribution,
+   newest events in the most recent slots), drag rotation with
+   inertia and a slow idle drift, wheel and pinch zoom,
+   perspective projection with depth-scaled radius and alpha,
+   depth-sorted painting over a soft core. The render loop
+   runs only while the Achievements tab is open and visible;
+   reduced motion stills the drift and keeps the drag. */
+const SPHERE_COLORS={mission_completed:'#d9b45c', daily_completed:'#57c8ff', level_up:'#b78cff', secret_reward:'#f5e7c1'};
+function sphereDotsFrom(events){
+  return (events||[]).filter(e=>SPHERE_COLORS[e.type]).slice().reverse();
+}
+function sphereFibonacci(n){
+  if(n<=0) return [];
+  if(n===1) return [{x:0, y:0, z:1}];
+  const pts=[], ga=Math.PI*(3-Math.sqrt(5));
+  for(let i=0;i<n;i++){
+    const y=1-(i/(n-1))*2;
+    const r=Math.sqrt(Math.max(0, 1-y*y));
+    const th=ga*i;
+    pts.push({x:Math.cos(th)*r, y, z:Math.sin(th)*r});
+  }
+  return pts;
+}
+function sphereProject(p, rot, zoom, size){
+  const cy=Math.cos(rot.y), sy=Math.sin(rot.y), cx=Math.cos(rot.x), sx=Math.sin(rot.x);
+  const x1=p.x*cy-p.z*sy, z1=p.x*sy+p.z*cy;
+  const y2=p.y*cx-z1*sx, z2=p.y*sx+z1*cx;
+  const cam=3, persp=cam/(cam-z2), R=size*0.36*zoom;
+  return {x:size/2+x1*R*persp, y:size/2+y2*R*persp, z:z2, r:4.6*persp, alpha:0.25+0.75*((z2+1)/2)};
+}
+function sphereHitTest(projected, x, y){
+  let best=null, bestD=Infinity;
+  for(const d of projected){
+    if(d.z<0) continue;
+    const dist=Math.hypot(d.x-x, d.y-y);
+    if(dist<=d.r+6&&dist<bestD){ best=d; bestD=dist; }
+  }
+  return best;
+}
+let sphereRun=null;
+function stopSphere(){
+  if(sphereRun){ cancelAnimationFrame(sphereRun.raf); sphereRun=null; }
+}
+function startSphere(){
+  stopSphere();
+  const cv=$('sphereCanvas');
+  if(!cv||state.achView==='list') return;
+  const ctx=cv.getContext('2d');
+  if(!ctx) return;
+  const events=sphereDotsFrom(state.bellAch);
+  const pts=sphereFibonacci(events.length);
+  const S={cv, ctx, events, pts, rot:{x:-0.35, y:0.6}, vel:{x:0, y:0}, zoom:1, pointers:new Map(), dragDist:0, pinch:0, raf:0, projected:[]};
+  sphereRun=S;
+  const size=cv.width;
+  const draw=(ts)=>{
+    if(sphereRun!==S) return;
+    S.raf=requestAnimationFrame(draw);
+    if(!document.body.contains(cv)||state.screen!=='notifs'||state.bellTab!=='achievements'){ stopSphere(); return; }
+    if(document.hidden) return;
+    if(!S.pointers.size){
+      S.rot.x+=S.vel.x; S.rot.y+=S.vel.y;
+      S.vel.x*=0.94; S.vel.y*=0.94;
+      if(!REDUCED_MOTION()) S.rot.y+=0.0016;
+      S.rot.x=Math.max(-1.2, Math.min(1.2, S.rot.x));
+    }
+    ctx.clearRect(0, 0, size, size);
+    /* The soft core + a faint graticule, so the 3D reads. */
+    const core=ctx.createRadialGradient(size/2, size/2, 4, size/2, size/2, size*0.38*S.zoom);
+    core.addColorStop(0, 'rgba(127,179,200,0.20)');
+    core.addColorStop(1, 'rgba(127,179,200,0)');
+    ctx.fillStyle=core;
+    ctx.beginPath(); ctx.arc(size/2, size/2, size*0.38*S.zoom, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle='rgba(127,179,200,0.16)';
+    ctx.lineWidth=1;
+    for(const tilt of [-0.5, 0, 0.5]){
+      ctx.beginPath();
+      ctx.ellipse(size/2, size/2, size*0.36*S.zoom, Math.max(2, size*0.36*S.zoom*Math.abs(Math.sin(S.rot.x+tilt))), 0, 0, Math.PI*2);
+      ctx.stroke();
+    }
+    const projected=S.pts.map((p, i)=>{
+      const pr=sphereProject(p, S.rot, S.zoom, size);
+      pr.event=S.events[i]; pr.index=i;
+      return pr;
+    });
+    S.projected=projected;
+    const sorted=[...projected].sort((a, b)=>a.z-b.z);
+    for(const d of sorted){
+      const isSel=state.sphereSel&&d.event&&state.sphereSel.id===d.event.id;
+      let alpha=d.alpha;
+      if(d.event&&d.event.type==='secret_reward') alpha*=0.8+0.2*Math.sin(ts/280);
+      ctx.globalAlpha=alpha;
+      ctx.fillStyle=SPHERE_COLORS[d.event.type];
+      ctx.beginPath(); ctx.arc(d.x, d.y, d.r*(isSel?1.35:1), 0, Math.PI*2); ctx.fill();
+      if(isSel){
+        ctx.globalAlpha=1;
+        ctx.strokeStyle='#d9b45c'; ctx.lineWidth=2;
+        ctx.beginPath(); ctx.arc(d.x, d.y, d.r*1.35+3, 0, Math.PI*2); ctx.stroke();
+      }
+    }
+    ctx.globalAlpha=1;
+  };
+  S.raf=requestAnimationFrame(draw);
+  const pos=(e)=>{
+    const r=cv.getBoundingClientRect();
+    return {x:(e.clientX-r.left)*(cv.width/r.width), y:(e.clientY-r.top)*(cv.height/r.height)};
+  };
+  cv.addEventListener('pointerdown', e=>{
+    cv.setPointerCapture(e.pointerId);
+    S.pointers.set(e.pointerId, pos(e));
+    S.dragDist=0;
+    if(S.pointers.size===2){
+      const [a, b]=[...S.pointers.values()];
+      S.pinch=Math.hypot(a.x-b.x, a.y-b.y);
+    }
+  });
+  cv.addEventListener('pointermove', e=>{
+    if(!S.pointers.has(e.pointerId)) return;
+    const prev=S.pointers.get(e.pointerId);
+    const next=pos(e);
+    S.pointers.set(e.pointerId, next);
+    if(S.pointers.size===1){
+      const dx=next.x-prev.x, dy=next.y-prev.y;
+      S.dragDist+=Math.abs(dx)+Math.abs(dy);
+      S.rot.y+=dx*0.005; S.rot.x+=dy*0.005;
+      S.rot.x=Math.max(-1.2, Math.min(1.2, S.rot.x));
+      S.vel={x:dy*0.005, y:dx*0.005};
+    }else if(S.pointers.size===2){
+      const [a, b]=[...S.pointers.values()];
+      const d=Math.hypot(a.x-b.x, a.y-b.y);
+      if(S.pinch>0) S.zoom=Math.max(0.6, Math.min(2.2, S.zoom*(d/S.pinch)));
+      S.pinch=d;
+    }
+  });
+  const release=e=>{
+    const wasTap=S.pointers.size===1&&S.dragDist<6;
+    const p=S.pointers.get(e.pointerId);
+    S.pointers.delete(e.pointerId);
+    if(wasTap&&p){
+      const hit=sphereHitTest(S.projected, p.x, p.y);
+      sphereSelect(hit?hit.event:null);
+    }
+  };
+  cv.addEventListener('pointerup', release);
+  cv.addEventListener('pointercancel', e=>{ S.pointers.delete(e.pointerId); });
+  cv.addEventListener('wheel', e=>{
+    e.preventDefault();
+    S.zoom=Math.max(0.6, Math.min(2.2, S.zoom*(1-e.deltaY*0.001)));
+  }, {passive:false});
+}
+function sphereSelect(event){
+  state.sphereSel=event||null;
+  const line=$('sphereDetail');
+  if(!line) return;
+  if(!event){
+    const dots=sphereDotsFrom(state.bellAch);
+    line.textContent=dots.length?'Tap a dot to see what it marks.':'Nothing here yet. Complete a mission and the first dot is yours.';
+    return;
+  }
+  const when=appStatusWhen(event.createdAt);
+  line.innerHTML=`${esc(event.headline||'')}${when?` · ${esc(when)}`:''}`;
+}
+
 function orbIntroWidgetHtml(){
-  return `<button class="orbintro" data-orb-intro="1" aria-label="What am I looking at?"><span class="oi-q" aria-hidden="true">?</span><span class="oi-label" aria-hidden="true">What am I looking at?</span></button>`;
+  return `<button class="orbintro" data-orb-intro="1" data-mission-target="guide" aria-label="What am I looking at?"><span class="oi-q" aria-hidden="true">?</span><span class="oi-label" aria-hidden="true">What am I looking at?</span></button>`;
 }
 /* The explainer popup (Standard 6 frame: the shared .popup,
    its close control first): what the orb is, how to read it,
@@ -1941,6 +2596,7 @@ function orbIntroWidgetHtml(){
    pipeline. In the demo both the feedback and the switch
    render disabled and send nothing. */
 function openOrbIntro(){
+  missionEvent('guide');
   const demo=state.demoMode;
   openPopup(`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="About the Orb View">
     <button class="xbtn" id="popupX" aria-label="Close">✕</button>
@@ -2128,7 +2784,7 @@ async function loadConnections(){
     try{ await refreshEngine(); }catch(e){ /* the probe settles engineFor itself */ }
   }
   state.connDone=true;
-  if(state.screen==='pprofile'&&state.tenant===slug) render();
+  if((state.screen==='pprofile'||state.screen==='profile')&&state.tenant===slug){ missionEvent('connections'); render(); }
 }
 /* The sync stamp in the words the neighboring surfaces use:
    a short date and time, or the raw value when it will not
@@ -2214,8 +2870,8 @@ function connectionsSettingsHtml(){
   const loading=!state.connDone||!state.hwSettingsDone;
   const bodyHtml=loading?`<div class="empty">Loading your connections…</div>`
     :`<div class="rows">${connEntries().map(e=>`<div class="row connrow${e.degraded?' degraded':''}" data-conn="${esc(e.key)}"><span>${esc(e.name)}<br><span style="color:var(--muted);font-size:15px">${esc(e.desc)}</span><br><span style="font-size:15px">${esc(e.status)}</span></span><span class="connside"><b class="connchip ${e.state==='connected'?'on':e.state==='available'?'avail':'off'}">${e.state==='connected'?'Connected':e.state==='available'?'Available':'Unavailable'}</b>${e.action||''}</span></div>`).join('')}</div>`;
-  return `<h2 class="sect">Connections</h2>
-  ${bodyHtml}`;
+  return `<div data-mission-target="connections"><h2 class="sect">Connections</h2>
+  ${bodyHtml}</div>`;
 }
 /* ---- Standard 12 theme (GUI P3, 2026-12-13; DEC-0198) ----
    The shell's dual theme. The CHOICE is the person-state field
@@ -2276,6 +2932,7 @@ async function setUiTheme(choice){
   state.uiTheme=normalizeUiTheme(choice);
   state.themeNote='';
   applyTheme();
+  if(state.uiTheme==='light'||state.uiTheme==='dark') missionEvent('theme');
   if(state.demoMode) return;
   let confirmed=false;
   try{
@@ -2287,7 +2944,7 @@ async function setUiTheme(choice){
     }
   }catch(e){ confirmed=false; }
   state.themeNote=confirmed?'':'device';
-  if(state.screen==='pprofile') render();
+  if(state.screen==='pprofile'||state.screen==='profile') render();
 }
 /* The Profile screen's Appearance block: the Standard 12
    control (Light / Dark / System) beside the HWFeed, Orb View,
@@ -2305,7 +2962,7 @@ function appearanceSettingsHtml(){
   const note=state.themeNote==='device'?`<div class="empty">That choice is saved on this device only for now.</div>`:'';
   const row=loading?`<div class="empty">Loading your appearance settings…</div>`
     :(!st&&!state.orbViewFor)?`<div class="empty">Appearance settings are not available right now.</div>`
-    :`<div class="row"><span>Theme<br><span style="color:var(--muted);font-size:15px">Light, dark, or follow your device. The choice follows your account in every HaydenWorks app.</span></span><select class="field" id="themeSel" data-theme-select="1" aria-label="Theme" style="width:auto;margin:0">${opt('light','Light')}${opt('dark','Dark')}${opt('system','System')}</select></div>${note}`;
+    :`<div class="row"><span>Theme<br><span style="color:var(--muted);font-size:15px">Light, dark, or follow your device. The choice follows your account in every HaydenWorks app.</span></span><select class="field" id="themeSel" data-theme-select="1" data-mission-target="theme" aria-label="Theme" style="width:auto;margin:0">${opt('light','Light')}${opt('dark','Dark')}${opt('system','System')}</select></div>${note}`;
   return `<h2 class="sect">Appearance</h2>
   <div class="rows">${row}</div>`;
 }
@@ -2396,9 +3053,49 @@ function renderBell(){
   let show=false;
   if(state.screen==='choose') show=(state.tenants||[]).some(t=>notifsOnFor(t.tenant));
   else if(state.screen==='home') show=notifsOnFor(state.tenant);
+  else if(state.screen==='notifs') show=!!state.user||state.demoMode;
   if(!show){ root.innerHTML=''; return; }
   const n=state.notifUnread||0;
-  root.innerHTML=`<button class="bell-float" id="bellBtn" aria-label="Notifications">🔔${n>0?`<span class="bell-badge">${n}</span>`:''}</button>`;
+  /* The profile button rides the same conditions as the bell
+     (MissionHQ package, 2026-12-14), except in demo, where the
+     fictional identity gets no profile surface. */
+  const profBtn=state.demoMode?'':`<button class="profile-float" id="profileBtn" aria-label="Profile">${esc(profileInitials()||'👤')}</button>`;
+  /* MissionHQ: the static gold dot rides the bell while a step
+     is pending and nudges are on (hidden in demo and when
+     nudges are off). */
+  const dot=!state.demoMode&&missionCurrent()&&missionNudgesOn()?'<span class="bell-dot"></span>':'';
+  root.innerHTML=`${profBtn}<button class="bell-float" id="bellBtn" aria-label="Notifications">${dot}🔔${n>0?`<span class="bell-badge">${n}</span>`:''}</button>`;
+}
+/* Profile cluster helpers (MissionHQ package, 2026-12-14):
+   initials derive from the login email (the /api/me payload
+   carries no person name today); partner tenants keep their
+   existing Profile screen, everyone else gets the client one. */
+function profileInitials(){
+  const local=String(state.user||'').split('@')[0];
+  const toks=local.split(/[^a-zA-Z]+/).filter(Boolean);
+  if(!toks.length) return '';
+  if(toks.length>1) return (toks[0][0]+toks[1][0]).toUpperCase();
+  return (toks[0][0]+(toks[0][1]||'')).toUpperCase();
+}
+function isPartnerTenant(){ const t=tenantEntry(state.tenant); return !!t&&t.type==='partner'; }
+function profileRoleLabel(role){
+  return {admin:'Admin', client_operator:'Owner', client_viewer:'Viewer'}[role]||(role?String(role).replace(/_/g,' '):'');
+}
+/* The client (opportunity) Profile screen (MissionHQ package,
+   2026-12-14): the identity header from /api/me plus the SAME
+   section stack the partner profile renders, called through the
+   same renderers so the sections cannot drift. */
+function vProfile(){
+  const t=tenantEntry(state.tenant);
+  const row=(label,val)=>val?`<div class="row"><span>${esc(label)}</span><b>${esc(val)}</b></div>`:'';
+  const rows=[row('Name', t?t.name:''), row('Email', state.user), row('HQ', t?chooseTenantName(t):''), row('Role', t?profileRoleLabel(t.role):'')].join('');
+  panel(`<h1 class="title">Profile</h1>
+  <div class="rows">${rows}</div>
+  ${hwfeedSettingsHtml()}
+  ${orbViewSettingsHtml()}
+  ${effectsSettingsHtml()}
+  ${appearanceSettingsHtml()}
+  ${connectionsSettingsHtml()}`, corners('home'), true);
 }
 /* Refresh the bell's unread count. Fired when the home screens are
    entered (bootstrap, Choose refresh, HQ pick), never from inside
@@ -2834,9 +3531,9 @@ function vHome(){
       panel(`<h1 class="title">${esc(v.name)}</h1>
       <div class="empty">Your PartnerHQ is being set up. Your record will appear here once it is connected.</div>
       <div class="stack">
-        <button class="bigbtn" data-nav="help">Help Desk</button>
+        <button class="bigbtn" data-nav="help" data-mission-target="help-desk">Help Desk</button>
       </div>
-      <button class="quiet" data-nav="choose">Switch HQ</button>`, null, true);
+      <button class="quiet" data-nav="choose" data-mission-target="switch-hq">Switch HQ</button>`, null, true);
       return;
     }
     const s=v.surface;
@@ -2844,9 +3541,9 @@ function vHome(){
       panel(`<h1 class="title">${esc(p.name||v.name)}</h1>
       <div class="empty">Your PartnerHQ console is being updated. Your full console will appear here shortly.</div>
       <div class="stack">
-        <button class="bigbtn" data-nav="help">Help Desk</button>
+        <button class="bigbtn" data-nav="help" data-mission-target="help-desk">Help Desk</button>
       </div>
-      <button class="quiet" data-nav="choose">Switch HQ</button>`, null, true);
+      <button class="quiet" data-nav="choose" data-mission-target="switch-hq">Switch HQ</button>`, null, true);
       return;
     }
     /* The OppHQ-shaped Start (2026-12-08, migration 036): a
@@ -2934,7 +3631,7 @@ function vHome(){
     <div class="stack" style="margin-top:22px">
       ${navHtml}
     </div>
-    <button class="quiet" data-nav="choose">Switch HQ</button>`, null, true);
+    <button class="quiet" data-nav="choose" data-mission-target="switch-hq">Switch HQ</button>`, null, true);
     return;
   }
   /* Demo home (2026-12-08): in demo mode the Demo pill replaces
@@ -2951,10 +3648,10 @@ function vHome(){
   <h1 class="title">${esc(v.name)} OpportunityHQ${tag}</h1>
   <div class="demobanner"><span>You are viewing a demo with sample data. Nothing here is a real lead.</span><button class="demobtn" data-demo-exit="1">Exit demo</button></div>
   <div class="stack">
-    <button class="bigbtn primary" data-nav="opps">Opportunities</button>
-    ${listsOnFor(state.tenant)?`<button class="bigbtn" data-nav="lists">Saved Lists${listsPendingTotal()>0?` <span class="count">(${listsPendingTotal()})</span>`:''}</button>`:''}
-    <button class="bigbtn" data-nav="insights">Insights</button>
-    <button class="bigbtn" data-nav="help">Help Desk</button>
+    <button class="bigbtn primary" data-nav="opps" data-mission-target="feed">Opportunities</button>
+    ${listsOnFor(state.tenant)?`<button class="bigbtn" data-nav="lists" data-mission-target="lists">Saved Lists${listsPendingTotal()>0?` <span class="count">(${listsPendingTotal()})</span>`:''}</button>`:''}
+    <button class="bigbtn" data-nav="insights" data-mission-target="insights">Insights</button>
+    <button class="bigbtn" data-nav="help" data-mission-target="help-desk">Help Desk</button>
   </div>
   <button class="quiet" data-demo-exit="1">Exit demo</button>`, null, true);
     return;
@@ -2973,14 +3670,14 @@ function vHome(){
   ${hadosStripHtml()}
   ${freshnessHtml(v.sync)}
   <div class="stack">
-    <button class="bigbtn primary" data-nav="opps">Opportunities</button>
+    <button class="bigbtn primary" data-nav="opps" data-mission-target="feed">Opportunities</button>
     ${state.engineFor?`<a class="bigbtn" href="https://engine.haydenworks.us" target="_blank" rel="noopener">AI Engine</a>`:''}
-    ${listsOnFor(state.tenant)?`<button class="bigbtn" data-nav="lists">Saved Lists${listsPendingTotal()>0?` <span class="count">(${listsPendingTotal()})</span>`:''}</button>`:''}
-    <button class="bigbtn" data-nav="insights">Insights</button>
-    <button class="bigbtn" data-nav="help">Help Desk</button>
-    <button class="bigbtn" data-nav="search">Search</button>
+    ${listsOnFor(state.tenant)?`<button class="bigbtn" data-nav="lists" data-mission-target="lists">Saved Lists${listsPendingTotal()>0?` <span class="count">(${listsPendingTotal()})</span>`:''}</button>`:''}
+    <button class="bigbtn" data-nav="insights" data-mission-target="insights">Insights</button>
+    <button class="bigbtn" data-nav="help" data-mission-target="help-desk">Help Desk</button>
+    <button class="bigbtn" data-nav="search" data-mission-target="search">Search</button>
   </div>
-  <button class="quiet" data-nav="choose">Switch HQ</button>`, null, true);
+  <button class="quiet" data-nav="choose" data-mission-target="switch-hq">Switch HQ</button>`, null, true);
     return;
   }
   /* The orb home (Build B home merge, Hayden, 2026-12-12):
@@ -3083,7 +3780,7 @@ function vPartnerOppHome(s,p,v){
       ${stackHtml}
     </div>
   ${stateHtml}${waitHtml}${onboardHtml}
-  <button class="quiet" data-nav="choose">Switch HQ</button>`, null, true);
+  <button class="quiet" data-nav="choose" data-mission-target="switch-hq">Switch HQ</button>`, null, true);
 }
 /* Surface-map hub screens (PartnerHQ menu restructure,
    2026-12-09): a hub renders the items parented to it as its
@@ -3427,6 +4124,7 @@ async function submitSeatStatus(itemId, status){
     })});
     await loadPipelineKind('sales_candidate');
   }catch(e){ state.loErr='That status could not be recorded. Try again.'; }
+  if(!state.loErr) missionEvent('outreach');
   state.pfeedBusy=false;
   if(state.screen==='liveopps') render();
 }
@@ -4940,6 +5638,7 @@ async function submitPipelineDecision(itemId, decision){
     if(decision==='approve'||decision==='archive') state.pfeedUndo={itemId, lane, decision};
     else if(decision==='reopen'&&state.pfeedUndo&&state.pfeedUndo.itemId===itemId) state.pfeedUndo=null;
   }catch(e){ state.pfeedErr='That decision could not be recorded. Try again.'; }
+  if(!state.pfeedErr) missionEvent('decide');
   state.pfeedBusy=false;
   if(state.screen==='invfeed') render();
 }
@@ -5327,7 +6026,7 @@ function vPartnerTodayHome(s,p,v){
       ${stackHtml}
     </div>
   ${stateHtml}${todayHtml}${waitHtml}${onboardHtml}
-  <button class="quiet" data-nav="choose">Switch HQ</button>`, null, true);
+  <button class="quiet" data-nav="choose" data-mission-target="switch-hq">Switch HQ</button>`, null, true);
 }
 /* Regene's queue browser (2026-12-08): his Trucker Lead Queue
    in the OppHQ lead browser's chrome — a menu, a one-card feed
@@ -6615,7 +7314,7 @@ function vOpps(){
   panel(`<h1 class="title">Opportunities</h1>
   ${freshnessHtml((info()||{}).sync)}
   <div class="stack">
-    <button class="bigbtn primary" data-feed="all">All Opportunities ${allCount?`<span class="count">(${allCount})</span>`:''}</button>
+    <button class="bigbtn primary" data-feed="all" data-mission-target="feed">All Opportunities ${allCount?`<span class="count">(${allCount})</span>`:''}</button>
     <button class="bigbtn" data-feed="hot">Hot Opportunities ${hotCount?`<span class="count">(${hotCount})</span>`:''}</button>
     <button class="bigbtn" data-list="approved">Approved Opportunities ${approvedCount?`<span class="count">(${approvedCount})</span>`:''}</button>
     <button class="bigbtn" data-list="archives">Archives ${archiveCount?`<span class="count">(${archiveCount})</span>`:''}</button>
@@ -6635,7 +7334,7 @@ function vList(){
        and calls openContact); More info rides the same
        data-lead path the row itself used, into the lead
        detail. The other list views keep the plain row. */
-    if(rich) return `<div class="row leadbtn"><span class="lt">${esc(l.title)}</span><span class="lm">${meta}</span><span class="invacts"><button class="feedbtn primary" data-lcontact="${esc(l.id)}">Contact</button><button class="feedbtn" data-lead="${esc(l.id)}">More info</button></span></div>`;
+    if(rich) return `<div class="row leadbtn"><span class="lt">${esc(l.title)}</span><span class="lm">${meta}</span><span class="invacts"><button class="feedbtn primary" data-mission-target="contact" data-lcontact="${esc(l.id)}">Contact</button><button class="feedbtn" data-lead="${esc(l.id)}">More info</button></span></div>`;
     return `
     <button class="row leadbtn" data-lead="${esc(l.id)}">
       <span class="lt">${esc(l.title)}</span>
@@ -7027,6 +7726,7 @@ async function feedDecide(target){
     return;
   }
   state.feedBusy=false;
+  missionEvent('decide', {feed:true});
   loadUndoActions();
   render();
 }
@@ -7448,7 +8148,7 @@ function vDetail(){
     <div class="row"><span>Status</span><b>${esc(statusLabel(l.status))}${l.pendingSync?' · Saving':''}</b></div>
   </div>
   <div class="stack" style="margin-top:16px">
-    <button class="bigbtn primary" id="contactBtn">Contact</button>
+    <button class="bigbtn primary" id="contactBtn" data-mission-target="contact">Contact</button>
     <button class="bigbtn" id="doNext">${esc(label)}</button>
     ${statuses.slice(0,3).map(s=>`<button class="bigbtn" data-status="${s}">Mark as ${esc(statusLabel(s).toLowerCase())}</button>`).join('')}
   </div>`, corners(state.detailBack||'list'), true);
@@ -7593,6 +8293,7 @@ async function hdApi(path, opts={}){
    unavailable states; nothing is invented. Demo never calls. */
 async function loadHelpDesk(){
   if(state.demoMode||!state.tenant) return;
+  missionEvent('help-desk');
   const slug=state.tenant;
   try{
     const r=await hdApi('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/help-desk?tenant='+encodeURIComponent(slug));
@@ -7975,7 +8676,7 @@ function vSearch(){
     results=hits.length? hits.map(l=>`<button class="row leadbtn" data-lead="${esc(l.id)}"><span class="lt">${esc(l.title)}</span><span class="lm">${esc(l.area)}</span></button>`).join('') : '<div class="empty">No matches.</div>';
   }
   panel(`<h1 class="title">Search</h1>
-  <input class="field searchbox" id="searchInput" placeholder="Type to search" value="${esc(state.lastSearch||'')}" aria-label="Search">
+  <input class="field searchbox" id="searchInput" data-mission-target="search" placeholder="Type to search" value="${esc(state.lastSearch||'')}" aria-label="Search">
   <div class="rows">${results}</div>`, corners('home'), true);
 }
 /* ---- Command palette (GUI P4, A6; the HO-0174 command
@@ -8063,6 +8764,7 @@ function renderPaletteResults(){
 }
 function openPalette(){
   if(state.demoMode||!state.user) return;
+  missionEvent('find');
   if($('popupRoot').innerHTML) return; /* the palette never replaces another popup */
   paletteReturnFocus=document.activeElement||null;
   state.paletteOpen=true; state.paletteQuery=''; state.paletteIndex=0;
@@ -8104,6 +8806,7 @@ function paletteActivate(item){
     return;
   }
   if(item.kind==='lead'){
+    missionEvent('lead-profile');
     state.selected=item.id; state.detailBack='home'; go('detail');
     return;
   }
@@ -8131,7 +8834,7 @@ function render(){
   const active=document.activeElement;
   const pickerSearchFocus=state.screen==='choose'&&active?.id==='chooseSearchInput'
     ? {start:active.selectionStart, end:active.selectionEnd}:null;
-  ({login:vLogin,create:vCreate,forgot:vForgot,setpassword:vSetPassword,choose:vChoose,choosegate:vChooseGate,home:vHome,opps:vOpps,feed:vFeed,list:vList,detail:vDetail,insights:vInsights,help:vHelp,search:vSearch,lists:vLists,listdetail:vListDetail,listrun:vListRun,notifs:vNotifs,floor:vFloor,territory:vTerritory,tdetail:vTerritoryDetail,candidates:vCandidates,territorymap:vTerritoryMap,discovery:vDiscovery,demoleads:vDemoLeads,handoffs:vHandoffs,queue:vQueue,qdetail:vQueueDetail,calibration:vCalibration,ledger:vLedger,reference:vReference,assets:vAssets,gatorleads:vGatorLeads,pmlleads:vPmlLeads,assetfoundry:vAssetFoundry,clients:vMichaelClients,inventory:vInventory,pinsights:vPartnerInsights,affiliates:vAffiliates,pprofile:vPartnerProfile,pengine:vPartnerEngine,pshell:vPartnerShell,invchoose:vInvChoose,invmenu:vInvMenu,invfeed:vInvFeed,more:vMore,opphub:vOppHub,auctionshub:vAuctionsHub,newterritory:vNewTerritory,liveopps:vLiveOpps,manageopps:vManageOpps,seatinventory:vSeatInventory,plists:vPartnerLists,plistdetail:vPartnerListDetail,batchselect:vBatchSelect,plistrun:vPartnerListRun,parchived:vPartnerArchived,newauction:vNewAuction,manageauctions:vManageAuctions,bidder:vBidder,loading:vLoading,error:vError}[state.screen]||vLogin)();
+  ({login:vLogin,create:vCreate,forgot:vForgot,setpassword:vSetPassword,choose:vChoose,choosegate:vChooseGate,home:vHome,opps:vOpps,feed:vFeed,list:vList,detail:vDetail,insights:vInsights,help:vHelp,search:vSearch,lists:vLists,listdetail:vListDetail,listrun:vListRun,notifs:vNotifs,profile:vProfile,floor:vFloor,territory:vTerritory,tdetail:vTerritoryDetail,candidates:vCandidates,territorymap:vTerritoryMap,discovery:vDiscovery,demoleads:vDemoLeads,handoffs:vHandoffs,queue:vQueue,qdetail:vQueueDetail,calibration:vCalibration,ledger:vLedger,reference:vReference,assets:vAssets,gatorleads:vGatorLeads,pmlleads:vPmlLeads,assetfoundry:vAssetFoundry,clients:vMichaelClients,inventory:vInventory,pinsights:vPartnerInsights,affiliates:vAffiliates,pprofile:vPartnerProfile,pengine:vPartnerEngine,pshell:vPartnerShell,invchoose:vInvChoose,invmenu:vInvMenu,invfeed:vInvFeed,more:vMore,opphub:vOppHub,auctionshub:vAuctionsHub,newterritory:vNewTerritory,liveopps:vLiveOpps,manageopps:vManageOpps,seatinventory:vSeatInventory,plists:vPartnerLists,plistdetail:vPartnerListDetail,batchselect:vBatchSelect,plistrun:vPartnerListRun,parchived:vPartnerArchived,newauction:vNewAuction,manageauctions:vManageAuctions,bidder:vBidder,loading:vLoading,error:vError}[state.screen]||vLogin)();
   if(pickerSearchFocus){
     const input=$('chooseSearchInput');
     if(input){ input.focus(); input.setSelectionRange(pickerSearchFocus.start, pickerSearchFocus.end); }
@@ -8383,6 +9086,7 @@ document.addEventListener('click',e=>{
   if(b.id==='helpReportBtn'){openBugReport(); return}
   if(b.id==='bugSend'){sendBugReport(); return}
   if(b.id==='bellBtn'){openNotifs(state.screen); return}
+  if(b.id==='profileBtn'){ if(state.demoMode) return; go(isPartnerTenant()?'pprofile':'profile'); return }
   if(b.dataset.hwfeedToggle){toggleHwfeedEnabled(); return}
   if(b.dataset.orbIntro){openOrbIntro(); return}
   if(b.id==='orbIntroSend'){sendOrbIntroFeedback(); return}
@@ -8502,9 +9206,14 @@ document.addEventListener('click',e=>{
   if(b.dataset.qlead){ state.qsel=b.dataset.qlead; return go('qdetail'); }
   if(b.dataset.materials!==undefined){ openMaterials(b.dataset.materials||'all'); return }
   if(b.dataset.rate){ submitRating(b.dataset.rate); return }
+  if(b.dataset.bellTab){ state.bellTab=b.dataset.bellTab; if(state.bellTab==='achievements') loadBellAchievements(); else stopSphere(); render(); return; }
+  if(b.dataset.achView){ state.achView=b.dataset.achView; state.sphereSel=null; render(); return; }
+  if(b.dataset.missionShow){ const [mk, sk]=b.dataset.missionShow.split(':'); missionShowMe(mk, sk); return; }
+  if(b.dataset.missionOpen){ state.missionFocus=b.dataset.missionOpen; render(); return; }
   if(b.dataset.nav){
     if(b.dataset.nav==='choose'){ showChoose(); return }
     if(b.dataset.nav==='lists'){ state.editListId=null; state.editItems=null; state.moveForItem=null; state.confirmDeleteListId=null; loadLists().then(()=>{ if(state.screen==='lists') render(); }); return go('lists'); }
+    if(b.dataset.nav==='insights') missionEvent('insights');
     const map={opps:'opps',insights:'insights',help:'help',search:'search',create:'create',forgot:'forgot',territory:'territory',pinsights:'pinsights',affiliates:'affiliates'};
     if(map[b.dataset.nav]==='help'){ state.ticketId=null; state.loginErr=''; if(!state.demoMode) loadConfig().catch(()=>{}); go('help'); loadPastRequests(); loadHelpDesk(); return; }
     return go(map[b.dataset.nav]||'home');
@@ -8537,10 +9246,10 @@ document.addEventListener('click',e=>{
   if(b.id==='feedCollapseBtn'){state.feedExpanded=false; render(); return}
   if(b.id==='feedContactBtn'){const fl=feedCurrent(); if(fl){state.selected=fl.id; openContact();} return}
   if(b.dataset.county){state.oppView='county'; state.county=b.dataset.county; return go('list')}
-  if(b.dataset.lcontact){state.selected=b.dataset.lcontact; openContact(); return}
+  if(b.dataset.lcontact){state.selected=b.dataset.lcontact; state.missionFromSearch=state.screen==='search'; openContact(); return}
   if(b.dataset.hadosOpen){state.selected=b.dataset.hadosOpen; state.detailBack=state.screen==='feed'?'feed':'home'; return go('detail')}
-  if(b.dataset.lead){state.selected=b.dataset.lead; state.detailBack=state.screen==='feed'?'feed':'list'; return go('detail')}
-  if(b.dataset.insight){state.lastInsightsView=b.dataset.insight; return go('insights')}
+  if(b.dataset.lead){state.selected=b.dataset.lead; state.missionFromSearch=state.screen==='search'; missionEvent('lead-profile'); state.detailBack=state.screen==='feed'?'feed':'list'; return go('detail')}
+  if(b.dataset.insight){state.lastInsightsView=b.dataset.insight; missionEvent('insights'); return go('insights')}
   if(b.dataset.status){setStatus(b.dataset.status); return}
   if(b.id==='contactBtn'){openContact(); return}
   if(b.id==='popupX'&&state.paletteOpen){closePalette(); return}
@@ -8602,6 +9311,7 @@ function contactLabel(c){
    alone left no clear way back and the screen's own Back float
    sits behind the overlay, unusable while the popup is open. */
 function openContact(){
+  missionEvent('contact-open');
   const l=leads().find(x=>x.id===state.selected); if(!l) return;
   state.contactSplit=null;
   renderContactPopup();
@@ -8695,7 +9405,7 @@ function renderListPicker(msg){
         <option value="complete">Complete by</option>
         <option value="start">Start by</option>
       </select>
-      <button class="bigbtn primary" id="createListAddBtn">New list</button>
+      <button class="bigbtn primary" id="createListAddBtn" data-mission-target="lists">New list</button>
     </div>
     ${rows?`<div class="rows" style="margin-top:16px">${rows}</div>`:''}
     <button class="bigbtn" id="pickerBack" style="margin-top:14px">← Back</button>
@@ -8712,7 +9422,10 @@ async function pickList(listId){
     await addLeadToList(listId);
     const list=(state.lists||[]).find(x=>x.id===listId);
     const t=$('toast'); if(t) t.textContent='Added to '+(list?(list.name||'list'):'list');
-    loadLists();
+    missionEvent('contact-list');
+    await loadLists();
+    const fresh=(state.lists||[]).find(x=>x.id===listId);
+    missionEvent('list-make', {fromSearch:!!state.missionFromSearch, listTotal:fresh&&fresh.counts?fresh.counts.total:null});
   }catch(e){
     const t=$('toast'); if(t) t.textContent=e.code==='no_contact_route'?('That lead has no '+(p.kind==='call'?'phone':'email')+' route.'):'We could not add that. Please try again.';
   }
@@ -8730,7 +9443,10 @@ async function createListAndAdd(){
   try{
     const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/lists',{method:'POST', body:JSON.stringify(body)});
     await addLeadToList(r.list.id);
+    missionEvent('contact-list');
     state.lists=null; await loadLists();
+    const fresh=(state.lists||[]).find(x=>x.id===r.list.id);
+    missionEvent('list-make', {fromSearch:!!state.missionFromSearch, created:true, listTotal:fresh&&fresh.counts?fresh.counts.total:null});
     renderListPicker('Added to '+(name||'your new list'));
   }catch(e){
     const t=$('toast'); if(t) t.textContent='We could not create that list. Please try again.';
@@ -8791,7 +9507,7 @@ function vLists(){
       <span style="font-size:15px; color:var(--muted)">${((l.counts||{}).pending)||0} to contact · ${((l.counts||{}).done)||0} done${kindsLabel(l)?' · '+esc(kindsLabel(l)):''}${marker?' · '+esc(marker):''}</span>
       ${chip?`<span>${chip}</span>`:''}
       <div class="chips" style="margin:2px 0 0">
-        <button class="chip" data-list-open="${esc(l.id)}">View</button>
+        <button class="chip" data-mission-target="lists" data-list-open="${esc(l.id)}">View</button>
         <button class="chip" data-list-run="${esc(l.id)}">Contact all</button>
         <button class="chip" data-list-edit="${esc(l.id)}">Edit</button>
         ${state.confirmDeleteListId===l.id?`<button class="chip" data-list-delete-confirm="${esc(l.id)}">Tap again to delete</button>`:`<button class="chip" data-list-delete="${esc(l.id)}">Delete</button>`}
@@ -8914,6 +9630,7 @@ async function openListRun(id){
     state.runItems=(r.items||[]).filter(i=>i.state==='pending');
     state.runIndex=0; state.runDoneCount=0; state.runSkipCount=0; state.runErr=''; state.runMsg='';
     go('listrun');
+    missionEvent('list-run');
   }catch(e){ alert('We could not open that list. Please try again.'); }
 }
 function runCurrent(){ return state.runItems[state.runIndex]||null; }
@@ -8996,6 +9713,7 @@ async function runDecide(target){
     state.runMsg='';
     state.runErr=STATUS_ERRORS[e.code]||'We could not save that change. Please try again.';
   }
+  if(!state.runErr) missionEvent('decide', {inList:true});
   state.runBusy=false;
   render();
 }
@@ -9018,6 +9736,8 @@ async function runStatusPick(target){
     });
     lead.status=target; lead.pendingSync=true;
     state.runMsg='Status set to '+statusLabel(target)+'.';
+    missionEvent('decide', {inList:true});
+    if(target==='outreach_sent') missionEvent('outreach');
   }catch(e){
     state.runErr=STATUS_ERRORS[e.code]||'We could not save that change. Please try again.';
   }
@@ -12886,6 +13606,7 @@ async function runMark(nextState){
 const FLOOR_FAMILY_FILTERS=[['all','All events'],['leads','Leads'],['scans','Scans'],['outreach','Outreach'],['journey','Journey & account'],['money','Money'],['auctions','Auctions']];
 const FLOOR_PILL_STATES=['found','staged','approved','contacted','replied','booked'];
 function openFloorFeed(){
+  missionEvent('look-around');
   state.floorTenant='all'; state.floorFamily='all'; state.floorItems=null; state.floorErr='';
   state.floorStreamOpen=false; state.orbFailed=false; state.orbLastTap=null;
   go('floor');
@@ -13124,6 +13845,7 @@ function mountOrb(){
       core:{label:core.label, sublabel:core.sublabel},
       engagementTypes:ORB_ENGAGE_TYPES,
       onSelect:(id,info)=>{
+        if(id) missionEvent('orb-select');
         state.orbLastTap=id||null;
         try{ console.debug('Floor Feed orb: dot tapped', state.orbLastTap); }catch(_){ }
         handleOrbTap({id, kind:info&&info.kind?info.kind:'mouse', x:info?info.x:0, y:info?info.y:0});
@@ -13150,6 +13872,8 @@ function mountOrb(){
     return;
   }
   if(orbPayload) orbInst.setData(orbPayload);
+  missionEvent('orb-view');
+  refreshMissionPulse();
   /* Home-cluster round trip (GUI P4, A2): a snapshot taken
      when a home-cluster panel replaced the field restores the
      viewport and the selection on the fresh instance, and the
@@ -13325,13 +14049,13 @@ function floorDashHtml(tenantOpts, familyOpts){
     :`<canvas id="orbCanvas" class="orbcanvas" aria-label="Floor Feed orb"></canvas>`;
   const open=!!state.floorStreamOpen;
   return `<div class="orbdash">
-    <div id="orbStage">${stage}</div>
+    <div id="orbStage" data-mission-target="orb">${stage}</div>
     <div id="orbHoverRoot"></div>
     <div id="orbCardRoot"></div>
     ${orbIntroWidgetHtml()}
     <div class="orbdash-top">
       <h1 class="orbdash-title">Floor Feed</h1>
-      <select class="field notifselect" id="floorTenantSel" aria-label="Tenant filter">${tenantOpts}</select>
+      <select class="field notifselect" id="floorTenantSel" data-mission-target="floor-filter" aria-label="Tenant filter">${tenantOpts}</select>
     </div>
     <button class="orbtab" id="floorStreamTab" aria-expanded="${open?'true':'false'}" aria-controls="floorStreamPanel"><span class="feeddot${feedLive()?' live':''}" data-feeddot="1" aria-hidden="true"></span>Stream</button>
     <div class="orbstream${open?' open':''}" id="floorStreamPanel" aria-hidden="${open?'false':'true'}">
@@ -13412,7 +14136,7 @@ function homeOrbHtml(v, tag){
     ?`<p class="err">The orb module could not load. The Feed tab still has your opportunities.</p>`
     :`<canvas id="orbCanvas" class="orbcanvas" aria-label="Your opportunities orb"></canvas>`;
   return `<div class="orbdash homeorb">
-    <div id="orbStage">${stage}</div>
+    <div id="orbStage" data-mission-target="orb">${stage}</div>
     <div id="orbHoverRoot"></div>
     <div id="orbCardRoot"></div>
     ${orbIntroWidgetHtml()}
@@ -13433,15 +14157,15 @@ function homeOrbHtml(v, tag){
     <h1 class="homeorb-title">${esc(v.name)} OpportunityHQ${tag}</h1>
     <p class="homeorb-verdict">${esc(homeVerdictLine())}</p>
     <div class="homeorb-actions">
-      <button class="bigbtn primary" data-nav="opps">Opportunities</button>
+      <button class="bigbtn primary" data-nav="opps" data-mission-target="feed">Opportunities</button>
       ${state.engineFor?`<a class="bigbtn" href="https://engine.haydenworks.us" target="_blank" rel="noopener">AI Engine</a>`:''}
-      ${listsOnFor(state.tenant)?`<button class="bigbtn" data-nav="lists">Saved Lists${listsPendingTotal()>0?` <span class="count">(${listsPendingTotal()})</span>`:''}</button>`:''}
-      <button class="bigbtn" data-nav="insights">Insights</button>
-      <button class="bigbtn" data-nav="help">Help Desk</button>
-      <button class="bigbtn" data-nav="search">Search</button>
+      ${listsOnFor(state.tenant)?`<button class="bigbtn" data-nav="lists" data-mission-target="lists">Saved Lists${listsPendingTotal()>0?` <span class="count">(${listsPendingTotal()})</span>`:''}</button>`:''}
+      <button class="bigbtn" data-nav="insights" data-mission-target="insights">Insights</button>
+      <button class="bigbtn" data-nav="help" data-mission-target="help-desk">Help Desk</button>
+      <button class="bigbtn" data-nav="search" data-mission-target="search">Search</button>
     </div>
     ${hadosStripHtml()}
-    <button class="quiet" data-nav="choose">Switch HQ</button>
+    <button class="quiet" data-nav="choose" data-mission-target="switch-hq">Switch HQ</button>
   </div>`;
 }
 /* The home feed tab toggle: the floor stream toggle's twin.
@@ -13785,6 +14509,7 @@ function leadProfileHtml(l, ctx={}){
 }
 function openOrbCard(id){
   const rec=orbRecord(id); if(!rec) return;
+  missionEvent('lead-profile');
   if(rec.kind==='partner') return openOrbPartnerCard(id);
   hideOrbHover();
   clearOrbSelection();
@@ -13847,6 +14572,7 @@ async function orbProfileDecide(id, target){
     });
     loadUndoActions();
     loadOrbData();
+    missionEvent('decide');
   }catch(e){
     rec.status=prevStatus;
     if(rec.lead) rec.lead.status=prevLeadStatus;
@@ -13875,6 +14601,7 @@ async function openOrbRecord(id){
    opens the item's full-record detail popup. */
 function openOrbPartnerCard(id){
   const rec=orbRecord(id); if(!rec||rec.kind!=='partner') return;
+  missionEvent('lead-profile');
   hideOrbHover();
   clearOrbSelection();
   const ad=rec.partner||partnerItemAdapter(rec.item);
@@ -13930,6 +14657,7 @@ async function orbPartnerDecide(id, decision){
     })});
     closePopup();
     loadOrbData();
+    missionEvent('decide');
   }catch(e){
     const t=$('toast');
     if(t) t.textContent='We could not save that change. Please try again.';
@@ -13969,7 +14697,7 @@ function vFloor(){
   if(state.orbView==='legacy'){
     panel(`<h1 class="title">Floor Feed</h1>
   <div class="stack" style="margin-bottom:14px">
-    <select class="field" id="floorTenantSel" aria-label="Tenant filter">${tenantOpts}</select>
+    <select class="field" id="floorTenantSel" data-mission-target="floor-filter" aria-label="Tenant filter">${tenantOpts}</select>
     <select class="field" id="floorFamilySel" aria-label="Event family filter">${familyOpts}</select>
   </div>
   ${state.floorTenant!=='all'?freshnessHtml(state.floorSync):''}
@@ -14029,6 +14757,21 @@ async function loadNotifs(markRead){
   if(state.screen==='notifs') render();
 }
 function vNotifs(){
+  /* MissionHQ tabs (2026-12-14): the bell panel is a three-tab
+     home — Notifications (the content below, unchanged),
+     Missions, Achievements — inside the existing bell surface,
+     so the popup census stays 12. Demo shows Notifications
+     only. */
+  if(!state.demoMode&&state.bellTab==='missions'){
+    panel(missionsTabHtml(), cornersLite(state.notifFrom==='home'?'home':'choose'), true);
+    return;
+  }
+  if(!state.demoMode&&state.bellTab==='achievements'){
+    panel(achievementsTabHtml(), cornersLite(state.notifFrom==='home'?'home':'choose'), true);
+    loadBellAchievements();
+    if(state.achView!=='list') startSphere();
+    return;
+  }
   /* Filter dropdowns (cut pass, 2026-12-03): the canonical filter
      standard makes every multi-option filter a select, so the HQ,
      type, and Active/Archived filters are selects now; Archive,
@@ -14058,6 +14801,7 @@ function vNotifs(){
     }).join('');
   }
   panel(`<h1 class="title">Notifications</h1>
+  ${bellTabsHtml()}
   <div class="notiffilters">
     <select class="field notifselect" id="notifTenantSel" aria-label="HQ filter">${tenantOpts}</select>
     <select class="field notifselect" id="notifTypeSel" aria-label="Type filter">${typeOpts}</select>
@@ -14231,7 +14975,10 @@ async function setStatus(target){
     if(l){ l.status=prevStatus; l.pendingSync=false; }
     alert(STATUS_ERRORS[e.code]||'We could not save that change. Please try again.');
     if(state.screen==='detail') render();
+    return;
   }
+  missionEvent('decide');
+  if(target==='outreach_sent') missionEvent('outreach');
 }
 /* ---- Login-screen demo (Hayden, 2026-12-08) ----
    A visitor with no account opens a working OpportunityHQ demo
@@ -14362,7 +15109,7 @@ function exitDemo(){
 document.addEventListener('input',e=>{
   if(e.target.id==='fxSlider'){ const pct=Math.max(0,Math.min(100,Number(e.target.value)||0)); applyEffectsIntensity(pct/100); const wrap=e.target.parentElement; const lbl=wrap&&wrap.querySelector('[data-fx-pct]'); if(lbl) lbl.textContent=pct+'%'; }
   if(e.target.id==='chooseSearchInput'){state.chooseSearch=e.target.value; updateChooseList();}
-  if(e.target.id==='searchInput'){state.lastSearch=e.target.value; render(); const si=$('searchInput'); if(si){si.focus(); si.setSelectionRange(si.value.length,si.value.length)}}
+  if(e.target.id==='searchInput'){state.lastSearch=e.target.value; if(e.target.value.trim()) missionEvent('find'); render(); const si=$('searchInput'); if(si){si.focus(); si.setSelectionRange(si.value.length,si.value.length)}}
   if(e.target.id==='paletteInput'){state.paletteQuery=e.target.value; state.paletteIndex=0; state.paletteItems=paletteBuild(); renderPaletteResults();}
 });
 document.addEventListener('change',e=>{
@@ -14370,7 +15117,7 @@ document.addEventListener('change',e=>{
   if(e.target.id==='themeSel'){ setUiTheme(e.target.value); }
   if(e.target.id==='notifTenantSel'){state.notifTenant=e.target.value; loadNotifs(false);}
   if(e.target.id==='notifTypeSel'){state.notifType=e.target.value; loadNotifs(false);}
-  if(e.target.id==='floorTenantSel'){state.floorTenant=e.target.value; loadFloor();}
+  if(e.target.id==='floorTenantSel'){state.floorTenant=e.target.value; if(e.target.value!=='all') missionEvent('floor-filter'); loadFloor();}
   if(e.target.id==='floorFamilySel'){state.floorFamily=e.target.value; loadFloor();}
   if(e.target.id==='notifViewSel'){state.notifView=e.target.value; loadNotifs(false);}
   if(e.target.id==='feedTypeSel'){closeUndoPanel(); state.feedType=e.target.value; state.feedIndex=0; state.feedExpanded=false; state.feedErr=''; render();}
@@ -14398,6 +15145,15 @@ document.addEventListener('change',e=>{
   if(e.target.id==='prunStatusSel'){prunStatusChange(e.target.value);}
   if(e.target.id==='naTerritorySel'){state.naTerritory=e.target.value; state.naIndustry=''; state.naErr=''; render();}
   if(e.target.id==='naIndustrySel'){state.naIndustry=e.target.value; state.naErr=''; render();}
+  if(e.target.id==='missionNudgesToggle'){
+    if(state.missionState){
+      state.missionState.nudges=!!e.target.checked;
+      if(e.target.checked) startMissionNudge(); else stopMissionNudge();
+      saveMissionState();
+      renderBell();
+    }
+    return;
+  }
 });
 document.addEventListener('click',e=>{ if(e.target.id==='overlay'){ if(state.paletteOpen) closePalette(); else closePopup(); } });
 document.addEventListener('keydown',e=>{
