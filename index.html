@@ -70,6 +70,39 @@ body>main{margin:auto}
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--cyan); outline-offset:3px}
+/* Visible focus pass (GUI P1, 2026-12-13; RES-0001 A6): one
+   keyboard focus treatment for every interactive element the
+   shell renders (buttons, links, selects, fields, anything
+   tabbable), extending the button/input rule above. The ring
+   pairs the cyan outline with a dark under-ring, so the focus
+   reads on the dark shell AND over the brightest orb frames,
+   where cyan alone would wash out: never color alone, the
+   offset ring is a shape cue as well. Pointer focus is
+   untouched (:focus-visible only), and tab order is unchanged. */
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--cyan); outline-offset:3px; box-shadow:0 0 0 6px rgba(4,18,26,.88)}
+/* Freshness line (GUI P1, 2026-12-13; RES-0001 A9): the sync
+   time on tenant and partner surfaces, in words. The stale
+   state is carried by the "Sync may be stale" wording itself;
+   the amber tint only supports the words, never replaces them. */
+.freshline{font-size:14px; color:var(--muted); margin:2px 0 10px; text-align:left}
+.freshline.stale{color:#e8b34b; font-weight:650}
+.orbdash-cap .freshline{margin:0 0 4px}
+/* Loading skeletons (GUI P1, 2026-12-13; RES-0001 A4): layout
+   shaped placeholders that reserve the screen's shape while
+   its data loads, replacing the bare "Loading." text on the
+   main surfaces. CSS only, no assets: muted bars at card
+   radius, a soft opacity pulse; under reduced motion the
+   skeleton is static. */
+.skel{display:block; text-align:left}
+.skelbar{display:block; height:16px; border-radius:8px; background:rgba(120,160,190,.18); animation:skelpulse 1.6s ease-in-out infinite}
+.skelbar.title{height:26px; width:55%; border-radius:10px; margin-bottom:18px}
+.skelbar.btn{height:52px; border-radius:10px; margin-bottom:14px}
+.skelrow{display:flex; justify-content:space-between; align-items:center; gap:14px; border:1px solid var(--line); border-radius:14px; padding:18px; margin-bottom:14px}
+.skelrow .skelbar{margin:0}
+.skelbar.w60{width:60%}
+.skelbar.w30{width:30%}
+@keyframes skelpulse{0%,100%{opacity:.55}50%{opacity:1}}
+@media (prefers-reduced-motion: reduce){ .skelbar{animation:none} }
 /* Visual fix pass (2026-12-02, D3): the bottom padding was
    sized so the old corner ? badge lived entirely inside it and
    could never cover a control or a value. The badge is gone
@@ -1035,11 +1068,11 @@ async function loadTenantData(slug){
       const hr=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/help-desk?tenant='+encodeURIComponent(slug));
       if(hr&&typeof hr.balanceCredits==='number') helpDesk=hr;
     }catch(e){ helpDesk=null; }
-    DATA[slug]={name:(entry&&entry.name)||meta.name, version:meta.version, leads:[], partner:r.profile||null, console:r.console||null, territory, surface, queue, ratings, helpDesk};
+    DATA[slug]={name:(entry&&entry.name)||meta.name, version:meta.version, leads:[], partner:r.profile||null, console:r.console||null, sync:r.sync||null, territory, surface, queue, ratings, helpDesk};
     return;
   }
   const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/leads?tenant='+encodeURIComponent(slug));
-  DATA[slug]={name:meta.name, version:meta.version, leads:(r.leads||[]).map(toLead)};
+  DATA[slug]={name:meta.name, version:meta.version, leads:(r.leads||[]).map(toLead), sync:r.sync||null};
 }
 async function bootstrap(){
   // Session bootstrap: /api/me is the only source of who this is and
@@ -1964,8 +1997,51 @@ async function refreshEngine(){
   }
   if(state.screen==='home') render();
 }
+/* ---- GUI P1 (2026-12-13; RES-0001 A9/A4): freshness line,
+   loading skeletons ----
+   Freshness: the data reads carry the tenant's newest sync
+   outcome as a sibling `sync` field ({state, at} | null, from
+   the tenant's own sync_runs record; see publicSyncFreshness
+   in the API). The line renders only when a real sync time
+   exists: no record, no line, never an invented time. Stale
+   is judged against the boards' real cadence (hourly syncs):
+   the last sync failed, or it is over 2 hours old. The stale
+   state is stated in words on the line itself. */
+const SYNC_STALE_MS=2*3600*1000;
+function syncIsStale(sync){
+  if(!sync||!sync.at) return false;
+  const t=new Date(sync.at).getTime();
+  if(Number.isNaN(t)) return false;
+  return sync.state!=='succeeded'||(Date.now()-t)>SYNC_STALE_MS;
+}
+function freshnessHtml(sync){
+  if(!sync||!sync.at) return '';
+  const t=new Date(sync.at);
+  if(Number.isNaN(t.getTime())) return '';
+  const stale=syncIsStale(sync);
+  const clock=t.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+  return `<p class="freshline${stale?' stale':''}" data-freshness="1">Last updated ${esc(clock)}${stale?' · Sync may be stale':''}</p>`;
+}
+/* Skeletons: two shapes, matching the shell's two panel
+   layouts. skelStackHtml is the full loading screen's shape
+   (title bar + action button bars, for the busy screen that
+   stands in for the picker and the tenant home while their
+   data loads); skelRowsHtml is the list shape (card rows),
+   rendered under a screen's own title on the board, list,
+   partner, and stream surfaces. Both reserve the layout so a
+   slow load reads as the screen forming. */
+function skelStackHtml(n){
+  let bars='';
+  for(let i=0;i<(n||4);i++) bars+='<span class="skelbar btn" aria-hidden="true"></span>';
+  return `<div class="skel" role="status" aria-label="Loading"><span class="skelbar title" aria-hidden="true"></span>${bars}</div>`;
+}
+function skelRowsHtml(n){
+  let rows='';
+  for(let i=0;i<(n||3);i++) rows+='<div class="skelrow" aria-hidden="true"><span class="skelbar w60"></span><span class="skelbar w30"></span></div>';
+  return `<div class="skel" role="status" aria-label="Loading">${rows}</div>`;
+}
 function vLoading(){
-  panel(`<h1 class="title">Loading</h1><div class="empty">One moment.</div>`);
+  panel(skelStackHtml(4));
 }
 function vError(){
   panel(`<h1 class="title">Something went wrong</h1>
@@ -2333,6 +2409,7 @@ function vHome(){
       todayHtml=`<div class="pstateline">Exit Mile Lead Queue: ${cal.total} captured · Calibration: ${rated} of ${cal.eligible} eligible rated · ${cal.eligible-rated} awaiting your rating · Watch: ${cal.watch} (counted separately)</div>`;
     }
     panel(`${titleHtml}
+    ${freshnessHtml(v.sync)}
     ${stateHtml}${todayHtml}${waitHtml}${onboardHtml}
     <div class="stack" style="margin-top:22px">
       ${navHtml}
@@ -2373,6 +2450,7 @@ function vHome(){
      they did before the field. */
   if(state.orbView==='legacy'){
     panel(`<h1 class="title">${esc(v.name)} OpportunityHQ${tag}</h1>
+  ${freshnessHtml(v.sync)}
   <div class="stack">
     <button class="bigbtn primary" data-nav="opps">Opportunities</button>
     ${state.engineFor?`<a class="bigbtn" href="https://engine.haydenworks.us" target="_blank" rel="noopener">AI Engine</a>`:''}
@@ -2479,6 +2557,7 @@ function vPartnerOppHome(s,p,v){
      construction for a map without a start grouping. */
   const stackHtml=partnerStartStack(s);
   panel(`<h1 class="title">${esc(name)}</h1>${laneLine?`<p class="consoleintro">${esc(laneLine)}</p>`:''}
+  ${freshnessHtml(v.sync)}
   <div class="stack" style="margin-top:22px">
       ${stackHtml}
     </div>
@@ -2704,7 +2783,7 @@ function vLiveOpps(){
   const leads=seatLeads();
   const terrs=seatTerritories();
   if(leads===null){
-    panel(`<h1 class="title">LIVE Opps</h1><div class="empty">Loading.</div>`, corners('opphub'), true);
+    panel(`<h1 class="title">LIVE Opps</h1>${skelRowsHtml(3)}`, corners('opphub'), true);
     return;
   }
   if(!terrs.length){
@@ -3128,7 +3207,7 @@ function seatRowHtml(it){
 function vPartnerArchived(){
   const leads=seatLeads();
   if(leads===null){
-    panel(`<h1 class="title">Archived</h1><div class="empty">Loading.</div>`, corners('manageopps'), true);
+    panel(`<h1 class="title">Archived</h1>${skelRowsHtml(3)}`, corners('manageopps'), true);
     return;
   }
   const archived=leads.filter(it=>invGroupOf(it)==='archived');
@@ -3191,7 +3270,7 @@ function seatInventoryCards(){
 function vSeatInventory(){
   const leads=seatLeads();
   if(leads===null||state.pauctions===null){
-    panel(`<h1 class="title">Inventory</h1><div class="empty">Loading.</div>`, corners('opphub'), true);
+    panel(`<h1 class="title">Inventory</h1>${skelRowsHtml(3)}`, corners('opphub'), true);
     return;
   }
   if(state.pauctionsErr){
@@ -3302,7 +3381,7 @@ function vNewAuction(){
   const terrs=seatTerritories();
   const leads=seatLeads();
   if(leads===null){
-    panel(`<h1 class="title">New Auction</h1><div class="empty">Loading.</div>`, corners('auctionshub'), true);
+    panel(`<h1 class="title">New Auction</h1>${skelRowsHtml(3)}`, corners('auctionshub'), true);
     return;
   }
   if(!terrs.length){
@@ -3368,7 +3447,7 @@ async function submitNewAuction(){
 function vManageAuctions(){
   const auctions=state.pauctions;
   if(auctions===null){
-    panel(`<h1 class="title">Manage Auctions</h1><div class="empty">Loading.</div>`, corners('auctionshub'), true);
+    panel(`<h1 class="title">Manage Auctions</h1>${skelRowsHtml(3)}`, corners('auctionshub'), true);
     return;
   }
   if(state.pauctionsErr){
@@ -3474,7 +3553,7 @@ async function plistItemMoveToList(rowId){
 function vPartnerLists(){
   const lists=state.plists;
   if(lists===null){
-    panel(`<h1 class="title">Saved</h1><div class="empty">Loading.</div>`, corners('manageopps'), true);
+    panel(`<h1 class="title">Saved</h1>${skelRowsHtml(3)}`, corners('manageopps'), true);
     return;
   }
   const top=`<div class="stack" style="margin-bottom:18px">
@@ -3541,7 +3620,7 @@ function vPartnerListDetail(){
   const list=(state.plists||[]).find(l=>l.id===state.plistId)||null;
   const items=state.plistItems;
   if(items===null){
-    panel(`<h1 class="title">${esc(list?(list.name||'Saved list'):'Saved list')}</h1><div class="empty">Loading.</div>`, corners('plists'), true);
+    panel(`<h1 class="title">${esc(list?(list.name||'Saved list'):'Saved list')}</h1>${skelRowsHtml(3)}`, corners('plists'), true);
     return;
   }
   /* L3/L4 (Adapter build, 2026-12-12): the detail header
@@ -3591,7 +3670,7 @@ function batchTerritoryLabel(itemId){
 function vBatchSelect(){
   const lists=state.plists;
   if(lists===null){
-    panel(`<h1 class="title">Start Batch</h1><div class="empty">Loading.</div>`, corners('plists'), true);
+    panel(`<h1 class="title">Start Batch</h1>${skelRowsHtml(3)}`, corners('plists'), true);
     return;
   }
   if(!lists.length){
@@ -3906,7 +3985,7 @@ async function loadBidderAuction(){
 function vBidder(){
   const a=state.bidder;
   if(!a){
-    panel(`<h1 class="title">Auction</h1><div class="empty">${state.bidderErr?esc(state.bidderErr):'Loading.'}</div>`, null, false);
+    panel(`<h1 class="title">Auction</h1>${state.bidderErr?`<div class="empty">${esc(state.bidderErr)}</div>`:skelRowsHtml(3)}`, null, false);
     return;
   }
   const ended=a.state!=='active';
@@ -4170,6 +4249,15 @@ function pfeedUndoHtml(){
   if(!inLane) return '';
   return `<div class="pfeedundo"><span>${u.decision==='approve'?'Approved':'Archived'}.</span><button class="feedbtn" data-pundo="1">Undo</button></div>`;
 }
+/* The partner browsers' freshness line (GUI P1): the pipeline
+   read for the lane's own kind carries the tenant's sync field;
+   the line renders from that read alone, so a lane never shows
+   another tenant's sync state. */
+function pfeedFreshnessHtml(){
+  const kind=BROWSER_KIND_BY_LANE[state.pfeedLane]||'inventory_lead';
+  const data=state.pipe?state.pipe[kind]:null;
+  return freshnessHtml(data?data.sync:null);
+}
 function vInvFeed(){
   const entry=invMenuItem(state.pfeedLane);
   if(!entry){
@@ -4179,7 +4267,7 @@ function vInvFeed(){
   const label=entry.item.label;
   const items=inventoryItems(state.pfeedLane);
   if(items===null){
-    panel(`<h1 class="title">${esc(label)}</h1><div class="empty">Loading.</div>`, corners('invmenu'), true);
+    panel(`<h1 class="title">${esc(label)}</h1>${skelRowsHtml(3)}`, corners('invmenu'), true);
     return;
   }
   /* Regene's queue browser renders its own feed (vQueueFeed):
@@ -4191,7 +4279,7 @@ function vInvFeed(){
       : state.pfeedLane==='operator'
       ? 'No boarded Demo Leads yet. Records appear here when approved batches board in Notion and sync.'
       : 'No boarded Independent PML leads yet. Records appear here when a scanner batch is approved and boarded, independently of the Gator Community inventory.';
-    panel(`<h1 class="title">${esc(label)}</h1><div class="empty">${emptyAll}</div>`, corners('invmenu'), true);
+    panel(`<h1 class="title">${esc(label)}</h1>${pfeedFreshnessHtml()}<div class="empty">${emptyAll}</div>`, corners('invmenu'), true);
     return;
   }
   const g=INV_GROUPS.some(([k])=>k===state.pfeedGroup)?state.pfeedGroup:'working';
@@ -4201,6 +4289,7 @@ function vInvFeed(){
     const noun=INV_NOUN[state.pfeedLane]||'leads';
     const emptyGroup=g==='approved'?`No approved ${noun} yet.`:`No archived ${noun} yet.`;
     panel(`<h1 class="title">${esc(label)} · ${g==='approved'?'Approved':'Archives'}</h1>
+  ${pfeedFreshnessHtml()}
   ${groupItems.length?`<div class="rows">${groupItems.map(invRowHtml).join('')}</div>`:`<div class="empty">${emptyGroup}</div>`}
   ${errHtml}`, corners('invmenu'), true);
     return;
@@ -4228,7 +4317,7 @@ function vInvFeed(){
     ${strengths.length?optRow('pfeedStrengthSel','Strength',[['all','All strengths'],...strengths.map(s=>[s,s])],state.pfeedStrength):''}
     ${areas.length>1?optRow('pfeedAreaSel','Area',[['all','All areas'],...areas.map(a=>[a,a])],state.pfeedArea):''}
   </div>`;
-  const controls=viewToggle+filterRow;
+  const controls=viewToggle+filterRow+pfeedFreshnessHtml();
   if(state.pfeedView==='list'){
     const sorted=partnerSortItems(queue, state.pfeedSort);
     panel(`<h1 class="title">${esc(label)}</h1>${controls}
@@ -4712,6 +4801,7 @@ function vPartnerTodayHome(s,p,v){
      Notifications, More, Profile. */
   const stackHtml=partnerStartStack(s);
   panel(`<h1 class="title">Today</h1><p class="consoleintro">${esc(name)}${laneLine?' · '+esc(laneLine):''}</p>
+  ${freshnessHtml(v.sync)}
   <div class="stack" style="margin-top:22px">
       ${stackHtml}
     </div>
@@ -4756,7 +4846,7 @@ function vQueueMenu(entry){
   const label=entry.item.label;
   const items=inventoryItems(state.pfeedLane);
   if(items===null){
-    panel(`<h1 class="title">${esc(label)}</h1><div class="empty">Loading.</div>`, corners('invchoose'), true);
+    panel(`<h1 class="title">${esc(label)}</h1>${skelRowsHtml(3)}`, corners('invchoose'), true);
     return;
   }
   const cnt=n=>n?` <span class="count">(${n})</span>`:'';
@@ -4783,7 +4873,7 @@ function queueFeedNav(delta){
 function vQueueFeed(entry, items){
   const label=entry.item.label;
   if(!items.length){
-    panel(`<h1 class="title">${esc(label)}</h1><div class="empty">No leads captured yet.</div>`, corners('invmenu'), true);
+    panel(`<h1 class="title">${esc(label)}</h1>${pfeedFreshnessHtml()}<div class="empty">No leads captured yet.</div>`, corners('invmenu'), true);
     return;
   }
   const g=state.pfeedGroup||'all';
@@ -4791,6 +4881,7 @@ function vQueueFeed(entry, items){
   if(g!=='all'){
     const title=g==='watch'?'Watch':g.slice(6);
     panel(`<h1 class="title">${esc(label)} · ${esc(title)}</h1>
+  ${pfeedFreshnessHtml()}
   ${groupItems.length?`<div class="rows">${groupItems.map(queueRowHtml).join('')}</div>`:`<div class="empty">No leads in this group yet.</div>`}`, corners('invmenu'), true);
     return;
   }
@@ -4811,7 +4902,7 @@ function vQueueFeed(entry, items){
   </div>`;
   if(state.pfeedView==='list'){
     const sorted=partnerSortItems(groupItems, state.pfeedSort);
-    panel(`<h1 class="title">${esc(label)}</h1>${viewToggle}
+    panel(`<h1 class="title">${esc(label)}</h1>${viewToggle}${pfeedFreshnessHtml()}
   ${sorted.length?`<div class="rows">${sorted.map(queueListRow).join('')}</div>`:`<div class="empty">You are all caught up.</div>`}`, corners('invmenu'), true);
     return;
   }
@@ -4846,7 +4937,7 @@ function vQueueFeed(entry, items){
     ${navRow}
     <button class="feedmore" data-qmore="1">More info</button>
   </div>`;
-  panel(`<h1 class="title">${esc(label)}</h1>${viewToggle}
+  panel(`<h1 class="title">${esc(label)}</h1>${viewToggle}${pfeedFreshnessHtml()}
   <div class="feedpos">${state.pfeedIndex+1} of ${groupItems.length} · ${groupItems.length-state.pfeedIndex-1} left</div>
   <div class="feedstage">${card}</div>`, corners('invmenu'), true);
   renderFeedGlow(true);
@@ -5055,7 +5146,7 @@ function vCandidates(){
   }
   const data=state.candidates;
   if(!data){
-    panel(`<h1 class="title">Candidates</h1><div class="empty">Loading.</div>`, corners('home'), true);
+    panel(`<h1 class="title">Candidates</h1>${skelRowsHtml(3)}`, corners('home'), true);
     return;
   }
   const groups=Object.entries(data.itemsByStage||{});
@@ -5288,7 +5379,7 @@ function vTerritoryMap(){
   }
   const m=state.tmap;
   if(!m){
-    panel(`<h1 class="title">Territory Map</h1><div class="empty">Loading.</div>`, corners('home'), true);
+    panel(`<h1 class="title">Territory Map</h1>${skelRowsHtml(3)}`, corners('home'), true);
     return;
   }
   const stateWord={covered:'Covered',in_progress:'In progress',untouched:'Untouched',exception:'Pre-model record'};
@@ -5364,7 +5455,7 @@ function vDiscovery(){
   const data=state.pipe?state.pipe.county_candidate:undefined;
   let body='';
   if(data===undefined||data===null&&state.pactions===null){
-    body='<div class="empty">Loading.</div>';
+    body=skelRowsHtml(3);
   } else if(!data){
     body='<div class="empty">Territory Discovery is not connected yet.</div>';
   } else {
@@ -5413,7 +5504,7 @@ function vDemoLeads(){
   const data=state.pipe?state.pipe.operator_lead:undefined;
   let body='';
   if(data===undefined){
-    body='<div class="empty">Loading.</div>';
+    body=skelRowsHtml(3);
   } else if(!data){
     body='<div class="empty">Demo Leads is not connected yet.</div>';
   } else {
@@ -5434,7 +5525,7 @@ function vHandoffs(){
   const data=state.pipe?state.pipe.handoff:undefined;
   let body='';
   if(data===undefined){
-    body='<div class="empty">Loading.</div>';
+    body=skelRowsHtml(3);
   } else if(!data){
     body='<div class="empty">Handoffs are not connected yet.</div>';
   } else {
@@ -5478,6 +5569,7 @@ function vQueue(){
     : '<div class="empty">No leads captured yet.</div>';
   panel(`<h1 class="title">Exit Mile Lead Queue</h1>
   <p class="consoleintro">Captured by your scanner. Nothing sends from here: first touch has not opened, and your ratings in Calibration are the next step.</p>
+  ${freshnessHtml((info()||{}).sync)}
   ${html}`, corners('home'), true);
 }
 function queueSel(){
@@ -5576,7 +5668,7 @@ function vAssets(){
   if(state.assetsErr){
     body=`<div class="empty">${esc(state.assetsErr)}</div>`;
   } else if(!state.assets){
-    body='<div class="empty">Loading.</div>';
+    body=skelRowsHtml(3);
   } else if(!state.assets.length){
     body='<div class="empty">No delivered assets are in your Asset Bank yet. Only assets actually delivered to you are listed here.</div>';
   } else {
@@ -5666,7 +5758,7 @@ function invListHtml(items,emptyAll,noun){
 }
 function vGatorLeads(){
   const items=inventoryItems('gator');
-  const body=items===null?'<div class="empty">Loading.</div>'
+  const body=items===null?skelRowsHtml(3)
     : invListHtml(items,'No Gator Community leads yet. This inventory fills when your engine is built: your Master Assistant and Discovery seats come first, then scanning starts.','Gator Community leads');
   panel(`<h1 class="title">Gator Community Leads</h1>
   <p class="consoleintro">Borrower-side leads from the Gator community. This inventory is strictly separate from your Independent PML Leads.</p>
@@ -5674,7 +5766,7 @@ function vGatorLeads(){
 }
 function vPmlLeads(){
   const items=inventoryItems('pml');
-  const body=items===null?'<div class="empty">Loading.</div>'
+  const body=items===null?skelRowsHtml(3)
     : invListHtml(items,'No Independent PML leads yet. This inventory fills when your engine is built, independently of the Gator Community inventory.','Independent PML leads');
   panel(`<h1 class="title">Independent PML Leads</h1>
   <p class="consoleintro">Lender-side leads outside the Gator community. This inventory is strictly separate from your Gator Community Leads.</p>
@@ -5683,7 +5775,7 @@ function vPmlLeads(){
 function vAssetFoundry(){
   const data=state.pipe?state.pipe.inventory_lead:undefined;
   const cleared=data?(data.items||[]).filter(i=>(i.evidence||{}).lane==='asset_foundry'&&(i.evidence||{}).clearance):null;
-  const body=cleared===null?'<div class="empty">Loading.</div>'
+  const body=cleared===null?skelRowsHtml(3)
     : cleared.length?`<div class="rows">${cleared.map(leadCardHtml).join('')}</div>`
     : '<div class="empty">No assets cleared for display. An asset appears here only when Hayden clears it individually, in writing.</div>';
   panel(`<h1 class="title">Asset Foundry</h1>
@@ -5692,7 +5784,7 @@ function vAssetFoundry(){
 }
 function vMichaelClients(){
   const data=state.pipe?state.pipe.handoff:undefined;
-  const body=data===undefined?'<div class="empty">Loading.</div>'
+  const body=data===undefined?skelRowsHtml(3)
     : !data?'<div class="empty">Clients &amp; Consultations is not connected yet.</div>'
     : (data.items||[]).length?`<div class="rows">${(data.items||[]).map(leadCardHtml).join('')}</div>`
     : '<div class="empty">No client or consultation records yet. This surface fills when your engine is built and your first consultations land.</div>';
@@ -5742,7 +5834,7 @@ function vLedger(){
   if(state.touchesErr){
     body=`<div class="empty">${esc(state.touchesErr)}</div>`;
   } else if(!state.touches){
-    body='<div class="empty">Loading.</div>';
+    body=skelRowsHtml(3);
   } else if(!state.touches.length){
     body='<div class="empty">No touches yet. This ledger starts when first touch opens.</div>';
   } else {
@@ -5770,7 +5862,7 @@ function vReference(){
   if(state.refErr){
     body=`<div class="empty">${esc(state.refErr)}</div>`;
   } else if(!state.refdocs){
-    body='<div class="empty">Loading.</div>';
+    body=skelRowsHtml(3);
   } else if(!state.refdocs.length){
     body='<div class="empty">No reference documents filed yet.</div>';
   } else {
@@ -5995,6 +6087,7 @@ function vOpps(){
   const approvedCount=ls.filter(l=>APPROVED_STATUSES.includes(l.status)).length;
   const archiveCount=ls.filter(l=>ARCHIVE_STATUSES.includes(l.status)).length;
   panel(`<h1 class="title">Opportunities</h1>
+  ${freshnessHtml((info()||{}).sync)}
   <div class="stack">
     <button class="bigbtn primary" data-feed="all">All Opportunities ${allCount?`<span class="count">(${allCount})</span>`:''}</button>
     <button class="bigbtn" data-feed="hot">Hot Opportunities ${hotCount?`<span class="count">(${hotCount})</span>`:''}</button>
@@ -6022,7 +6115,7 @@ function vList(){
       <span class="lt">${esc(l.title)}</span>
       <span class="lm">${meta}</span>
     </button>`;}).join('') : `<div class="empty">Nothing here yet.</div>`;
-  panel(`<h1 class="title">${title}</h1><div class="rows">${items}</div>`, corners('opps'), true);
+  panel(`<h1 class="title">${title}</h1>${freshnessHtml((info()||{}).sync)}<div class="rows">${items}</div>`, corners('opps'), true);
 }
 /* ---- Opportunities swipe feed (Hayden, 2026-11-23) ----
    One floating card at a time over the undecided queue (status
@@ -6716,7 +6809,7 @@ function vFeed(){
   <select class="field feedselect" id="feedStrengthSel" aria-label="Strength filter">${strengthOpts}</select>
   <select class="field feedselect" id="feedAreaSel" aria-label="Area filter"><option value="all">All areas</option>${areas.map(a=>`<option value="${esc(a)}"${state.feedArea===a?' selected':''}>${esc(a)}</option>`).join('')}</select>
   ${viewToggle}${listCtl}
-  <button class="chip${state.feedSwipe?' on':''}" id="feedSwipeToggle" aria-pressed="${state.feedSwipe}">Swipe mode: ${state.feedSwipe?'On':'Off'}</button></div>`;
+  <button class="chip${state.feedSwipe?' on':''}" id="feedSwipeToggle" aria-pressed="${state.feedSwipe}">Swipe mode: ${state.feedSwipe?'On':'Off'}</button></div>${freshnessHtml((info()||{}).sync)}`;
   const q=feedQueue();
   if(state.feedView==='list'){
     /* List view (Hayden, 2026-11-25): the same filtered queue
@@ -11714,6 +11807,7 @@ async function loadFloor(){
     const params=new URLSearchParams({tenant:state.floorTenant,family:state.floorFamily,limit:'50'});
     const data=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/floor-events?'+params.toString());
     state.floorItems=data.events||[];
+    state.floorSync=data.sync||null;
   }catch(e){
     state.floorErr='The Floor Feed could not load right now. Try again in a moment.';
   }
@@ -12026,6 +12120,7 @@ async function loadOrbData(){
     try{
       const params=new URLSearchParams({tenant:state.floorTenant,family:'all',limit:'100'});
       const data=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/floor-events?'+params.toString());
+      if(data.sync) state.floorSync=data.sync;
       feedOk=true;
       const hourAgo=Date.now()-3600000;
       for(const ev of (data.events||[])){
@@ -12099,6 +12194,7 @@ function floorDashHtml(tenantOpts, familyOpts){
       <div class="orbstream-body">${floorStreamBodyHtml()}</div>
     </div>
     <div class="orbdash-cap">
+      ${state.floorTenant!=='all'?freshnessHtml(state.floorSync):''}
       <p class="muted" id="orbThinNote" style="margin:4px 0 0"></p>
     </div>
   </div>`;
@@ -12157,6 +12253,7 @@ function homeOrbHtml(v, tag){
       <div class="orbstream-body"><div class="rows">${rows}</div></div>
     </div>
     <div class="orbdash-cap">
+      ${freshnessHtml(v.sync)}
       <p class="muted" id="orbThinNote" style="margin:0"></p>
     </div>
   </div>
@@ -12647,7 +12744,7 @@ function orbPartnerDetail(id){
    the same filters, so the tab never shows a second stream. */
 function floorStreamBodyHtml(){
   if(state.floorErr) return `<p class="err">${esc(state.floorErr)}</p>`;
-  if(state.floorItems==null) return `<p class="muted">Loading the floor…</p>`;
+  if(state.floorItems==null) return skelRowsHtml(3);
   if(!state.floorItems.length) return `<p class="muted">Nothing on the floor yet for this view. New work appears here as it happens.</p>`;
   return state.floorItems.map(ev=>`<div class="card">
     <div class="row"><span class="strong">${esc(ev.actorLabel||'')}</span><span class="muted">${esc(ev.tenantName||ev.tenant||'')} · ${esc(relTime(ev.createdAt))}</span></div>
@@ -12669,6 +12766,7 @@ function vFloor(){
     <select class="field" id="floorTenantSel" aria-label="Tenant filter">${tenantOpts}</select>
     <select class="field" id="floorFamilySel" aria-label="Event family filter">${familyOpts}</select>
   </div>
+  ${state.floorTenant!=='all'?freshnessHtml(state.floorSync):''}
   ${floorStreamBodyHtml()}`, cornersLite('choose'));
     return;
   }
@@ -12736,7 +12834,7 @@ function vNotifs(){
     .map(([v,l])=>`<option value="${v}"${state.notifView===v?' selected':''}>${l}</option>`).join('');
   const items=state.notifItems;
   let body;
-  if(items===null){ body='<div class="empty">Loading.</div>'; }
+  if(items===null){ body=skelRowsHtml(3); }
   else if(!items.length){ body=`<div class="empty">${state.notifView==='archived'?'No archived notifications.':'No notifications right now.'}</div>`; }
   else{
     body=items.map(n=>{
