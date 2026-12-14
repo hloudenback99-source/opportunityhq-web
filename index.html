@@ -270,6 +270,20 @@ button.row:hover{border-color:rgba(31,226,255,.55)}
 .hdlabel{display:block; font-size:13px; color:var(--muted); font-weight:600; margin:12px 0 6px}
 .hdbtns{display:flex; gap:12px; margin-top:12px}
 .hdbtns .bigbtn{flex:1; margin-top:0}
+/* Help Desk Part A (GUI plan changes 1 to 3, 2026-12-13):
+   step changes animate inside the 100 to 300ms budget and an
+   optimistic hold flashes once as it lands; statuses ride in
+   .hdstatus word labels so no status is carried by color
+   alone; the freshness line is .hdasof. Reduced Motion takes
+   every animation here off, leaving the same states rendered
+   statically and instantly. */
+.hdflow{animation:hdStepIn .22s ease both}
+@keyframes hdStepIn{from{opacity:0; transform:translateY(6px)} to{opacity:1; transform:none}}
+.hdflash{animation:hdFlash .3s ease}
+@keyframes hdFlash{from{background:rgba(31,226,255,.16)} to{background:transparent}}
+.hdstatus{display:inline-block; font-size:12px; font-weight:700; border:1px solid var(--line); border-radius:999px; padding:2px 9px; margin:0 6px 4px 0; vertical-align:1px}
+.hdasof{font-size:13px; color:var(--muted); margin-top:10px}
+@media (prefers-reduced-motion: reduce){ .hdflow{animation:none} .hdflash{animation:none} }
 .saved{text-align:center; font-size:19px; font-weight:700; padding:4px 0 16px}
 .searchbox{margin-bottom:16px}
 .overlay{position:fixed; inset:0; background:rgba(2,6,14,.55); display:flex; align-items:center; justify-content:center; padding:20px; z-index:50}
@@ -943,7 +957,7 @@ const state={
   batchSel:[], batchItems:{}, seatOpenKey:null, pauctions:null,pauctionsErr:'', pauctionsTenant:null, bidsOpenId:null, endConfirmId:null,
   naTerritory:'', naIndustry:'', naErr:'', naMsg:'',
   bidderId:null, bidder:null, bidderErr:'', bidderMsg:'', bidderBusy:false,
-  hdData:null, hdTenant:null, hdErr:'', hdNotice:'', hdFlow:null, hdCancelArm:null, hdCancelLateFor:null, hdBusy:false,
+  hdData:null, hdTenant:null, hdErr:'', hdNotice:'', hdFlow:null, hdCancelArm:null, hdCancelLateFor:null, hdBusy:false, hdPending:null, hdLoadedAt:null,
   engineFor:undefined,
   appStatus:null, appStatusOpen:false,
   hwFeedState:null, hwAchievements:null, hwSettingsFor:null, hwSettingsDone:false,
@@ -6956,13 +6970,19 @@ function engAge(iso){
 }
 function vHelp(){
   /* The Help screen IS the Help Desk screen (simplified flow
-     standard, 2026-12-10): the standard's four cards in order.
+     standard, 2026-12-10): the standard's three cards in order.
      Below them it keeps the Report button and the Past requests
      list, which are Help's own furniture (the Concierge popup is
      the one intake; the list has lived here since the cut pass,
      2026-12-03). Arriving here loads the Help Desk payload for
      signed-in users; demo never calls and renders the honest
-     disabled states. Help carries no ticket form. */
+     disabled states. Help carries no ticket form.
+     Part A hierarchy pass (GUI plan change 1, 2026-12-13): the
+     standing rules paragraph no longer sits on this glance
+     screen. Each rule surfaces at the moment it governs: the
+     free-cancel window in the cancel and reschedule flows, the
+     shortfall terms at booking step 2, the emergency overdraft
+     note on the emergency kinds only. */
   if(!state.demoMode&&state.tenant&&state.hdTenant!==state.tenant){ state.hdTenant=state.tenant; loadHelpDesk(); }
   const hd=state.demoMode?null:(state.hdData||(info()?info().helpDesk:null));
   panel(`<h1 class="title">Help Desk</h1>
@@ -6974,7 +6994,6 @@ function vHelp(){
   ${hdFlowHtml(hd)}
   <h2 class="sect">Your credits</h2>
   ${hdCreditsHtml(hd)}
-  <p class="consoleintro" style="margin-top:22px">Your Help Desk balance is personal: one balance follows you across every HaydenWorks HQ. A standard 30-minute session reserves 1 credit when you book. An extended session reserves 2 credits, an emergency standard session reserves 2, and an emergency extended session reserves 3. Cancel or reschedule free up to 4 business hours before the session; a late cancel or no-show uses the reserved credits.</p>
   <button class="bigbtn" id="helpReportBtn" style="display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-top:14px">${BUG_ICON} Report a bug or suggestion</button>
   <div id="helpPast"></div>
   ${state.loginErr?`<p class="msg" style="color:#ff9d9d">${esc(state.loginErr)}</p>`:''}`, corners('home'), true);
@@ -6982,15 +7001,25 @@ function vHelp(){
 /* Help Desk (simplified flow standard, Hayden, 2026-12-10):
    one door labeled "Help Desk" (the home entry, the partner
    fallback entries, and the Concierge popup button), one screen,
-   one three-step in-app flow. The screen is the standard's four
+   one three-step in-app flow. The screen is the standard's three
    cards in order: Your next session, Book a session, Your
-   credits, and the credit rules paragraph. The server owns the
-   ledger, the free-window verdicts, and the backstage Calendly
-   booking; this screen displays what the server returns and
-   never computes a window or a balance itself. When booking is
-   not configured, the Book card renders its honest disabled
-   state instead of vanishing, in demo mode too. User-facing
-   errors are plain words (HD_PLAIN), never a raw code. */
+   credits. Part A (GUI plan changes 1 to 3, 2026-12-13) demoted
+   the credit rules paragraph off the glance screen: the rules
+   surface at their governing moments (free-cancel window at
+   cancel and reschedule, shortfall terms at step 2, emergency
+   overdraft note on emergency kinds), statuses carry word
+   labels (.hdstatus), the credits surfaces show the balance
+   as-of time and a plain pending state while a reserve or
+   release is in flight, and a confirm applies its balance and
+   hold change optimistically, reconciling on the server's
+   answer and rolling back in words on a failure. The server
+   owns the ledger, the free-window verdicts, and the backstage
+   Calendly booking; this screen displays what the server
+   returns and never computes a window or a balance itself.
+   When booking is not configured, the Book card renders its
+   honest disabled state instead of vanishing, in demo mode
+   too. User-facing errors are plain words (HD_PLAIN), never a
+   raw code. */
 const HD_KINDS=[
   {kind:'standard', label:'Standard session', detail:'Up to 30 minutes', cost:1},
   {kind:'extended', label:'Extended session', detail:'Up to 60 minutes', cost:2},
@@ -7033,6 +7062,7 @@ async function loadHelpDesk(){
     const r=await hdApi('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/help-desk?tenant='+encodeURIComponent(slug));
     if(state.tenant!==slug) return;
     state.hdData=r.status===200?r.body:null;
+    if(state.hdData) state.hdLoadedAt=new Date().toISOString();
     if(info()&&state.hdData) info().helpDesk=state.hdData;
   }catch(e){
     if(state.tenant===slug) state.hdData=null;
@@ -7040,6 +7070,53 @@ async function loadHelpDesk(){
   if(state.screen==='help'&&state.tenant===slug) render();
 }
 function hdSessions(){ return (state.hdData&&Array.isArray(state.hdData.sessions))?state.hdData.sessions:[]; }
+/* Help Desk Part A helpers (GUI plan changes 1 to 3,
+   2026-12-13). hdAsOfHtml is the freshness line both credits
+   surfaces share (change 3): the credits card reads the
+   balance's own as-of from the payload, falling back to the
+   moment this device loaded it; step 2 reads the moment its
+   availability answer landed. hdPendingHtml is the plain-words
+   pending state while a reserve, release, or move is in flight
+   (changes 2 and 3): words, never a spinner alone.
+   hdSnapshot / hdRollback / hdShiftCredits are the optimistic
+   confirm (change 2): a confirm moves the credits between
+   available and held on the local copy and renders BEFORE the
+   server answers, so the answer lands in the same beat as the
+   tap; the server's reload then reconciles the figures, and a
+   failure restores the snapshot and says so in words. */
+function hdClock(iso){
+  const d=new Date(iso); if(Number.isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString(undefined,{hour:'numeric', minute:'2-digit'});
+}
+function hdAsOfHtml(iso){
+  const t=hdClock(iso); if(!t) return '';
+  return `<p class="hdasof">Balance as of ${esc(t)}</p>`;
+}
+function hdPendingHtml(){
+  const p=state.hdPending; if(!p) return '';
+  const w=hdCreditWord(p.credits);
+  const text=p.type==='reserve' ? `Hold pending: ${p.credits} ${w} being held for your session while the booking is confirmed.`
+    : p.type==='release' ? `Release pending: ${p.credits} ${w} being returned to your balance.`
+    : p.type==='debit' ? `Cancel pending: this session is being cancelled and the ${p.credits} ${w} held for it are being used.`
+    : 'Move pending: your session is being moved; its hold carries across.';
+  return `<p class="consoleintro hdflash">${text}</p>`;
+}
+function hdSnapshot(){
+  return state.hdData?JSON.parse(JSON.stringify(state.hdData)):null;
+}
+function hdRollback(snap){
+  state.hdPending=null;
+  state.hdData=snap;
+  if(snap&&DATA&&DATA[state.tenant]) DATA[state.tenant].helpDesk=snap;
+}
+function hdShiftCredits(delta){
+  const d=state.hdData; if(!d) return;
+  const avail=(d.availableCredits!=null?d.availableCredits:d.balanceCredits)||0;
+  d.availableCredits=Math.max(0,avail-delta);
+  d.balanceCredits=d.availableCredits;
+  d.heldCredits=Math.max(0,(d.heldCredits||0)+delta);
+  if(d.balance){ d.balance.totalAvailable=d.availableCredits; d.balance.totalHeld=d.heldCredits; }
+}
 function hdHarvest(){
   const f=state.hdFlow; if(!f) return;
   const p=$('hdPurpose'), b=$('hdBrand'), d=$('hdDesc'), pr=$('hdPriority');
@@ -7053,7 +7130,7 @@ function hdStartFlow(mode, bookingId){
     kind:session?session.sessionKind:null,
     step:mode==='reschedule'?2:1,
     purpose:'', brand:(info()&&info().name)||'', description:'', priority:'2',
-    times:null, avail:null, startTime:null, idem:crypto.randomUUID(),
+    times:null, avail:null, availAt:null, startTime:null, idem:crypto.randomUUID(),
   };
   if(mode==='reschedule') hdLoadTimes();
   render();
@@ -7065,7 +7142,7 @@ async function hdLoadTimes(){
     const r=await hdApi('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/help-desk/availability?tenant='+encodeURIComponent(state.tenant)+'&kind='+encodeURIComponent(f.kind));
     if(state.hdFlow!==f) return;
     if(r.status!==200){ state.hdErr=hdPlain(r.body&&r.body.error); f.avail={bookingAvailable:false}; }
-    else f.avail=r.body;
+    else { f.avail=r.body; f.availAt=new Date().toISOString(); }
     f.times=f.avail&&Array.isArray(f.avail.times)?f.avail.times:[];
   }catch(e){
     if(state.hdFlow!==f) return;
@@ -7076,25 +7153,58 @@ async function hdLoadTimes(){
 async function hdConfirmFlow(){
   const f=state.hdFlow; if(!f||state.hdBusy) return;
   state.hdBusy=true; state.hdErr='';
+  const isMove=f.mode==='reschedule';
+  const kindDef=HD_KINDS.find(k=>k.kind===f.kind);
+  const cost=kindDef?kindDef.cost:0;
+  const undoWords=isMove
+    ? ' The move was not saved; your session keeps its original time.'
+    : ' The temporary hold was removed; your balance is unchanged.';
+  /* Optimistic (Part A change 2): the balance line and the
+     hold state change in this same beat, before the server
+     answers. A booking shifts the credits into held and shows
+     the session with its Hold pending label; a move re-times
+     the session in place (its hold carries across, so no
+     credits shift). The snapshot is the rollback. */
+  const snap=hdSnapshot();
+  if(state.hdData){
+    if(isMove){
+      const s=(state.hdData.sessions||[]).find(x=>x.bookingId===f.bookingId);
+      if(s){ s.scheduledFor=new Date(Date.parse(f.startTime)).toISOString(); s.pending=true; s.pendingLabel='Move pending'; }
+      state.hdData.sessions=(state.hdData.sessions||[]).slice().sort((a,b)=>Date.parse(a.scheduledFor)-Date.parse(b.scheduledFor));
+    }else{
+      hdShiftCredits(cost);
+      const pendingSession={bookingId:'pending-'+f.idem, sessionKind:f.kind, credits:cost, scheduledFor:new Date(Date.parse(f.startTime)).toISOString(), inFreeWindow:true, pending:true, pendingLabel:'Hold pending'};
+      state.hdData.sessions=[...(state.hdData.sessions||[]), pendingSession].sort((a,b)=>Date.parse(a.scheduledFor)-Date.parse(b.scheduledFor));
+    }
+  }
+  state.hdPending={type:isMove?'move':'reserve', credits:cost};
+  state.hdFlow=null;
+  if(state.screen==='help') render();
   try{
-    const path=f.mode==='reschedule'?'https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/help-desk/reschedule':'https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/help-desk/book';
-    const payload=f.mode==='reschedule'
+    const path=isMove?'https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/help-desk/reschedule':'https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/help-desk/book';
+    const payload=isMove
       ? {tenant:state.tenant, bookingId:f.bookingId, newStartTime:f.startTime}
       : {tenant:state.tenant, sessionKind:f.kind, startTime:f.startTime,
          intake:{purpose:f.purpose, brand:f.brand, description:f.description, priority:f.priority},
          timezone:(Intl.DateTimeFormat().resolvedOptions().timeZone||'America/Chicago')};
     const r=await hdApi(path,{method:'POST', headers:{'Idempotency-Key':f.idem}, body:JSON.stringify(payload)});
     if(r.status===200||r.status===201){
-      state.hdFlow=null;
-      state.hdNotice=f.mode==='reschedule'?'Your session was moved.':'Your session is booked.';
+      state.hdPending=null;
+      state.hdNotice=isMove?'Your session was moved.':'Your session is booked.';
       if(r.body&&r.body.warning) state.hdNotice+=' '+r.body.warning;
       state.hdData=null;
       await loadHelpDesk();
     }else{
-      state.hdErr=hdPlain(r.body&&r.body.error);
+      hdRollback(snap);
+      state.hdFlow=f;
+      state.hdErr=hdPlain(r.body&&r.body.error)+undoWords;
       if(r.body&&r.body.error==='insufficient_credits'&&f.step===3) f.step=2;
     }
-  }catch(e){ state.hdErr='Something went wrong. Please try again.'; }
+  }catch(e){
+    hdRollback(snap);
+    state.hdFlow=f;
+    state.hdErr='Something went wrong. Please try again.'+undoWords;
+  }
   state.hdBusy=false;
   if(state.screen==='help') render();
 }
@@ -7104,24 +7214,53 @@ async function hdCancelSession(bookingId){
   if(state.hdCancelArm!==bookingId){ state.hdCancelArm=bookingId; state.hdErr=''; render(); return; }
   state.hdBusy=true; state.hdErr='';
   const confirmLate=(session&&session.inFreeWindow===false)||state.hdCancelLateFor===bookingId;
+  /* Optimistic (Part A change 2): the session leaves the list
+     and its hold moves in this same beat. Inside the free
+     window the credits shift back to available under a Release
+     pending state; a confirmed late cancel uses the credits
+     instead, so only the held figure falls. The snapshot is
+     the rollback, and the server's reload reconciles. */
+  const snap=hdSnapshot();
+  const heldCredits=session?session.credits:0;
+  if(state.hdData&&session){
+    state.hdData.sessions=(state.hdData.sessions||[]).filter(x=>x.bookingId!==bookingId);
+    if(confirmLate){
+      state.hdData.heldCredits=Math.max(0,(state.hdData.heldCredits||0)-heldCredits);
+      if(state.hdData.balance) state.hdData.balance.totalHeld=state.hdData.heldCredits;
+    }else{
+      hdShiftCredits(-heldCredits);
+    }
+  }
+  state.hdPending={type:confirmLate?'debit':'release', credits:heldCredits};
+  state.hdCancelArm=null;
+  if(state.screen==='help') render();
   try{
     const r=await hdApi('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/help-desk/cancel',{method:'POST', headers:{'Idempotency-Key':crypto.randomUUID()}, body:JSON.stringify({tenant:state.tenant, bookingId, confirmLate})});
     if(r.status===200){
-      state.hdCancelArm=null; state.hdCancelLateFor=null;
+      state.hdPending=null; state.hdCancelArm=null; state.hdCancelLateFor=null;
       state.hdNotice='Your session was cancelled.';
       if(r.body&&r.body.warning) state.hdNotice+=' '+r.body.warning;
       state.hdData=null;
       await loadHelpDesk();
     }else if(r.body&&r.body.lateCancel){
       /* The server is the backstop: it says this cancel is late,
-         so the standing rule shows and the next tap confirms it. */
+         so the optimistic release rolls back, the standing rule
+         shows, and the next tap confirms it. */
+      hdRollback(snap);
+      state.hdCancelArm=bookingId;
       const credits=r.body.credits!=null?r.body.credits:(session?session.credits:0);
       state.hdCancelLateFor=bookingId;
       state.hdErr='This session starts in under 4 business hours, so cancelling now uses the '+credits+' '+hdCreditWord(credits)+' held for it.';
     }else{
-      state.hdErr=hdPlain(r.body&&r.body.error);
+      hdRollback(snap);
+      state.hdCancelArm=bookingId;
+      state.hdErr=hdPlain(r.body&&r.body.error)+' The session is still booked and its hold is unchanged.';
     }
-  }catch(e){ state.hdErr='Something went wrong. Please try again.'; }
+  }catch(e){
+    hdRollback(snap);
+    state.hdCancelArm=bookingId;
+    state.hdErr='Something went wrong. Please try again. The session is still booked and its hold is unchanged.';
+  }
   state.hdBusy=false;
   if(state.screen==='help') render();
 }
@@ -7131,6 +7270,12 @@ function hdSessionsHtml(hd){
   const sessions=hdSessions();
   if(!sessions.length) return `<div class="empty">No sessions booked.</div>`;
   return sessions.map(s=>{
+    if(s.pending){
+      /* An optimistic session (Part A change 2): on the list in
+         the same beat as the tap, labeled in words, with no
+         actions until the server confirms it exists. */
+      return `<div class="row hdflash"><span>${esc(hdKindLabel(s.sessionKind))}<span class="sub">${esc(hdWhen(s.scheduledFor))}</span></span><b><span class="hdstatus">${esc(s.pendingLabel||'Hold pending')}</span>${s.credits} ${hdCreditWord(s.credits)} held</b></div>`;
+    }
     const armed=state.hdCancelArm===s.bookingId;
     const lateArmed=armed&&(s.inFreeWindow===false||state.hdCancelLateFor===s.bookingId);
     let actions='';
@@ -7138,7 +7283,7 @@ function hdSessionsHtml(hd){
       actions=`<p class="consoleintro">This session starts in under 4 business hours, so cancelling now uses the ${s.credits} ${hdCreditWord(s.credits)} held for it.</p>
       <div class="hdbtns"><button class="bigbtn" data-hdcancelkeep="1">Keep it</button><button class="bigbtn primary" data-hdcancel="${esc(s.bookingId)}">Use ${s.credits} ${hdCreditWord(s.credits)} and cancel</button></div>`;
     }else if(armed){
-      actions=`<p class="consoleintro">Cancel this session? The ${s.credits} ${hdCreditWord(s.credits)} held for it will be released.</p>
+      actions=`<p class="consoleintro">Cancel this session? You are inside the free window: cancel or reschedule free up to 4 business hours before the session, so the ${s.credits} ${hdCreditWord(s.credits)} held for it will be released.</p>
       <div class="hdbtns"><button class="bigbtn" data-hdcancelkeep="1">Keep it</button><button class="bigbtn primary" data-hdcancel="${esc(s.bookingId)}">Yes, cancel</button></div>`;
     }else{
       actions=`<div class="hdbtns"><button class="bigbtn" data-hdresched="${esc(s.bookingId)}">Reschedule</button><button class="bigbtn" data-hdcancel="${esc(s.bookingId)}">Cancel</button></div>`;
@@ -7158,7 +7303,12 @@ function hdFlowHtml(hd){
   }
   if(f.step===1){
     const kinds=HD_KINDS.map(k=>`<button class="row hdchoice" data-hdkind="${k.kind}" aria-pressed="${f.kind===k.kind}"><span>${k.label}<span class="sub">${k.detail}</span></span><b>${k.cost} ${hdCreditWord(k.cost)}</b></button>`).join('');
-    return `<div class="hdstep">Step 1 of 3</div>
+    /* The emergency overdraft note (Part A change 1) surfaces
+       only while an emergency kind is the chosen one: it
+       governs no other moment. */
+    const emNote=(f.kind==='emergency_standard'||f.kind==='emergency_extended')
+      ? `<p class="consoleintro">Emergency sessions can overdraw your balance by 1 credit if you are short; the overdraft comes out of your next credits.</p>` : '';
+    return `<div class="hdflow"><div class="hdstep">Step 1 of 3</div>
     <h3 style="margin:2px 0 10px">What do you need?</h3>
     <div class="rows">${kinds}</div>
     <label class="hdlabel" for="hdPurpose">What is this session for?</label>
@@ -7173,10 +7323,11 @@ function hdFlowHtml(hd){
       <option value="2"${f.priority==='2'?' selected':''}>2</option>
       <option value="3"${f.priority==='3'?' selected':''}>3</option>
     </select>
+    ${emNote}
     <div class="hdbtns">
       <button class="bigbtn" data-hdcancelflow="1">Cancel</button>
       <button class="bigbtn primary" id="hdToStep2"${f.kind?'':' disabled style="opacity:.55"'}>Continue</button>
-    </div>`;
+    </div></div>`;
   }
   if(f.step===2){
     const a=f.avail;
@@ -7191,14 +7342,22 @@ function hdFlowHtml(hd){
     }else{
       const bal=a.balance||{available:0, held:0, cost:kindDef?kindDef.cost:0, covers:true};
       const line=`<p class="consoleintro">You have ${bal.available} ${hdCreditWord(bal.available)}; this session holds ${bal.cost} ${hdCreditWord(bal.cost)}.</p>`;
+      /* Step 2 freshness (Part A change 3): the same as-of
+         line the credits card shows, stamped when this
+         availability answer landed, so the two surfaces never
+         disagree silently. The emergency overdraft note rides
+         here too, on emergency kinds only (change 1). */
+      const fresh=hdAsOfHtml(f.availAt);
+      const emLine=(f.kind==='emergency_standard'||f.kind==='emergency_extended')
+        ? `<p class="consoleintro">Emergency sessions can overdraw your balance by 1 credit if you are short; the overdraft comes out of your next credits.</p>` : '';
       if(bal.covers===false){
         const packs=(hd&&hd.prices&&Array.isArray(hd.prices.packs)&&hd.prices.packs.length)?hd.prices.packs
           :[{id:'pack-1', credits:1, priceCents:3000}, {id:'pack-5', credits:5, priceCents:15000}, {id:'pack-10', credits:10, priceCents:28500}, {id:'pack-25', credits:25, priceCents:67500}];
-        inner=line+`<p class="consoleintro">Your balance cannot cover this session yet. Credit packs:</p>
+        inner=line+fresh+emLine+`<p class="consoleintro"><span class="hdstatus">Shortfall</span>Your balance cannot cover this session yet. Credit packs:</p>
         <div class="rows">${packs.map(p=>`<div class="row"><span>${p.credits} ${hdCreditWord(p.credits)}</span><b>${hdMoney(p.priceCents)}</b></div>`).join('')}</div>
         <p class="consoleintro">Live purchase is not open yet. We will record your purchase and confirm by email.</p>`;
       }else if(!f.times.length){
-        inner=line+`<div class="empty">No open times in the next two weeks. Please check back soon.</div>`;
+        inner=line+fresh+emLine+`<div class="empty">No open times in the next two weeks. Please check back soon.</div>`;
       }else{
         pickable=true;
         let lastDay=''; let btns='';
@@ -7207,40 +7366,70 @@ function hdFlowHtml(hd){
           if(day!==lastDay){ btns+=`<div class="hdstep">${esc(day)}</div>`; lastDay=day; }
           btns+=`<button class="row hdchoice" data-hdtime="${esc(t.startTime)}" aria-pressed="${f.startTime===t.startTime}"><span>${esc(new Date(t.startTime).toLocaleTimeString(undefined,{hour:'numeric', minute:'2-digit'}))}</span></button>`;
         }
-        inner=line+btns;
+        inner=line+fresh+emLine+btns;
       }
     }
-    return `<div class="hdstep">${f.mode==='reschedule'?'Move your session':'Step 2 of 3'}</div>
+    /* The free-cancel window surfaces in the move flow too
+       (Part A change 1), in the server's own verdict words:
+       inside it, moving is free; outside it, the hold still
+       carries across and the step says so before the user
+       commits. */
+    let moveNote='';
+    if(f.mode==='reschedule'){
+      const s=hdSessions().find(x=>x.bookingId===f.bookingId);
+      if(s&&s.inFreeWindow===true) moveNote=`<p class="consoleintro">This session is inside the free window: cancel or reschedule free up to 4 business hours before it starts. Your hold carries across to the new time.</p>`;
+      else if(s&&s.inFreeWindow===false) moveNote=`<p class="consoleintro">This session starts in under 4 business hours. Your hold carries across to the new time.</p>`;
+    }
+    return `<div class="hdflow"><div class="hdstep">${f.mode==='reschedule'?'Move your session':'Step 2 of 3'}</div>
     <h3 style="margin:2px 0 10px">Pick a time</h3>
+    ${hdPendingHtml()}
+    ${moveNote}
     ${inner}
     <div class="hdbtns">
       <button class="bigbtn" data-hdback="1">${f.mode==='reschedule'?'Cancel':'Back'}</button>
       ${pickable?`<button class="bigbtn primary" id="hdToStep3"${f.startTime?'':' disabled style="opacity:.55"'}>Continue</button>`:''}
-    </div>`;
+    </div></div>`;
   }
   const k=HD_KINDS.find(x=>x.kind===f.kind)||{label:hdKindLabel(f.kind), cost:0};
   const summary=f.mode==='reschedule'
     ? `${k.label} · ${esc(hdWhen(f.startTime))} · your ${k.cost} ${hdCreditWord(k.cost)} hold carries across`
     : `${k.label} · ${esc(hdWhen(f.startTime))} · ${k.cost} ${hdCreditWord(k.cost)} held`;
-  return `<div class="hdstep">${f.mode==='reschedule'?'Move your session':'Step 3 of 3'}</div>
+  return `<div class="hdflow"><div class="hdstep">${f.mode==='reschedule'?'Move your session':'Step 3 of 3'}</div>
   <h3 style="margin:2px 0 10px">Confirm</h3>
   <p class="consoleintro">${summary}</p>
   <div class="hdbtns">
     <button class="bigbtn" data-hdback="2">Back</button>
     <button class="bigbtn primary" id="hdConfirmBtn">${state.hdBusy?'Saving':(f.mode==='reschedule'?'Confirm move':'Confirm booking')}</button>
-  </div>`;
+  </div></div>`;
 }
 function hdCreditsHtml(hd){
   if(state.demoMode) return `<div class="empty">Demo mode: sign in to see your balance.</div>`;
   if(!hd) return `<div class="empty">Help Desk is not available right now.</div>`;
   const expiry=hd.nextExpiryAt?`<div class="row"><span>Next expiry</span><b>${esc(new Date(hd.nextExpiryAt).toLocaleDateString(undefined,{month:'short', day:'numeric', year:'numeric'}))}</b></div>`:'';
   const history=(hd.history||[]).length?`<div class="rows" style="margin-top:12px">${hd.history.map(h=>`<div class="row"><span>${esc(h.summary||'')}<span class="sub">${h.occurredAt?esc(new Date(h.occurredAt).toLocaleDateString(undefined,{month:'short', day:'numeric', year:'numeric'})):''}</span></span><b>${h.credits!=null?esc(String(h.credits)):''}</b></div>`).join('')}</div>`:'';
-  return `<div class="rows">
+  /* Status words (Part A change 1): Premium and On hold ride
+     as text labels beside the figures, never as color alone.
+     The Premium row renders only for a tenant the payload
+     says Premium is assigned to. Freshness and the pending
+     state close the card (change 3): the balance's own as-of
+     from the payload, and the plain pending line while a
+     reserve, release, or move is in flight; the On hold row
+     flashes once when an optimistic hold lands on it. */
+  const prem=hd.balance&&hd.balance.buckets?hd.balance.buckets.premium:null;
+  const labels=[];
+  if(prem&&prem.assigned) labels.push('<span class="hdstatus">Premium</span>');
+  if((hd.heldCredits||0)>0) labels.push('<span class="hdstatus">On hold</span>');
+  const premRow=prem&&prem.assigned?`<div class="row"><span>${esc(prem.label||'Help Desk Premium')}</span><b>${esc(String(prem.available!=null?prem.available:0))} available</b></div>`:'';
+  return `${labels.length?`<div>${labels.join('')}</div>`:''}<div class="rows">
     <div class="row"><span>Credit balance</span><b>${esc(String(hd.balanceCredits))} ${hdCreditWord(hd.balanceCredits)}</b></div>
     <div class="row"><span>Available</span><b>${esc(String(hd.availableCredits!=null?hd.availableCredits:hd.balanceCredits))}</b></div>
-    <div class="row"><span>On hold</span><b>${esc(String(hd.heldCredits!=null?hd.heldCredits:0))}</b></div>
+    <div class="row${state.hdPending?' hdflash':''}"><span>On hold</span><b>${esc(String(hd.heldCredits!=null?hd.heldCredits:0))}</b></div>
+    ${premRow}
     ${expiry}
-  </div>${history}`;
+  </div>
+  <p class="consoleintro" style="margin-top:12px">Your Help Desk balance is personal: one balance follows you across every HaydenWorks HQ.</p>
+  ${hdPendingHtml()}
+  ${hdAsOfHtml((hd.balance&&hd.balance.asOf)||state.hdLoadedAt)}${history}`;
 }
 function vSearch(){
   const q=(state.lastSearch||'').toLowerCase();
