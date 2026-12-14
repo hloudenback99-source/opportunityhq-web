@@ -1696,7 +1696,6 @@ function openOrbIntro(){
       <li>Color is state: a dot's color names where that lead stands right now, the same states your lists and the stream use.</li>
       <li>Glow and pulse quicken toward the center: hot, active leads shine brighter and move faster than quiet ones at the rim.</li>
       <li>The core breathes with activity: the busier the last hour has been, the brighter it glows.</li>
-      <li>On the Floor Feed, each dot is one lead on the selected board: fresh floor activity flares its dot, and the core brightens with the last hour's event volume.</li>
     </ul>
     <h3 class="oi-sect">How to use it</h3>
     <ul class="oi-list">
@@ -8269,12 +8268,9 @@ async function runMark(nextState){
    so it never decays and never runs down. The gold beam
    takes precedence over the dot's own engagement beam
    while it is selected; other dots' beams are unaffected.
-   Where a beam lands on the core, short electrical arcs
-   skitter on the core's rim at the beam's own current
-   intensity and in its color: they flare and decay with an
-   engagement beam's envelope and hold, gold, for the whole
-   selection. They are the beam's termination effect only:
-   no forks along the beam, no arcs anywhere else.
+   (1.6.1 also landed the beam in short electrical arcs on
+   the core's rim; 1.7.1 removed them on Hayden's ruling,
+   too busy: see the Beam Calm note below.)
    Reduced motion keeps the standing rule: no plasma, at
    most one static straight gold connector while selected.
 
@@ -8288,17 +8284,36 @@ async function runMark(nextState){
    intensity (through the one choke point each beam's
    intensity passes before paintBeam reads it: beamIntensity
    for the engagement beam, the scaled BEAM_SELECT_INTENSITY
-   for the gold selection beam; the strands, the flow
-   packets, and the core-terminus arcs all read that scaled
-   value, so both beams and their arcs scale together). The flare ring and
+   for the gold selection beam; the strands and the flow
+   packets read that scaled value, so both beams scale
+   together). The flare ring and
    orbit trail and the ambient comets scale with it as well;
    the dock ring and the selection ring are state marks, not
    intensity effects, and stay. At effects 0 there are
-   no particles, no beam, no arcs, and no pulse or glow swell:
+   no particles, no beam, and no pulse or glow swell:
    a clean static orb whose dots, bands, core, labels, and
    interactions are fully functional and legible. Reduced
    motion's hard offs stay off at any slider value; the slider
    scales whatever reduced motion leaves.
+
+   Beam Calm (library 1.7.1, Hayden, 2026-12-13): the beam
+   quiets down. The core-terminus arcs that 1.6.1 added are
+   removed entirely: the beam is once again the one clean
+   3-strand core-to-dot run, ending at the dot with nothing
+   skittering at its feet. The flow slows: BEAM_FLOW_CYCLES
+   drops from 2.0 to 1.2 cycles/s at full intensity, so the
+   selection beam's flow advances at 0.72 cycles/s (was 1.2)
+   and an engagement beam's total movement bound falls to
+   BEAM_FLOW_CYCLES x BEAM_DECAY_S = 1.68 cycles. The
+   intensity envelopes do not change: the engagement decay
+   toward BEAM_FLOOR and the selection beam's steady
+   BEAM_SELECT_INTENSITY are exactly as before. And the
+   strand undulation is no longer a single sine: beamWave
+   layers three sines at incommensurate rates over the
+   phase and along the beam, and a slow per-dot phase
+   drift, seeded from the record id like the rest of the
+   dot's placement, keeps shifting the mix, so the wobble
+   never settles into a visible short loop.
 
    Loading: a plain script tag sets window.HWOrb; in Node the
    same guard fills module.exports under CommonJS, and the repo's
@@ -8399,7 +8414,7 @@ async function runMark(nextState){
     BEAM_DECAY_S: 1.4,         /* beam intensity + flow decay time constant, s */
     BEAM_FLOOR: 0.18,          /* the beam's intensity floor while connected */
     BEAM_SELECT_INTENSITY: 0.6, /* the selection beam's steady intensity (1.6.1): the engagement beam's mid-life register, held for as long as the dot stays selected; identical in both themes */
-    BEAM_FLOW_CYCLES: 2.0,     /* beam flow rate at full intensity, cycles/s */
+    BEAM_FLOW_CYCLES: 1.2,     /* beam flow rate at full intensity, cycles/s (1.7.1 Beam Calm: slowed from 2.0) */
     BEAM_ALPHA: 0.55,          /* beam strength at full intensity */
     ENGAGE_PULSE_FACTOR: 0.45, /* an engaged dot's glow period, x its band's */
     ENGAGE_PULSE_DEPTH_ADD: 0.25, /* added glow pulse depth while engaged */
@@ -8563,6 +8578,12 @@ async function runMark(nextState){
       size: 2.4 + (Math.floor(h / 17) % 20) / 10,
       twPhase: (Math.floor(h / 23) % 628) / 100,
       twSpeed: 0.8 + (Math.floor(h / 31) % 10) / 10,
+      /* The beam drift (1.7.1): a per-dot seed phase and a
+         slow advance rate for beamWave's drift, sliced from
+         the same hash so a dot's beam wanders its own way
+         and a refresh never reshuffles it. */
+      bphase: (Math.floor(h / 37) % 100) / 100,          /* cycles */
+      bdrift: 0.04 + (Math.floor(h / 43) % 40) / 1000,   /* cycles/s */
     };
   }
 
@@ -8908,6 +8929,7 @@ async function runMark(nextState){
         alpha: 0, alphaTarget: 1, leaving: false, flare: 0,
         engageT: 0, engagedUntil: -1, dockSlot: 0,
         beamAge: 0, beamPhase: 0, selAccum: 0, engAccum: 0,
+        beamDrift: p.bphase, beamDrift0: p.bphase, driftRate: p.bdrift,
         park: null, selBeamPhase: 0, selBeamAge: 0,
         anchor: null, anchorAngle: 0,
         grabPos: null, snapT: 1, snapFrom: null,
@@ -9005,10 +9027,10 @@ async function runMark(nextState){
        duration-normalized. */
     function beamIntensity(d) {
       /* The slider scales the beam here, at its one choke
-         point (1.7.0): the strands, the flow packets, and the
-         core-terminus arcs all read this value, so one
-         multiplication quiets them together; at 0 the beam
-         is off and drawBeam's intensity check never draws. */
+         point (1.7.0): the strands and the flow packets all
+         read this value, so one multiplication quiets them
+         together; at 0 the beam is off and drawBeam's
+         intensity check never draws. */
       return (D.BEAM_FLOOR + (1 - D.BEAM_FLOOR) * Math.exp(-d.beamAge / D.BEAM_DECAY_S)) * fx;
     }
     function beamActive(d) { return d.engagedUntil > 0 && !d.leaving; }
@@ -9153,6 +9175,7 @@ async function runMark(nextState){
                connection, and its fading, continue. */
             d.beamAge = 0;
             d.beamPhase = 0;
+            d.beamDrift = d.beamDrift0;
             d.dockSlot = dockCounter++;
             if (press && press.id === rid) {
               /* The pull takes the dot: no tap, no grab. */
@@ -9210,6 +9233,7 @@ async function runMark(nextState){
          the park. The selection beam starts its flow here. */
       d.snapT = 1; d.snapFrom = null;
       d.selBeamPhase = 0; d.selBeamAge = 0;
+      d.beamDrift = d.beamDrift0;
     }
     /* Releasing the park: the dot's home is re-derived from
        the parked point, so normal motion resumes from exactly
@@ -9636,14 +9660,18 @@ async function runMark(nextState){
         if (beamActive(d) && !d.park) {
           d.beamAge += dt;
           d.beamPhase += D.BEAM_FLOW_CYCLES * Math.exp(-d.beamAge / D.BEAM_DECAY_S) * dt;
+          d.beamDrift += d.driftRate * dt;
         }
         /* The selection beam's flow (1.6.1): a steady advance
            at the flow rate of its held intensity, so the
            strands keep moving for as long as the dot stays
-           selected and the phase never runs down. */
+           selected and the phase never runs down. The drift
+           advances with it (1.7.1), at the dot's own seeded
+           rate, so the layered wobble keeps wandering. */
         if (selectionBeamActive(d)) {
           d.selBeamAge += dt;
           d.selBeamPhase += D.BEAM_FLOW_CYCLES * D.BEAM_SELECT_INTENSITY * dt;
+          d.beamDrift += d.driftRate * dt;
         }
         if (reduced) continue;
         if (selectedId !== null && d.id === selectedId && !d.leaving) {
@@ -10070,34 +10098,46 @@ async function runMark(nextState){
        selected. The gold beam takes precedence: a selected
        dot that is also engaged shows the gold beam, never
        both. The beam is always the one clean 3-strand
-       core-to-dot run: it never forks, and its only flourish
-       is at its feet: short electrical arcs skitter on the
-       core's rim where the beam lands, at the beam's own
-       intensity and in its color. Strokes and sprite
+       core-to-dot run: it never forks, and nothing else
+       rides it (1.6.1's core-terminus arcs were removed in
+       1.7.1, Beam Calm). Strokes and sprite
        blits only: no shadowBlur, no per-frame gradient. Under
        reduced motion the beam collapses to a single static
        straight connector line at a fixed alpha, in the
        beam's own color. */
     var BEAM_SEGMENTS = 22;
-    var CORE_ARCS = 3;         /* core-terminus arcs per active beam (1.6.1) */
-    var CORE_ARC_SEGS = 3;     /* segments per core arc */
+    /* The strand undulation (1.7.1): three layered sines at
+       incommensurate rates, normalized to the old single
+       sine's amplitude. Layer one is the original wave (one
+       cycle per phase cycle, 1.6 waves along the beam);
+       layer two runs at 0.618 over the phase and 2.618
+       along the beam; layer three at 0.382 and 0.618. The
+       rates share no short common period, and the dot's
+       slow seeded drift (cycles, advanced while its beam
+       is live) keeps shifting layers two and three against
+       layer one, so the combined wobble never repeats on
+       any visible timescale. */
+    function beamWave(phase, f, off, drift) {
+      return (Math.sin(TAU * (phase - f * 1.6) + off)
+        + 0.55 * Math.sin(TAU * (phase * 0.618 - f * 2.618) + off * 1.7 + TAU * drift)
+        + 0.30 * Math.sin(TAU * (phase * 0.382 + f * 0.618) - off * 0.6 - TAU * drift * 1.3)) / 1.85;
+    }
     function drawBeam(d, r) {
       if (d.alpha <= 0.01) return;
       if (fx <= 0) return; /* slider at zero: no beam in any form, the reduced-motion static connector included (1.7.0) */
       if (selectionBeamActive(d)) {
         /* The selection beam's steady intensity passes
            through the same slider scaling at this choke
-           point (1.7.0): paintBeam's strands, flow packets,
-           and core-terminus arcs all read the scaled value,
-           exactly as the engagement beam's do through
-           beamIntensity. */
-        paintBeam(d, r, goldRGB, D.BEAM_SELECT_INTENSITY * fx, d.selBeamPhase);
+           point (1.7.0): paintBeam's strands and flow
+           packets read the scaled value, exactly as the
+           engagement beam's do through beamIntensity. */
+        paintBeam(d, r, goldRGB, D.BEAM_SELECT_INTENSITY * fx, d.selBeamPhase, d.beamDrift);
         return;
       }
       if (!beamActive(d)) return;
-      paintBeam(d, r, r.rgb, beamIntensity(d), d.beamPhase);
+      paintBeam(d, r, r.rgb, beamIntensity(d), d.beamPhase, d.beamDrift);
     }
-    function paintBeam(d, r, rgb, intensity, phase) {
+    function paintBeam(d, r, rgb, intensity, phase, drift) {
       var c = center();
       var dx = r.pos.x - c.x, dy = r.pos.y - c.y;
       var dist = Math.sqrt(dx * dx + dy * dy);
@@ -10126,7 +10166,7 @@ async function runMark(nextState){
         for (var i = 0; i <= BEAM_SEGMENTS; i++) {
           var f = i / BEAM_SEGMENTS;
           var env = Math.sin(Math.PI * f);
-          var wob = Math.sin(TAU * (phase - f * 1.6) + st.off) * amp * env;
+          var wob = beamWave(phase, f, st.off, drift) * amp * env;
           var x = c.x + dx * f + px * wob, y = c.y + dy * f + py * wob;
           if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
         }
@@ -10139,37 +10179,13 @@ async function runMark(nextState){
       for (var k = 0; k < 3; k++) {
         var pf = (phase * 0.9 + k / 3) % 1;
         var env2 = Math.sin(Math.PI * pf);
-        var wob2 = Math.sin(TAU * (phase - pf * 1.6)) * amp * env2;
+        var wob2 = beamWave(phase, pf, 0, drift) * amp * env2;
         blit(glowSprite(rgb), c.x + dx * pf + px * wob2, c.y + dy * pf + py * wob2,
           r.radius * 3.4, inten * 0.8);
       }
-      /* Core arcs (1.6.1): short electrical arcs skittering
-         on the core's rim where the beam lands, like charge
-         on a Tesla coil's terminus. They are the beam's
-         termination effect and nothing more: they exist only
-         at the core end of an active beam, in the beam's
-         color, at the beam's own current intensity (they
-         decay with an engagement beam's envelope and hold
-         with the selection beam's). Bounded and cheap:
-         CORE_ARCS polylines of CORE_ARC_SEGS segments each,
-         every point jittered onto the rim neighborhood
-         facing the dot (inside 1.3x the core body radius),
-         re-rolled each frame; strokes only, like the rest of
-         the beam. */
-      var rimR = fieldRadius() * D.CORE_FRAC * 0.62;
-      var landAng = Math.atan2(dy, dx);
-      for (var a = 0; a < CORE_ARCS; a++) {
-        ctx.beginPath();
-        for (var j = 0; j <= CORE_ARC_SEGS; j++) {
-          var ja = landAng + (Math.random() * 2 - 1) * 0.45;
-          var jr = rimR * (0.85 + Math.random() * 0.45);
-          var ax = c.x + Math.cos(ja) * jr, ay = c.y + Math.sin(ja) * jr;
-          if (j === 0) ctx.moveTo(ax, ay); else ctx.lineTo(ax, ay);
-        }
-        ctx.strokeStyle = rgba(rgb, inten * (1 - a * 0.22));
-        ctx.lineWidth = 1;
-        ctx.stroke();
-      }
+      /* The beam ends at the dot. (1.6.1 landed it in
+         core-terminus arcs on the core's rim; 1.7.1 removed
+         them on Hayden's ruling: too busy.) */
     }
 
     /* The particle pool, drawn as additive glow sprites over
@@ -11073,7 +11089,7 @@ async function runMark(nextState){
     };
   }
 
-  return { create: create, createCompleteness: createCompleteness, DEFAULTS: DEFAULTS, THEMES: THEMES, VERSION: '1.7.0' };
+  return { create: create, createCompleteness: createCompleteness, DEFAULTS: DEFAULTS, THEMES: THEMES, VERSION: '1.7.1' };
 });
 /* ==== END HW ORB LIBRARY ==== */
 /* ==== HW FEED LIBRARY (inlined verbatim from production/shared/hw-feed.js by production/shared/inline-feed.mjs; do not edit between the markers — edit the canonical file and re-run the tool) ==== */
@@ -12020,6 +12036,7 @@ function floorDashHtml(tenantOpts, familyOpts){
       <div class="orbstream-body">${floorStreamBodyHtml()}</div>
     </div>
     <div class="orbdash-cap">
+      <p class="muted" style="margin:0">One dot per lead on the selected board: the closer to the core, the hotter its stage; color is pipeline state. Fresh floor activity flares its dot; the core brightens with the last hour's event volume.</p>
       <p class="muted" id="orbThinNote" style="margin:4px 0 0"></p>
     </div>
   </div>`;
