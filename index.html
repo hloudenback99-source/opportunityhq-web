@@ -19,6 +19,22 @@
      next lead (up) the standard HW electric neon blue, which is
      the --cyan accent. */
   --glow-up:#1fe2ff; --glow-approve:#3ddc84; --glow-archive:#ff5252; --glow-down:#b388ff;
+  /* Shell motion tokens (GUI P2, RES-0001 A7, 2026-12-13): one
+     token set for every shell transition. Expands (popups,
+     panels, overlays, card entrances) run 280ms on the
+     decelerate curve; exits run 200ms on the accelerate curve;
+     micro-interactions (button presses, chevrons, edge glows)
+     run 180ms on the standard curve. The tokens animate
+     transform and opacity only (border-color rides the micro
+     token on buttons, a paint property, never layout). One
+     deliberate exception stays outside the set: the Orb Intro
+     label reveal (Orb Intro package) animates its width
+     because its text must not distort; it keeps its own
+     timing. Reduced motion turns the tokenized consumers off
+     (the reduce block with the stream rules below, plus the
+     per-component blocks that already exist). */
+  --dur-expand:280ms; --dur-exit:200ms; --dur-micro:180ms;
+  --ease-expand:cubic-bezier(0,0,.2,1); --ease-exit:cubic-bezier(.4,0,1,1); --ease-micro:cubic-bezier(.4,0,.2,1);
 }
 /* Standard 9 sizing alignment (Hayden, 2026-12-10, DEC-0186):
    this shell's chrome carries the shared sizing token values
@@ -119,7 +135,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   animation:hover 7s ease-in-out infinite;
 }
 @keyframes hover{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
-.panel.enter{animation:hover 7s ease-in-out infinite, rise .38s ease both}
+.panel.enter{animation:hover 7s ease-in-out infinite, rise var(--dur-expand) var(--ease-expand) both}
 @keyframes rise{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion: reduce){
   .panel,.panel.enter{animation:none}
@@ -143,7 +159,7 @@ h1.title .tag{
   width:100%; padding:11px 14px; text-align:center;
   background:linear-gradient(180deg,var(--btn2),var(--btn));
   border:1px solid var(--line); border-radius:10px; color:var(--ink);
-  font-size:15px; font-weight:650; transition:transform .12s ease, border-color .12s ease;
+  font-size:15px; font-weight:650; transition:transform var(--dur-micro) var(--ease-micro), border-color var(--dur-micro) var(--ease-micro);
 }
 .bigbtn:hover{transform:translateY(-2px); border-color:rgba(31,226,255,.55)}
 .bigbtn:active{transform:translateY(0)}
@@ -181,7 +197,7 @@ a.bigbtn{display:block;text-decoration:none}
    Dec 7 lesson: a grab must never swallow a plain tap). */
 .secttoggle{display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:10px; width:100%; background:none; border:none; padding:0; margin:0; font:inherit; color:inherit}
 .secttoggle .sectsum{color:var(--muted); font-size:16px; font-weight:500}
-.secttoggle .chev{display:inline-block; font-size:15px; color:var(--muted); transition:transform .15s ease}
+.secttoggle .chev{display:inline-block; font-size:15px; color:var(--muted); transition:transform var(--dur-micro) var(--ease-micro)}
 .secttoggle[aria-expanded="true"] .chev{transform:rotate(180deg)}
 .collbody[hidden]{display:none}
 /* TerritoryHQ pipeline strip (Phase B, 2026-12-04): the seven
@@ -247,6 +263,19 @@ textarea.field{min-height:110px; resize:vertical}
 .msg{margin:18px 0 0; text-align:center; font-size:16px; line-height:1.45}
 
 .rows{display:flex; flex-direction:column; gap:14px}
+/* Row discipline (GUI P2, HO-0174 adoption, 2026-12-13):
+   picker and list rows keep one rhythm (the .row register:
+   18px padding in a 14px-gap stack) and every figure in them
+   aligns on tabular numerals, so counts line up down a list
+   and never jitter as they change. */
+/* Insights hierarchy (GUI P2, RES-0001 A3): one lead metric
+   per tenant type leads the Insights screen at display size;
+   every other figure stays in the standard row register
+   beneath it, subordinate in size and weight. */
+.leadmetric{text-align:center; margin:0 0 18px}
+.leadmetric .lm-num{display:block; font-size:44px; font-weight:800; letter-spacing:-1px; line-height:1.05; font-variant-numeric:tabular-nums}
+.leadmetric .lm-label{display:block; font-size:13px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.6px; margin-top:5px}
+.row b,.hqbtn,.bigbtn .count,.badge{font-variant-numeric:tabular-nums}
 .row{
   display:flex; justify-content:space-between; align-items:center; gap:16px;
   padding:18px; background:rgba(22,35,58,.55); border:1px solid var(--line); border-radius:14px;
@@ -292,7 +321,7 @@ button.row:hover{border-color:rgba(31,226,255,.55)}
    whose content outgrows a phone screen scrolls inside its own
    frame instead of pushing its top (and its close control) off
    the screen. The overlay itself never scrolls. */
-.popup{position:relative; width:min(420px,100%); max-height:calc(100dvh - 40px); overflow-y:auto; -webkit-overflow-scrolling:touch; background:rgba(18,28,46,.97); border:1px solid var(--line); border-radius:14px; padding:30px 24px 26px; box-shadow:0 30px 80px rgba(0,0,0,.55); animation:rise .25s ease both}
+.popup{position:relative; width:min(420px,100%); max-height:calc(100dvh - 40px); overflow-y:auto; -webkit-overflow-scrolling:touch; background:rgba(18,28,46,.97); border:1px solid var(--line); border-radius:14px; padding:30px 24px 26px; box-shadow:0 30px 80px rgba(0,0,0,.55); animation:rise var(--dur-expand) var(--ease-expand) both}
 .popup h2{margin:0 0 20px; text-align:center; font-size:22px}
 .contactval{margin-top:-8px; text-align:center; color:var(--muted); font-size:16px; font-weight:600; overflow-wrap:anywhere}
 .xbtn{position:absolute; top:12px; right:12px; width:42px; height:42px; border-radius:50%; background:rgba(22,35,58,.9); border:1px solid var(--line); color:var(--ink); font-size:18px}
@@ -347,7 +376,7 @@ button.row:hover{border-color:rgba(31,226,255,.55)}
   position:relative; width:min(360px,calc(100vw - 32px));
   background:rgb(18,28,46); border:1px solid var(--line); border-radius:22px;
   padding:20px 18px 14px; box-shadow:0 30px 80px rgba(0,0,0,.55);
-  animation:rise .25s ease both;
+  animation:rise var(--dur-expand) var(--ease-expand) both;
 }
 .apppanel h2{margin:0 28px 12px 0; font-size:19px; text-align:left}
 .apppanel .xbtn{width:36px; height:36px; top:10px; right:10px; font-size:15px}
@@ -547,7 +576,7 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
    measure; inside it the field fills the panel edge to edge
    and the controls ride the field. */
 .panel.panel-dash{width:min(1180px,100%); padding:0; background:none; border:0; box-shadow:none; backdrop-filter:none}
-.panel.enter.panel-dash{animation:rise .38s ease both}
+.panel.enter.panel-dash{animation:rise var(--dur-expand) var(--ease-expand) both}
 /* Full-window orb (Build B, Hayden, 2026-12-12): the field is
    the whole window, a fixed layer under every float and popup.
    The panel that hosts it carries no chrome of its own
@@ -556,9 +585,16 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
 .orbdash #orbStage{position:absolute; inset:0}
 .orbdash .orbcanvas{position:absolute; inset:0; width:100%; height:100%; border-radius:0}
 .orbdash .err{margin:16px}
-.orbdash-top{position:absolute; top:12px; left:60px; right:12px; z-index:6; display:flex; align-items:center; gap:8px; pointer-events:none}
+/* Collision pass (GUI P2, 2026-12-13): the bar rides its own
+   row BELOW the Orb Intro widget's row (the widget occupies
+   top:12 to 46 at the left), so the widget's hover expansion
+   (to roughly 290px wide) never covers the title or the
+   tenant select, at any width. Before this pass the bar
+   shared the widget's row at left:60 and the expanded pill
+   covered both. */
+.orbdash-top{position:absolute; top:54px; left:12px; right:12px; z-index:6; display:flex; align-items:center; gap:8px; pointer-events:none}
 .orbdash-top>*{pointer-events:auto}
-.orbdash-title{margin:0 auto 0 4px; font-size:19px; font-weight:760; letter-spacing:-.3px; text-shadow:0 1px 10px rgba(0,0,0,.7)}
+.orbdash-title{margin:0 auto 0 4px; font-size:19px; font-weight:760; letter-spacing:-.3px; text-shadow:0 1px 10px rgba(0,0,0,.9), 0 0 3px rgba(0,0,0,.65)}
 .orbdash-top select.field{background:rgba(12,22,38,.88)}
 /* The stream tab: a slim tab docked on the field's left edge.
    The stream itself is an overlay panel sliding in from the
@@ -590,9 +626,9 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
   display:flex; flex-direction:column;
   background:rgba(10,17,30,.97); border-right:1px solid var(--line);
   transform:translateX(-105%); visibility:hidden;
-  transition:transform .28s ease, visibility 0s linear .28s;
+  transition:transform var(--dur-exit) var(--ease-exit), visibility 0s linear var(--dur-exit);
 }
-.orbstream.open{transform:translateX(0); visibility:visible; transition:transform .28s ease}
+.orbstream.open{transform:translateX(0); visibility:visible; transition:transform var(--dur-expand) var(--ease-expand)}
 .orbstream-head{display:flex; align-items:center; gap:8px; padding:12px 12px 10px; border-bottom:1px solid var(--line)}
 .orbstream-head .strong{margin-right:auto; font-size:16px}
 .orbstream-x{display:inline-block; margin:0; padding:6px 10px; font-size:15px; text-decoration:none}
@@ -601,10 +637,18 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
 .orbdash-cap{
   position:absolute; left:50%; bottom:12px; transform:translateX(-50%); z-index:5;
   width:min(560px,calc(100% - 190px)); text-align:center; pointer-events:none;
-  text-shadow:0 1px 8px rgba(0,0,0,.8);
+  text-shadow:0 1px 8px rgba(0,0,0,.9), 0 0 3px rgba(0,0,0,.65);
 }
 @media (prefers-reduced-motion: reduce){
   .orbstream{transition:none}
+}
+/* Reduced motion for the rest of the tokenized set (GUI P2):
+   the consumers whose own reduce blocks do not already cover
+   them (the panel, App Status panel, Undo panel, and feed
+   card entrances carry theirs) snap instead of moving. */
+@media (prefers-reduced-motion: reduce){
+  .popup{animation:none}
+  .bigbtn,.secttoggle .chev,.feedglow{transition:none}
 }
 /* HQ home over the orb field (Build B home merge, 2026-12-12):
    the tenant's Start actions ride the field's top edge as one
@@ -633,7 +677,12 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
    re-arm the title here), and the buttons and links are the
    only live targets. */
 .homeorb-top button,.homeorb-top a{pointer-events:auto}
-.homeorb-title{margin:0 0 10px; font-size:22px; font-weight:760; letter-spacing:-.5px; text-shadow:0 1px 10px rgba(0,0,0,.75)}
+.homeorb-title{margin:0 0 10px; font-size:22px; font-weight:760; letter-spacing:-.5px; text-shadow:0 1px 10px rgba(0,0,0,.9), 0 0 3px rgba(0,0,0,.65)}
+/* The verdict-first lead line (GUI P2, HO-0174 adoption): one
+   composed sentence under the HQ title stating what needs
+   attention first. It rides inside this cluster, so it never
+   displaces or covers the field, and it carries no score. */
+.homeorb-verdict{margin:0 0 10px; font-size:16px; font-weight:650; text-shadow:0 1px 10px rgba(0,0,0,.9), 0 0 3px rgba(0,0,0,.65)}
 .homeorb-actions{display:flex; flex-wrap:wrap; gap:8px; justify-content:center}
 .homeorb-actions .bigbtn{width:auto; padding:9px 16px; text-decoration:none}
 /* The translucent ground belongs to the plain pills only: the
@@ -642,7 +691,7 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
    as blacked out (Hayden, 2026-12-12). */
 .homeorb-actions .bigbtn:not(.primary){background:rgba(16,28,48,.88)}
 .homeorb-actions a.bigbtn{display:inline-block}
-.homeorb-top .quiet{text-shadow:0 1px 8px rgba(0,0,0,.8)}
+.homeorb-top .quiet{text-shadow:0 1px 8px rgba(0,0,0,.9), 0 0 3px rgba(0,0,0,.65)}
 /* The Lead Profile (Build B, 2026-12-12): the one profile form
    of a lead: a state-dot header, the status and strength pills,
    the field rows, and the intent. It renders inside the orb
@@ -655,7 +704,7 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
 .feedcard{
   background:rgba(22,35,58,.55); border:1px solid var(--line); border-radius:14px;
   padding:18px; touch-action:none; cursor:grab; user-select:none; -webkit-user-select:none;
-  animation:cardin .25s ease backwards; will-change:transform;
+  animation:cardin var(--dur-expand) var(--ease-expand) backwards; will-change:transform;
 }
 @keyframes cardin{from{opacity:0; transform:scale(.96)}to{opacity:1; transform:scale(1)}}
 @media (prefers-reduced-motion: reduce){
@@ -676,7 +725,7 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
    top of its text (they covered part of an amount line in the
    list view). */
 .feedwrap{padding-bottom:80px}
-.feedwrap.enter{animation:rise .38s ease both}
+.feedwrap.enter{animation:rise var(--dur-expand) var(--ease-expand) both}
 .feedstage{position:relative; margin:40px 0}
 /* Card-pull demo text (Hayden, 2026-11-23): while the demo pulls
    the card toward a direction, this bare floating text names what
@@ -730,7 +779,7 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
    down = --glow-down, left = --glow-archive). pointer-events:none
    and z-index below the popups, so the glow can never block or
    cover an interaction. */
-.feedglow{position:fixed; z-index:2; pointer-events:none; opacity:0; transition:opacity .2s ease}
+.feedglow{position:fixed; z-index:2; pointer-events:none; opacity:0; transition:opacity var(--dur-micro) var(--ease-micro)}
 .feedglow.up{top:0; left:0; right:0; height:140px; background:linear-gradient(180deg, rgba(31,226,255,.55), rgba(31,226,255,0))}
 .feedglow.right{top:0; bottom:0; right:0; width:140px; background:linear-gradient(270deg, rgba(61,220,132,.55), rgba(61,220,132,0))}
 .feedglow.down{bottom:0; left:0; right:0; height:140px; background:linear-gradient(0deg, rgba(179,136,255,.55), rgba(179,136,255,0))}
@@ -827,7 +876,7 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
   max-height:calc(100dvh - 92px); overflow-y:auto;
   background:rgb(18,28,46); border:1px solid var(--line); border-radius:22px;
   padding:18px 16px 8px; box-shadow:0 30px 80px rgba(0,0,0,.55);
-  animation:rise .25s ease both;
+  animation:rise var(--dur-expand) var(--ease-expand) both;
 }
 .undopanel h2{margin:0 0 12px; font-size:19px; text-align:left}
 .undorow{
@@ -882,11 +931,25 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
      left-edge chip at the standard float padding, clear of the
      bottom-left Back float and the bottom-right cluster, and
      the expanded stream takes most of the width. The caption
-     lifts above the float stack instead of hiding behind it. */
-  .orbtab{padding:10px 7px; font-size:13px}
+     lifts above the float stack instead of hiding behind it.
+     Collision pass (GUI P2, 2026-12-13): at this tier the
+     HWFeed component trades its pill for a left-edge arrow
+     (24px wide, 64px tall) docked at the same left-center
+     spot as this tab, and the two shared a tap area. The tab
+     moves to the lower left edge, above the caption's corner
+     clearance and below nothing else that floats; the arrow
+     keeps the center spot alone. The home cluster likewise
+     drops below the Orb Intro widget's row (which ends at
+     46px) and the notification bell's corner (the bell is
+     52px tall from top:16, so its bottom edge sits at 68px)
+     at this tier, where the cluster's box spans the full
+     width and its centered title glyphs could otherwise
+     reach both. */
+  .orbtab{padding:10px 7px; font-size:13px; top:auto; bottom:160px; transform:none}
   .orbstream{width:88%}
   .orbdash-cap{bottom:118px; width:calc(100% - 120px)}
   .orbdash-top{flex-wrap:wrap}
+  .homeorb-top{top:76px}
 }
 </style>
 </head>
@@ -901,6 +964,7 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
 <div id="appStatusRoot"></div>
 <div id="hwfeedRoot"></div>
 <div id="popupRoot"></div>
+<div id="popupRoot2"></div>
 
 <script>
 (()=>{'use strict';
@@ -1752,7 +1816,7 @@ function orbIntroWidgetHtml(){
    render disabled and send nothing. */
 function openOrbIntro(){
   const demo=state.demoMode;
-  $('popupRoot').innerHTML=`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="About the Orb View">
+  openPopup(`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="About the Orb View">
     <button class="xbtn" id="popupX" aria-label="Close">✕</button>
     <h2>What am I looking at?</h2>
     <p style="text-align:left">This is your board as a living field. Every lead is a dot, gathered around the core. On an HQ home the core is that HQ; on the Floor Feed the core is the whole floor, every HQ together.</p>
@@ -1781,7 +1845,7 @@ function openOrbIntro(){
     <h3 class="oi-sect">Prefer the classic view?</h3>
     <p style="text-align:left">You can turn the Orb View off and go back to the classic home and list layouts. Your leads and boards do not change; only the presentation does. Turn it back on any time from the Orb View control on your Profile screen.</p>
     <button class="bigbtn" type="button" id="orbIntroOff"${demo?' disabled':''}>Turn Orb View off</button>
-  </div></div>`;
+  </div></div>`, 'orb-intro');
   if(!demo) $('orbIntroBody')?.focus();
 }
 async function sendOrbIntroFeedback(){
@@ -1909,7 +1973,7 @@ function toggleSection(btn){
 function openBugReport(){
   closeAppStatus();
   const signedOut=!ACCESS_TOKEN;
-  $('popupRoot').innerHTML=`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Report a bug or suggestion">
+  openPopup(`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Report a bug or suggestion">
     <button class="xbtn" id="popupX" aria-label="Close">✕</button>
     <h2>Report</h2>
     <form id="bugForm">
@@ -1918,7 +1982,7 @@ function openBugReport(){
       ${signedOut?`<input class="field" id="bugEmail" type="email" placeholder="Your email, so we can follow up" aria-label="Your email">`:''}
       <button class="bigbtn primary" type="button" id="bugSend">Send report</button>
     </form>
-    <div id="bugMsg"></div></div></div>`;
+    <div id="bugMsg"></div></div></div>`, 'report');
   $('bugBody')?.focus();
 }
 async function sendBugReport(){
@@ -2968,9 +3032,9 @@ function partnerContactPopup(it){
       return `<a class="bigbtn" href="${esc(r.href)}"${/^https?:/i.test(r.href)?' target="_blank" rel="noopener"':''}>${esc(r.label)}</a>${val}`;
     }).join('');
   }
-  $('popupRoot').innerHTML=`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Contact">
+  openPopup(`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Contact">
     <button class="xbtn" id="popupX" aria-label="Close">✕</button>
-    <h2>Contact</h2><div class="stack">${btns}</div><button class="bigbtn" id="popupBack" style="margin-top:14px">← Back</button><div class="toast" id="toast"></div></div></div>`;
+    <h2>Contact</h2><div class="stack">${btns}</div><button class="bigbtn" id="popupBack" style="margin-top:14px">← Back</button><div class="toast" id="toast"></div></div></div>`, 'partner-contact');
 }
 function openSeatContact(itemId){
   const it=(seatLeads()||[]).find(x=>x.id===itemId); if(!it) return;
@@ -3206,9 +3270,9 @@ function openInvDetail(itemId, directItem){
      the item up in the loaded pipeline, as before. */
   const it=directItem||partnerItemById(itemId); if(!it) return;
   const rows=partnerDetailRows(it);
-  $('popupRoot').innerHTML=`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Lead details">
+  openPopup(`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Lead details">
     <button class="xbtn" id="popupX" aria-label="Close">✕</button>
-    <h2>${esc(it.title)}</h2><div class="rows">${rows||'<div class="empty">No further detail recorded.</div>'}</div><button class="bigbtn" id="popupBack" style="margin-top:14px">← Back</button><div class="toast" id="toast"></div></div></div>`;
+    <h2>${esc(it.title)}</h2><div class="rows">${rows||'<div class="empty">No further detail recorded.</div>'}</div><button class="bigbtn" id="popupBack" style="margin-top:14px">← Back</button><div class="toast" id="toast"></div></div></div>`, 'partner-detail');
 }
 /* Archived (2026-12-09): Tyler's archived seat leads,
    separated by territory — one section per territory, with
@@ -3934,7 +3998,7 @@ function renderPartnerListPicker(msg){
   const p=state.ppicker; if(!p) return;
   const rows=(state.plists||[]).map(x=>`<button class="row" data-ppick-list="${esc(x.id)}"><span>${esc(x.name||'Saved list')}</span><b>${((x.counts||{}).total)||0} saved</b></button>`).join('');
   const routeTag=p.kind==='call'?'Call':p.kind==='email'?'Email':'';
-  $('popupRoot').innerHTML=`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Add to saved list">
+  openPopup(`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Add to saved list">
     <button class="xbtn" id="popupX" aria-label="Close">✕</button>
     <h2>Add to saved list</h2>
     <div>
@@ -3945,7 +4009,7 @@ function renderPartnerListPicker(msg){
     </div>
     ${rows?`<div class="rows" style="margin-top:16px">${rows}</div>`:''}
     ${p.fromContact?`<button class="bigbtn" id="ppickerBack" style="margin-top:14px">← Back</button>`:`<button class="bigbtn" id="popupBack" style="margin-top:14px">← Back</button>`}
-    <div class="toast" id="toast">${msg?esc(msg):''}</div></div></div>`;
+    <div class="toast" id="toast">${msg?esc(msg):''}</div></div></div>`, 'partner-list-picker');
 }
 async function ppickList(listId){
   const p=state.ppicker; if(!p) return;
@@ -5027,7 +5091,8 @@ function vPartnerInsights(){
     return `<div class="row leadbtn"><span class="lt">${esc(t.name)}</span>${meta?`<span class="lm">${esc(meta)}</span>`:''}</div>`;
   }).join('');
   panel(`<h1 class="title">Insights</h1>
-  <div class="rows">${crow('Territories',c.territories)}${crow('Auctions',c.auctions)}${crow('Active territories',c.activeTerritories)}${crow('Affiliates',c.affiliates)}${stageRows}${coverageRows}</div>
+  <div class="leadmetric"><span class="lm-num">${esc(String(c.activeTerritories??0))}</span><span class="lm-label">Active territories</span></div>
+  <div class="rows">${crow('Territories',c.territories)}${crow('Auctions',c.auctions)}${crow('Affiliates',c.affiliates)}${stageRows}${coverageRows}</div>
   <h2 class="sect">Territories</h2><div class="rows">${terrRows||'<div class="empty">No territories yet.</div>'}</div>
   <h2 class="sect">Auctions</h2><div class="rows">${(td.auctions||[]).map(auctionRowHtml).join('')||'<div class="empty">No auctions yet.</div>'}</div>
   <h2 class="sect">Affiliates</h2><div class="rows">${(td.affiliates||[]).map(affiliateRowHtml).join('')||'<div class="empty">No affiliates yet.</div>'}</div>`, corners('home'), true);
@@ -6922,14 +6987,15 @@ function vDetail(){
 function insightRows(view){
   const ls=leads();
   const direct=ls.filter(l=>l.type==='direct').length, trig=ls.length-direct;
-  const newN=ls.filter(fresh).length;
   const counties={}; ls.forEach(l=>{counties[l.area]=(counties[l.area]||0)+1});
   if(view==='county') return Object.entries(counties).map(([c,n])=>`<div class="row"><span>${esc(c)}</span><b>${n}</b></div>`).join('')||'<div class="empty">Nothing here yet.</div>';
   if(view==='direct') return `<div class="row"><span>Direct leads</span><b>${direct}</b></div><div class="row"><span>New direct leads</span><b>${ls.filter(l=>l.type==='direct'&&fresh(l)).length}</b></div>`;
   if(view==='triggers') return `<div class="row"><span>Project triggers</span><b>${trig}</b></div><div class="row"><span>Being reviewed</span><b>${ls.filter(l=>l.type==='trigger'&&l.status==='reviewing').length}</b></div>`;
   if(view==='newest') return [...ls].sort((a,b)=>a.age-b.age).map(l=>`<div class="row"><span>${esc(l.title)}<span class="sub">${esc(l.area)}</span></span><b>${l.age<24?l.age+'h':Math.round(l.age/24)+'d'}</b></div>`).join('')||'<div class="empty">Nothing here yet.</div>';
-  return `<div class="row"><span>New opportunities</span><b>${newN}</b></div>
-          <div class="row"><span>Direct leads</span><b>${direct}</b></div>
+  /* The relevant view's first figure (New opportunities) is
+     the screen's lead metric now (GUI P2 hierarchy): it leads
+     vInsights at display size and is not repeated as a row. */
+  return `<div class="row"><span>Direct leads</span><b>${direct}</b></div>
           <div class="row"><span>Project triggers</span><b>${trig}</b></div>
           <div class="row"><span>Being reviewed</span><b>${ls.filter(l=>l.status==='reviewing').length}</b></div>`;
 }
@@ -6943,6 +7009,7 @@ function vInsights(){
   const ls=leads();
   const newest=ls.map(l=>l.updatedAt).filter(Boolean).sort().at(-1);
   panel(`<h1 class="title">Insights</h1>
+  <div class="leadmetric"><span class="lm-num">${ls.filter(fresh).length}</span><span class="lm-label">New opportunities</span></div>
   <div class="rows" style="margin-bottom:16px">${insightRows(cur)}</div>
   <div class="stack">${views.filter(([v])=>v!==cur).map(([v,n])=>`<button class="bigbtn" data-insight="${v}">${n}</button>`).join('')}</div>
   <h2 class="sect">Status</h2>
@@ -7586,7 +7653,7 @@ async function openConcierge(){
   // routes to the Help Desk screen, never an external link.
   try{ await loadConfig(); }catch{}
   const visit=`<button class="bigbtn" id="conciergeHelpDesk" style="width:100%">Help Desk</button>`;
-  $('popupRoot').innerHTML=`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Concierge">
+  openPopup(`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Concierge">
     <button class="xbtn" id="popupX" aria-label="Close">✕</button>
     <h2>💬 Concierge</h2>
     ${visit}
@@ -7594,7 +7661,7 @@ async function openConcierge(){
       <textarea class="field" id="conciergeText" placeholder="What do you need?" aria-label="What do you need?"></textarea>
       <button class="bigbtn primary" type="button" id="conciergeSend">Send</button>
     </form>
-    <div id="conciergeMsg"></div></div></div>`;
+    <div id="conciergeMsg"></div></div></div>`, 'concierge');
   $('conciergeText')?.focus();
 }
 /* Past requests: the client's OWN tickets for the current HQ, newest
@@ -7843,7 +7910,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.hdresched){ hdStartFlow('reschedule', b.dataset.hdresched); return; }
   if(b.dataset.hdcancel){ hdCancelSession(b.dataset.hdcancel); return; }
   if(b.dataset.hdcancelkeep){ state.hdCancelArm=null; state.hdCancelLateFor=null; render(); return; }
-  if(b.id==='conciergeHelpDesk'){ closePopup(); state.ticketId=null; state.loginErr=''; go('help'); loadPastRequests(); loadHelpDesk(); return; }
+  if(b.id==='conciergeHelpDesk'){ closeAllPopups(); state.ticketId=null; state.loginErr=''; go('help'); loadPastRequests(); loadHelpDesk(); return; }
   if(b.dataset.view){state.oppView=b.dataset.view; state.lastOppView=b.dataset.view; return go('list')}
   if(b.dataset.feed){openFeed(b.dataset.feed); return}
   if(b.dataset.list){state.oppView=b.dataset.list; return go('list')}
@@ -7946,9 +8013,9 @@ function renderContactPopup(){
       return `<button class="bigbtn" data-contact="${i}">${esc(contactLabel(c))}</button>`;
     }).join('');
   }
-  $('popupRoot').innerHTML=`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Contact">
+  openPopup(`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Contact">
     <button class="xbtn" id="popupX" aria-label="Close">✕</button>
-    <h2>Contact</h2><div class="stack">${btns}</div><button class="bigbtn" id="popupBack" style="margin-top:14px">← Back</button><div class="toast" id="toast"></div></div></div>`;
+    <h2>Contact</h2><div class="stack">${btns}</div><button class="bigbtn" id="popupBack" style="margin-top:14px">← Back</button><div class="toast" id="toast"></div></div></div>`, 'contact');
 }
 /* ---- Saved Lists (Hayden, 2026-12-01) ----
    Bulk outreach lists backed by /api/lists (Notion store). The
@@ -8000,7 +8067,7 @@ function tagSuggestionChips(targetId){
 function renderListPicker(msg){
   const p=state.picker; if(!p) return;
   const rows=(state.lists||[]).map(x=>{ const m=listStateMarker(x); return `<button class="row" data-pick-list="${esc(x.id)}"><span>${esc(x.name||'Saved list')}${m?` <span class="sub">${esc(m)}</span>`:''}</span><b>${((x.counts||{}).pending)||0} to contact</b></button>`; }).join('');
-  $('popupRoot').innerHTML=`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Add to list">
+  openPopup(`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Add to list">
     <button class="xbtn" id="popupX" aria-label="Close">✕</button>
     <h2>Add to list</h2>
     <div data-pick-create="1">
@@ -8018,7 +8085,7 @@ function renderListPicker(msg){
     </div>
     ${rows?`<div class="rows" style="margin-top:16px">${rows}</div>`:''}
     <button class="bigbtn" id="pickerBack" style="margin-top:14px">← Back</button>
-    <div class="toast" id="toast">${msg?esc(msg):''}</div></div></div>`;
+    <div class="toast" id="toast">${msg?esc(msg):''}</div></div></div>`, 'list-picker');
 }
 async function addLeadToList(listId){
   const p=state.picker; if(!p) return false;
@@ -12418,6 +12485,29 @@ function setFloorStreamOpen(open){
    The AI Engine entry is a link out to the engine webapp,
    rendered only when the probe found an engine for this HQ
    (state.engineFor), exactly the old button's gate. */
+/* The verdict-first lead line (GUI P2, HO-0174 adoption,
+   2026-12-13): one composed sentence at the head of the orb
+   home stating what needs attention first, built only from
+   the leads the home already loads: hot new leads first,
+   then the new queue, then the caught-up state. No composite
+   score, and nothing is fetched for it. When the P1 freshness
+   state is present on state and reports the board stale, the
+   line says so; until P1 lands that clause simply never
+   fires. The line renders inside the home cluster, so it
+   never displaces or covers the field. */
+function homeVerdictLine(){
+  const ls=leads();
+  const newLs=ls.filter(l=>l.status==='new');
+  const hot=newLs.filter(fresh).length;
+  let line;
+  if(!ls.length) line='No leads on this board yet. New work appears here as it is found.';
+  else if(hot) line=hot+' hot new '+(hot===1?'lead needs':'leads need')+' attention first.';
+  else if(newLs.length) line=newLs.length+' new '+(newLs.length===1?'lead is':'leads are')+' waiting for review.';
+  else line='All caught up. Nothing new is waiting on this board.';
+  const f=state.freshness;
+  if((f&&f.stale)||state.boardStale) line+=' The board may be stale: the last sync did not complete.';
+  return line;
+}
 function homeOrbHtml(v, tag){
   const open=!!state.homeFeedOpen;
   const queue=[...leads().filter(l=>l.status==='new')]
@@ -12448,6 +12538,7 @@ function homeOrbHtml(v, tag){
   </div>
   <div class="homeorb-top">
     <h1 class="homeorb-title">${esc(v.name)} OpportunityHQ${tag}</h1>
+    <p class="homeorb-verdict">${esc(homeVerdictLine())}</p>
     <div class="homeorb-actions">
       <button class="bigbtn primary" data-nav="opps">Opportunities</button>
       ${state.engineFor?`<a class="bigbtn" href="https://engine.haydenworks.us" target="_blank" rel="noopener">AI Engine</a>`:''}
@@ -12786,7 +12877,7 @@ function openOrbCard(id){
   const l=rec.lead||rec;
   const crossTenant=!!rec.tenant&&rec.tenant!==state.tenant;
   const tname=crossTenant?((tenantEntry(rec.tenant)||{}).name||tenantMeta(rec.tenant).name||rec.tenant):null;
-  $('popupRoot').innerHTML=`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Lead Profile">
+  openPopup(`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Lead Profile">
     <button class="xbtn" id="popupX" aria-label="Close">✕</button>
     ${leadProfileHtml(l,{tenantName:tname, events:evs})}
     <div class="stack" style="margin-top:14px">
@@ -12796,18 +12887,20 @@ function openOrbCard(id){
       <button class="bigbtn" data-orb-open="${esc(id)}">Open record</button>
     </div>
     <button class="bigbtn" id="popupBack" style="margin-top:10px">← Back</button>
-    <div class="toast" id="toast"></div></div></div>`;
+    <div class="toast" id="toast"></div></div></div>`, 'lead-profile');
   mountCompletenessOrbs();
 }
 /* Contact from a Lead Profile on an orb surface: the existing
    contact popup, opened on the record. The popup reads the
    current tenant's loaded leads, so a record belonging to
    another HQ switches to that HQ first (openOrbRecord's own
-   route); a record of the HQ on screen opens in place. */
+   route); a record of the HQ on screen opens OVER the
+   profile (the popup stacking rule's standing case, GUI P2),
+   and closing Contact returns to the profile beneath it. */
 async function orbProfileContact(id){
   const rec=orbRecord(id); if(!rec) return;
-  closePopup(); hideOrbHover();
-  if(rec.tenant&&rec.tenant!==state.tenant){ await selectTenant(rec.tenant); }
+  hideOrbHover();
+  if(rec.tenant&&rec.tenant!==state.tenant){ closeAllPopups(); await selectTenant(rec.tenant); }
   state.selected=id;
   openContact();
 }
@@ -12840,7 +12933,7 @@ async function orbProfileDecide(id, target){
 }
 async function openOrbRecord(id){
   const rec=orbRecord(id); if(!rec) return;
-  closePopup(); hideOrbHover();
+  closeAllPopups(); hideOrbHover();
   if(rec.tenant&&rec.tenant!==state.tenant){ await selectTenant(rec.tenant); }
   state.selected=id; state.detailBack='list'; go('detail');
 }
@@ -12872,7 +12965,7 @@ function openOrbPartnerCard(id){
     ?`<button class="bigbtn" data-orb-pdecide="archive" data-orb-rec="${esc(id)}">Archive</button>
       <button class="bigbtn" data-orb-pdecide="reopen" data-orb-rec="${esc(id)}">Move back</button>`
     :`<button class="bigbtn" data-orb-pdecide="reopen" data-orb-rec="${esc(id)}">Move back</button>`;
-  $('popupRoot').innerHTML=`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Lead Profile">
+  openPopup(`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Lead Profile">
     <button class="xbtn" id="popupX" aria-label="Close">✕</button>
     ${leadProfileHtml(ad,{tenantName:tname, events:[]})}
     <div class="stack" style="margin-top:14px">
@@ -12881,7 +12974,7 @@ function openOrbPartnerCard(id){
       <button class="bigbtn" data-orb-pdetail="${esc(id)}">Open record</button>
     </div>
     <button class="bigbtn" id="popupBack" style="margin-top:10px">← Back</button>
-    <div class="toast" id="toast"></div></div></div>`;
+    <div class="toast" id="toast"></div></div></div>`, 'lead-profile');
   mountCompletenessOrbs();
 }
 /* Contact from a partner profile on an orb surface: the
@@ -13087,8 +13180,73 @@ async function openNotification(id){
   }
   if(parts[0]==='tickets'){ go('help'); loadPastRequests(); loadHelpDesk(); return; }
 }
-function closePopup(){ clearOrbSelection(); destroyCompletenessOrbs(); $('popupRoot').innerHTML=''; mountCompletenessOrbs(); }
-function closeContact(){ closePopup(); }
+/* Popup stacking (GUI P2, RES-0001 A1, 2026-12-13): one rule
+   for the whole shell, enforced here in the shared mechanism
+   rather than at any call site. A popup may open over a
+   screen, and at most ONE popup may open over another popup
+   (the Contact popup over the Lead Profile is the standing
+   case); a third level is refused: the new popup replaces
+   the top one instead of stacking, so the depth never
+   exceeds two. A popup re-rendering itself (the Contact
+   split toggle, the list pickers' refresh) re-renders in
+   place at its own level, and a Back that re-opens the popup
+   beneath closes the one above it first. The two roots are
+   the two levels: popupRoot2 sits after popupRoot in the
+   document, so level two paints above level one. While two
+   popups are stacked, only the top popup's toast answers to
+   $('toast'): the one beneath renames its toast out of the
+   way (syncPopupToast), so a message always lands on the
+   popup the user is looking at. closePopup dismisses the
+   top popup only; the paths that leave the surface entirely
+   (sign-out, a cross-HQ switch, opening a record) call
+   closeAllPopups. */
+function closePopup(){ clearOrbSelection();
+  if(popupStack.length>1){
+    const top=popupStack.pop();
+    $(top.root).innerHTML='';
+    syncPopupToast();
+    mountCompletenessOrbs();
+    return;
+  }
+  closeAllPopups();
+}
+function closeAllPopups(){
+  popupStack.length=0;
+  destroyCompletenessOrbs();
+  $('popupRoot').innerHTML=''; $('popupRoot2').innerHTML='';
+  syncPopupToast();
+  mountCompletenessOrbs();
+}
+function closeContact(){ closeAllPopups(); }
+const popupStack=[];
+const POPUP_ROOTS=['popupRoot','popupRoot2'];
+function syncPopupToast(){
+  const under=$('popupRoot');
+  if(!under||!under.querySelector) return;
+  const t=under.querySelector(popupStack.length>1?'#toast':'#toastUnder');
+  if(t) t.id=popupStack.length>1?'toastUnder':'toast';
+}
+function openPopup(html, key){
+  key=key||'popup';
+  const at=popupStack.findIndex(p=>p.key===key);
+  if(at>=0){
+    while(popupStack.length>at+1){ const top=popupStack.pop(); $(top.root).innerHTML=''; }
+    syncPopupToast();
+    $(popupStack[at].root).innerHTML=html;
+    return popupStack.length;
+  }
+  if(popupStack.length>=2){
+    const top=popupStack[popupStack.length-1];
+    top.key=key;
+    $(top.root).innerHTML=html;
+    return popupStack.length;
+  }
+  const root=POPUP_ROOTS[popupStack.length];
+  popupStack.push({key, root});
+  $(root).innerHTML=html;
+  syncPopupToast();
+  return popupStack.length;
+}
 function runContact(i){
   const l=leads().find(x=>x.id===state.selected); if(!l) return;
   const c=(l.contacts||[])[i]; if(!c) return;
@@ -13220,11 +13378,11 @@ function demoNotifsSeed(){
    popup in the Contact popup's shape, closed by its Back button
    or the ✕, like every other popup in the shell. */
 function demoNotice(text){
-  $('popupRoot').innerHTML=`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Demo">
+  openPopup(`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Demo">
     <button class="xbtn" id="popupX" aria-label="Close">✕</button>
     <h2>Demo</h2>
     <div class="empty" style="padding:10px 4px">${esc(text)}</div>
-    <button class="bigbtn" id="popupBack" style="margin-top:14px">← Back</button></div></div>`;
+    <button class="bigbtn" id="popupBack" style="margin-top:14px">← Back</button></div></div>`, 'demo-notice');
 }
 /* Enter the demo from the login screen: no account, no token, no
    fetch of any tenant data. The sample dataset is built fresh
@@ -13265,7 +13423,7 @@ function exitDemo(){
   state.detailList=null; state.detailItems=[];
   state.notifItems=null; state.notifUnread=0; state.notifFetchedUnread=null; state.confirmReportId=null;
   state.undoActions=null; state.undoOpen=false;
-  closePopup();
+  closeAllPopups();
   go('login');
 }
 document.addEventListener('input',e=>{
