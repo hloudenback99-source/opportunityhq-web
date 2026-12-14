@@ -910,6 +910,76 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
   .undopanel{animation:none}
 }
 .hdlink{display:block; text-decoration:none; margin-bottom:14px}
+/* Standard 12 light theme (GUI P3, 2026-12-13): the shell's
+   real light treatment. The theme module sets data-theme on
+   <html> to the RESOLVED theme only ('light' | 'dark'; the
+   choice, including System, never reaches CSS). With no
+   attribute, and under data-theme="dark", every rule above
+   stands exactly as shipped: the dark theme is the existing
+   design, tokenized here only by these overrides. Under
+   'light' the token layer flips (grounds, ink, lines, button
+   fills) and the bounded set of literal dark sites below is
+   re-grounded: light grounds, dark ink, the cyan family
+   deepened one register for light (never a blind inversion).
+   The orb itself is NOT themed here: the library paints its
+   own light constant set when the shell passes
+   ground:'light' (HWOrb 1.8.0); these rules only re-ground
+   the chrome around the canvas and the canvas's own box. */
+html{color-scheme:dark}
+html[data-theme="light"]{
+  color-scheme:light;
+  --ink:#16283f; --muted:#51677e; --cyan:#0b7ea4; --gold:#8f6b1d;
+  --card:rgba(255,255,255,.94); --line:rgba(38,64,92,.28);
+  --btn:#dfe8f1; --btn2:#eef4fa;
+}
+html[data-theme="light"] body{
+  background:
+    radial-gradient(900px 600px at 18% 8%, rgba(31,160,200,.13), transparent 60%),
+    radial-gradient(800px 700px at 85% 90%, rgba(190,150,70,.12), transparent 60%),
+    linear-gradient(160deg,#f7fafc 0%,#eef3f8 55%,#e8f0f7 100%);
+}
+html[data-theme="light"] .panel{
+  box-shadow:0 30px 80px rgba(23,43,66,.18), 0 4px 18px rgba(23,43,66,.12), inset 0 1px 0 rgba(255,255,255,.65);
+}
+html[data-theme="light"] h1.title .tag{color:#ffffff}
+html[data-theme="light"] .badge{color:#ffffff}
+html[data-theme="light"] .badge.hot{color:#241300}
+html[data-theme="light"] .field{background:#ffffff}
+html[data-theme="light"] .field::placeholder{color:#5d7186}
+html[data-theme="light"] .pipestep{background:#ffffff}
+html[data-theme="light"] .tmapmap{background:#dfe8f1}
+html[data-theme="light"] .row,
+html[data-theme="light"] .feedcard,
+html[data-theme="light"] .engleg,
+html[data-theme="light"] .undorow,
+html[data-theme="light"] .chip{background:rgba(255,255,255,.72)}
+html[data-theme="light"] .popup{background:rgba(255,255,255,.98); box-shadow:0 30px 80px rgba(23,43,66,.28)}
+html[data-theme="light"] .overlay{background:rgba(15,25,40,.45)}
+html[data-theme="light"] .xbtn,
+html[data-theme="light"] .appbtn,
+html[data-theme="light"] .demobtn,
+html[data-theme="light"] .bell-float{background:rgba(255,255,255,.94)}
+html[data-theme="light"] .apppanel,
+html[data-theme="light"] .undopanel{background:rgb(255,255,255); box-shadow:0 30px 80px rgba(23,43,66,.28)}
+html[data-theme="light"] .appbtn,
+html[data-theme="light"] .bell-float,
+html[data-theme="light"] .orbintro,
+html[data-theme="light"] .feed-back-float,
+html[data-theme="light"] .panel-back-float{box-shadow:0 14px 34px rgba(23,43,66,.22)}
+html[data-theme="light"] .orbcanvas{background:#eef3f8}
+html[data-theme="light"] .orbdash{background:#eef3f8}
+html[data-theme="light"] .orbhover,
+html[data-theme="light"] .orbcard{background:rgba(255,255,255,.97); box-shadow:0 12px 32px rgba(23,43,66,.25)}
+html[data-theme="light"] .orbintro{background:rgba(255,255,255,.9)}
+html[data-theme="light"] .orbdash-top select.field,
+html[data-theme="light"] .orbstream{background:rgba(248,250,253,.97)}
+html[data-theme="light"] .homeorb-actions .bigbtn:not(.primary){background:rgba(255,255,255,.88)}
+html[data-theme="light"] .orbdash-title,
+html[data-theme="light"] .homeorb-title{text-shadow:0 1px 10px rgba(255,255,255,.8)}
+html[data-theme="light"] .orbdash-cap{text-shadow:0 1px 8px rgba(255,255,255,.85)}
+html[data-theme="light"] .homeorb-top .quiet{text-shadow:0 1px 8px rgba(255,255,255,.8)}
+html[data-theme="light"] .feeddemo{text-shadow:0 1px 10px rgba(255,255,255,.75), 0 0 3px rgba(255,255,255,.6)}
+html[data-theme="light"] .pstateline{border-color:rgba(31,120,168,.4)}
 @media (max-width:480px){
   body{padding:14px 10px}
   /* Mobile float sizing (Hayden, 2026-11-25; Standard 9 pass,
@@ -1039,6 +1109,7 @@ const state={
   hwFeedState:null, hwAchievements:null, hwSettingsFor:null, hwSettingsDone:false,
   connFor:null, connDone:false, connSync:undefined, connHelp:undefined,
   orbView:'orb', orbViewFor:null, effectsIntensity:0.5, feedOk:false, feedAt:0,
+  uiTheme:'system', themeNote:'',
   demoMode:false, demoNotifs:null,
   loginErr:'', createMsg:'', ticketId:null, busy:false, fatalErr:''
 };
@@ -1702,6 +1773,7 @@ async function loadHwfeedSettings(){
     state.hwFeedState=feed.state||null;
     if(feed.state) state.orbView=feed.state.orbView==='legacy'?'legacy':'orb';
     if(feed.state) applyEffectsIntensity(feed.state.effectsIntensity);
+    if(feed.state&&feed.state.uiTheme) adoptUiTheme(feed.state.uiTheme);
   }catch(e){ state.hwFeedState=null; }
   try{
     const ach=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/hwfeed/achievements');
@@ -1782,6 +1854,7 @@ async function loadOrbViewPref(){
     if(feed&&feed.state){
       state.hwFeedState=feed.state;
       state.orbView=feed.state.orbView==='legacy'?'legacy':'orb';
+      if(feed.state.uiTheme) adoptUiTheme(feed.state.uiTheme);
       /* The effects slider rides the same read (1.7.0): the
          stored value is applied here, before the first orb
          mount, so a returning user's field opens at their
@@ -2103,6 +2176,98 @@ function connectionsSettingsHtml(){
     :`<div class="rows">${connEntries().map(e=>`<div class="row connrow${e.degraded?' degraded':''}" data-conn="${esc(e.key)}"><span>${esc(e.name)}<br><span style="color:var(--muted);font-size:15px">${esc(e.desc)}</span><br><span style="font-size:15px">${esc(e.status)}</span></span><span class="connside"><b class="connchip ${e.state==='connected'?'on':e.state==='available'?'avail':'off'}">${e.state==='connected'?'Connected':e.state==='available'?'Available':'Unavailable'}</b>${e.action||''}</span></div>`).join('')}</div>`;
   return `<h2 class="sect">Connections</h2>
   ${bodyHtml}`;
+}
+/* ---- Standard 12 theme (GUI P3, 2026-12-13; DEC-0198) ----
+   The shell's dual theme. The CHOICE is the person-state field
+   ui_theme ('light' | 'dark' | 'system', unset reads 'system')
+   on the hwfeed state contract (migration 044, live since
+   2026-12-12): GET /api/hwfeed returns it as state.uiTheme and
+   POST /api/hwfeed/state accepts { ui_theme }. No second store
+   and no second loader: the stored choice is adopted by the
+   same hwfeed reads that carry orb_view and effects_intensity
+   (loadOrbViewPref and loadHwfeedSettings). Resolution happens
+   in exactly one place (resolveTheme): the choice 'system'
+   follows the OS prefers-color-scheme, live when the OS flips;
+   the RESOLVED theme ('light' | 'dark', never 'system') is
+   what lands on <html data-theme>, what the HWFeed component
+   keys its themed release off, and what the shell passes to
+   the orb library as ground: resolvedTheme (HWOrb 1.8.0).
+   Applying a new resolved theme re-mounts the live orbs on it
+   (the library's ground is a construction-time constant set).
+   A Settings save counts as profile-confirmed only when a
+   state read-back returns the same uiTheme; otherwise the
+   choice stands on this device and the Profile block labels
+   it device-only in words (the Admin lane's posture). Demo
+   never renders the control and never writes (Standard 7). */
+function normalizeUiTheme(v){
+  return (v==='light'||v==='dark'||v==='system')?v:'system';
+}
+function resolveTheme(choice){
+  const c=normalizeUiTheme(choice);
+  if(c==='light') return 'light';
+  if(c==='dark') return 'dark';
+  try{ return window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'; }catch(_){ return 'dark'; }
+}
+function resolvedTheme(){ return resolveTheme(state.uiTheme); }
+let appliedTheme='';
+function applyTheme(){
+  const r=resolvedTheme();
+  try{ document.documentElement.dataset.theme=r; }catch(_){ }
+  const meta=document.querySelector('meta[name="theme-color"]');
+  if(meta) meta.setAttribute('content', r==='light'?'#eef3f8':'#080d18');
+  if(appliedTheme&&appliedTheme!==r){
+    /* The resolved theme flipped under live orbs: re-mount
+       them on the new ground. The completeness mount destroys
+       and recreates its instances by design, and the field
+       orb is rebuilt on its live canvas through mountOrb. */
+    if(orbSurface()){ destroyOrb(); mountOrb(); }
+    if(compInstances.length) mountCompletenessOrbs();
+  }
+  appliedTheme=r;
+}
+/* A profile read landed: its uiTheme is the choice of record,
+   so it adopts as confirmed (no device-only label). */
+function adoptUiTheme(v){
+  state.uiTheme=normalizeUiTheme(v);
+  state.themeNote='';
+  applyTheme();
+}
+async function setUiTheme(choice){
+  state.uiTheme=normalizeUiTheme(choice);
+  state.themeNote='';
+  applyTheme();
+  if(state.demoMode) return;
+  let confirmed=false;
+  try{
+    await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/hwfeed/state',{method:'POST', body:JSON.stringify({ui_theme:state.uiTheme})});
+    const feed=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/hwfeed');
+    if(feed&&feed.state){
+      state.hwFeedState=feed.state;
+      confirmed=normalizeUiTheme(feed.state.uiTheme)===state.uiTheme;
+    }
+  }catch(e){ confirmed=false; }
+  state.themeNote=confirmed?'':'device';
+  if(state.screen==='pprofile') render();
+}
+/* The Profile screen's Appearance block: the Standard 12
+   control (Light / Dark / System) beside the HWFeed, Orb View,
+   and Effects blocks, in the same rows idiom and on the same
+   loaded hwfeed state; while that load is in flight it reads
+   as loading, never as failure. The control is a select, the
+   shell's established one-of-three control (CLIENTOS-0019). */
+function appearanceSettingsHtml(){
+  if(state.demoMode) return '';
+  loadHwfeedSettings();
+  const loading=!state.hwSettingsDone;
+  const st=state.hwFeedState;
+  const cur=normalizeUiTheme(state.uiTheme);
+  const opt=(v,label)=>`<option value="${v}"${cur===v?' selected':''}>${label}</option>`;
+  const note=state.themeNote==='device'?`<div class="empty">That choice is saved on this device only for now.</div>`:'';
+  const row=loading?`<div class="empty">Loading your appearance settings…</div>`
+    :(!st&&!state.orbViewFor)?`<div class="empty">Appearance settings are not available right now.</div>`
+    :`<div class="row"><span>Theme<br><span style="color:var(--muted);font-size:15px">Light, dark, or follow your device. The choice follows your account in every HaydenWorks app.</span></span><select class="field" id="themeSel" data-theme-select="1" aria-label="Theme" style="width:auto;margin:0">${opt('light','Light')}${opt('dark','Dark')}${opt('system','System')}</select></div>${note}`;
+  return `<h2 class="sect">Appearance</h2>
+  <div class="rows">${row}</div>`;
 }
 /* The Feed tab live dot's truth (Hayden, 2026-12-12): live
    means this surface's feed loaded successfully and its
@@ -6234,6 +6399,7 @@ function vPartnerProfile(){
   ${hwfeedSettingsHtml()}
   ${orbViewSettingsHtml()}
   ${effectsSettingsHtml()}
+  ${appearanceSettingsHtml()}
   ${connectionsSettingsHtml()}`, corners('home'), true);
     return;
   }
@@ -6249,6 +6415,7 @@ function vPartnerProfile(){
   ${hwfeedSettingsHtml()}
   ${orbViewSettingsHtml()}
   ${effectsSettingsHtml()}
+  ${appearanceSettingsHtml()}
   ${connectionsSettingsHtml()}`, corners('home'), true);
 }
 /* Your Engine (spec §2.3): read-only leg status from the
@@ -8867,6 +9034,29 @@ async function runMark(nextState){
    dot's placement, keeps shifting the mix, so the wobble
    never settles into a visible short loop.
 
+   Ground and the light treatment (library 1.8.0, Standard 12 /
+   GUI P3): both factories accept options.ground, 'dark' (the
+   default, and the fallback for any unknown value) or 'light'.
+   Ground is the host's resolved theme, passed the way the
+   Client Hub design settled it (ground: resolvedTheme, beside
+   theme). 'dark' resolves exactly the constants every earlier
+   version shipped. 'light' resolves the theme's light constant
+   set (THEMES.businessLight / THEMES.vividLight): a near-white
+   base, the wash hues raised to register on white, guide rings
+   re-inked in slate at higher alpha, labels as dark slates at
+   4.5:1 or better against the base, state colors darkened per
+   hue (adapted, never inverted; state is still also carried
+   by band and radius), and glow re-expressed from additive
+   lightening to a saturated halo at low alpha (GLOW_OP), so
+   nothing washes out on a light ground. The light set is
+   authored to read at HALF effects intensity: the fleet's
+   default slider value is now 0.5 (Hayden, 2026-12-13), so
+   the light glow, beam, and halo alphas are tuned against
+   that render, not against full intensity. Hosts re-create
+   (or re-mount) the orb when their resolved theme flips;
+   ground is a construction-time constant set, not a live
+   toggle, exactly like theme.
+
    Loading: a plain script tag sets window.HWOrb; in Node the
    same guard fills module.exports under CommonJS, and the repo's
    suites (ESM packages) evaluate the file in a vm context and
@@ -8927,8 +9117,13 @@ async function runMark(nextState){
     WASH_RIGHT: '#b388ff', WASH_RIGHT_ALPHA: 0.04,
     CORE_COLOR: '#1fe2ff',
     CORE_GLOW_SCALE: 1,        /* core halo blit diameters, x this */
+    RING_INK: '158,191,230',   /* guide ring stroke rgb (the alpha rides RING_ALPHA_*) */
     RING_ALPHA_EDGE: 0.10,     /* guide rings: outer/inner boundaries */
     RING_ALPHA_INNER: 0.055,   /* guide rings: between bands */
+    EXPANDED_RING_ALPHA: 0.18, /* the nested model's guide rings */
+    GLOW_OP: 'lighter',        /* glow blits composite additively on dark grounds */
+    VIGNETTE_RGB: '0,0,0', VIGNETTE_INNER_ALPHA: 0.012, VIGNETTE_ALPHA: 0.38, /* backdrop vignette */
+    COMET_STRAND_RGB: '217,237,255', /* the ambient comet's strand rgb */
     LABEL_COLOR: '#e6eefb', SUBLABEL_COLOR: '#9db0c6',
     LABEL_SIZE: 13, SUBLABEL_SIZE: 11, LABEL_SPACING_PX: 0,
     FALLBACK_COLOR: '#9db0c6',
@@ -9066,7 +9261,59 @@ async function runMark(nextState){
     }),
   }));
 
-  var THEMES = Object.freeze({ business: BUSINESS, vivid: VIVID });
+  /* The light ground set (1.8.0, Standard 12): the ground layer
+     a theme resolves when the host passes ground:'light'. It
+     overrides only ground-carrying constants (base, washes,
+     ring ink, labels, state colors, glow expression); every
+     motion, geometry, and timing constant still comes from the
+     underlying theme, so a light field moves exactly like its
+     dark twin. The values are the CLIENTOS-0019 requirements
+     made concrete: near-white base, washes raised to register
+     on white (the dark .04/.03 read as nothing there), rings
+     re-inked from white-blue to slate at .10-.14 alpha, labels
+     dark slates past 4.5:1 on the base, the core glow carried
+     as a saturated halo at low alpha (GLOW_OP source-over)
+     instead of additive lightening, and the business state
+     hues darkened one register (booked, the near-white on
+     dark, becomes the deep ink: it rests at the core, and ink
+     is what "arrived" reads as on a light ground). Authored
+     to read at half effects intensity, the fleet default:
+     GLOW_ALPHA and BEAM_ALPHA sit a step above their dark
+     values so the halved render still registers. */
+  var LIGHT_GROUND = Object.freeze({
+    BG_BASE: '#f2f5f9',
+    WASH_LEFT: '#2f8fb8', WASH_LEFT_ALPHA: 0.10,
+    WASH_RIGHT: '#7a68b0', WASH_RIGHT_ALPHA: 0.08,
+    CORE_COLOR: '#227da8',
+    CORE_GLOW_SCALE: 0.55,
+    RING_INK: '43,64,86',
+    RING_ALPHA_EDGE: 0.14,
+    RING_ALPHA_INNER: 0.10,
+    EXPANDED_RING_ALPHA: 0.22,
+    GLOW_OP: 'source-over',
+    GLOW_ALPHA: 0.38,
+    BAND_TINT_ALPHA: 0.10,
+    BEAM_ALPHA: 0.50,
+    VIGNETTE_RGB: '30,45,66', VIGNETTE_INNER_ALPHA: 0, VIGNETTE_ALPHA: 0.10,
+    COMET_STRAND_RGB: '70,110,140',
+    LABEL_COLOR: '#22374d', SUBLABEL_COLOR: '#4d637c',
+    FALLBACK_COLOR: '#5d7186',
+    SELECT_COLOR: '#a97e14',   /* the gold, deepened: #d9b45c cannot hold on white */
+    MISSING_COLOR: '#7c8a99',
+    UNAVAILABLE_COLOR: '#a34a3e',
+    STATES: Object.freeze({
+      staged: Object.freeze({ color: '#2f7ea6' }),
+      approved: Object.freeze({ color: '#2e7d4f' }),
+      contacted: Object.freeze({ color: '#8f6b1d' }),
+      replied: Object.freeze({ color: '#6d5ba8' }),
+      booked: Object.freeze({ color: '#16283f' }),
+      archived: Object.freeze({ color: '#71808f', alpha: 0.55 }),
+    }),
+  });
+  var BUSINESS_LIGHT = Object.freeze(Object.assign({}, BUSINESS, LIGHT_GROUND));
+  var VIVID_LIGHT = Object.freeze(Object.assign({}, VIVID, LIGHT_GROUND));
+
+  var THEMES = Object.freeze({ business: BUSINESS, vivid: VIVID, businessLight: BUSINESS_LIGHT, vividLight: VIVID_LIGHT });
   var DEFAULTS = BUSINESS;
 
   /* The soft-rim sprite profile (1.3.0): a radial gradient that
@@ -9209,8 +9456,14 @@ async function runMark(nextState){
     /* Theme: options.theme names a preset ('business' is the
        default and the fallback for any unknown name); every
        constant below resolves through the chosen theme, and
-       explicit options still override theme values. */
-    var D = opts.theme === 'vivid' ? THEMES.vivid : THEMES.business;
+       explicit options still override theme values. Ground
+       (1.8.0): options.ground names the host's resolved theme,
+       'light' or 'dark' (dark is the default and the fallback);
+       light resolves the theme's light constant set instead. */
+    var groundMode = opts.ground === 'light' ? 'light' : 'dark';
+    var D = opts.theme === 'vivid'
+      ? (groundMode === 'light' ? THEMES.vividLight : THEMES.vivid)
+      : (groundMode === 'light' ? THEMES.businessLight : THEMES.business);
 
     /* Background: 'transparent' skips the backdrop entirely (see
        the header note); anything else resolves to 'painted'. */
@@ -10436,7 +10689,7 @@ async function runMark(nextState){
       /* Soft color washes: cyan left, purple right, additive. */
       var left = glowSprite(parseColor(D.WASH_LEFT));
       var right = glowSprite(parseColor(D.WASH_RIGHT));
-      g.globalCompositeOperation = 'lighter';
+      g.globalCompositeOperation = D.GLOW_OP;
       if (left) {
         g.globalAlpha = D.WASH_LEFT_ALPHA;
         var ld = R * 2.7;
@@ -10471,8 +10724,8 @@ async function runMark(nextState){
          corners, over a whisper of base shade. */
       var maxd = Math.sqrt(cx * cx + cy * cy);
       var vg = g.createRadialGradient(cx, cy, maxd * 0.42, cx, cy, maxd);
-      vg.addColorStop(0, 'rgba(0,0,0,0.012)');
-      vg.addColorStop(1, 'rgba(0,0,0,0.38)');
+      vg.addColorStop(0, 'rgba(' + D.VIGNETTE_RGB + ',' + String(D.VIGNETTE_INNER_ALPHA) + ')');
+      vg.addColorStop(1, 'rgba(' + D.VIGNETTE_RGB + ',' + String(D.VIGNETTE_ALPHA) + ')');
       g.fillStyle = vg;
       g.fillRect(0, 0, w, h);
       bgCanvas = bg;
@@ -10544,7 +10797,7 @@ async function runMark(nextState){
         if (j === bands.length) rr = D.BAND_OUTER * R;
         ctx.beginPath();
         ctx.arc(c.x, c.y, rr, 0, TAU);
-        ctx.strokeStyle = 'rgba(158,191,230,' + ((j === 0 || j === bands.length) ? String(D.RING_ALPHA_EDGE) : String(D.RING_ALPHA_INNER)) + ')';
+        ctx.strokeStyle = 'rgba(' + D.RING_INK + ',' + ((j === 0 || j === bands.length) ? String(D.RING_ALPHA_EDGE) : String(D.RING_ALPHA_INNER)) + ')';
         ctx.lineWidth = 1;
         ctx.stroke();
       }
@@ -10746,7 +10999,7 @@ async function runMark(nextState){
     function drawParticles() {
       if (!particles.length) return;
       ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalCompositeOperation = D.GLOW_OP;
       for (var i = 0; i < particles.length; i++) {
         var p = particles[i];
         var lf = 1 - p.age / p.life;
@@ -10795,7 +11048,7 @@ async function runMark(nextState){
         ctx.beginPath();
         ctx.moveTo(comet.x - ux * 13 * i, comet.y - uy * 13 * i);
         ctx.lineTo(comet.x - ux * 13 * (i + 1), comet.y - uy * 13 * (i + 1));
-        ctx.strokeStyle = 'rgba(217,237,255,' + (env * (1 - i / 4)).toFixed(4) + ')';
+        ctx.strokeStyle = 'rgba(' + D.COMET_STRAND_RGB + ',' + (env * (1 - i / 4)).toFixed(4) + ')';
         ctx.stroke();
       }
     }
@@ -10820,12 +11073,12 @@ async function runMark(nextState){
       var sd = stateDefs[meta.state] || { color: fallbackRGB, alpha: 1 };
       var sprite = glowSprite(sd.color);
       ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalCompositeOperation = D.GLOW_OP;
       blit(sprite, c.x, c.y, R * 0.62, 0.16);
       blit(sprite, c.x, c.y, R * 0.36, 0.22);
       ctx.restore();
       var ringFracs = [0.38, 0.62, 0.86];
-      ctx.strokeStyle = 'rgba(157,176,198,0.18)';
+      ctx.strokeStyle = 'rgba(' + D.RING_INK + ',' + String(D.EXPANDED_RING_ALPHA) + ')';
       ctx.lineWidth = 1;
       ringFracs.forEach(function (f) {
         ctx.beginPath();
@@ -10919,7 +11172,7 @@ async function runMark(nextState){
          halo per dot, swelling on flare and strengthening toward
          the hot bands. */
       ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalCompositeOperation = D.GLOW_OP;
       var renders = dots.map(function (d) { return dotRender(d); });
       var ci = coreIntensity();
       var c0 = center(), R0 = fieldRadius();
@@ -11075,6 +11328,7 @@ async function runMark(nextState){
           thinned: thinnedCount,
           mode: mode,
           background: backgroundMode,
+          ground: groundMode,
           fit: fitMode,
           paused: effectivelyPaused(),
           reducedMotion: reduced,
@@ -11168,7 +11422,15 @@ async function runMark(nextState){
       } catch (e) { reduced = false; }
     }
 
-    var D = opts.theme === 'vivid' ? THEMES.vivid : THEMES.business;
+    /* Ground (1.8.0): as in the field factory, options.ground
+       'light' resolves the theme's light constant set; the
+       completeness orb paints no backdrop, so the set's labels,
+       gold, and state colors are what adapt it to the host
+       card's ground. */
+    var groundMode = opts.ground === 'light' ? 'light' : 'dark';
+    var D = opts.theme === 'vivid'
+      ? (groundMode === 'light' ? THEMES.vividLight : THEMES.vivid)
+      : (groundMode === 'light' ? THEMES.businessLight : THEMES.business);
     var fallbackRGB = parseColor(D.FALLBACK_COLOR);
     var coreRGB = parseColor(opts.coreColor) || parseColor(D.CORE_COLOR) || fallbackRGB;
     var goldRGB = parseColor(D.SELECT_COLOR) || fallbackRGB;
@@ -11449,14 +11711,14 @@ async function runMark(nextState){
       for (var i = 0; i < groups.length; i++) {
         ctx.beginPath();
         ctx.arc(cx, cy, groups[i].hi * R, 0, TAU);
-        ctx.strokeStyle = 'rgba(158,191,230,' + String(i === 0 ? D.RING_ALPHA_EDGE : D.RING_ALPHA_INNER) + ')';
+        ctx.strokeStyle = 'rgba(' + D.RING_INK + ',' + String(i === 0 ? D.RING_ALPHA_EDGE : D.RING_ALPHA_INNER) + ')';
         ctx.lineWidth = 1;
         ctx.stroke();
       }
       if (groups.length) {
         ctx.beginPath();
         ctx.arc(cx, cy, groups[groups.length - 1].lo * R, 0, TAU);
-        ctx.strokeStyle = 'rgba(158,191,230,' + String(D.RING_ALPHA_EDGE) + ')';
+        ctx.strokeStyle = 'rgba(' + D.RING_INK + ',' + String(D.RING_ALPHA_EDGE) + ')';
         ctx.lineWidth = 1;
         ctx.stroke();
       }
@@ -11498,7 +11760,7 @@ async function runMark(nextState){
       }
       if (particles.length) {
         ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalCompositeOperation = D.GLOW_OP;
         for (var pi = 0; pi < particles.length; pi++) {
           var pp = particles[pi];
           var lf = 1 - pp.age / pp.life;
@@ -11612,6 +11874,7 @@ async function runMark(nextState){
       setEffects: setEffects,
       stats: function () {
         return {
+          ground: groundMode,
           groups: groups.length,
           fields: counts.fields, have: counts.have, missing: counts.missing, unavailable: counts.unavailable,
           particles: particles.length,
@@ -11641,7 +11904,7 @@ async function runMark(nextState){
     };
   }
 
-  return { create: create, createCompleteness: createCompleteness, DEFAULTS: DEFAULTS, THEMES: THEMES, VERSION: '1.7.1' };
+  return { create: create, createCompleteness: createCompleteness, DEFAULTS: DEFAULTS, THEMES: THEMES, VERSION: '1.8.0' };
 });
 /* ==== END HW ORB LIBRARY ==== */
 /* ==== HW FEED LIBRARY (inlined verbatim from production/shared/hw-feed.js by production/shared/inline-feed.mjs; do not edit between the markers — edit the canonical file and re-run the tool) ==== */
@@ -11709,6 +11972,19 @@ async function runMark(nextState){
    - Sizing follows the Standard 9 shared tokens; the register
      is the corporate business theme (the HWOrb business palette);
      motion is calm (no springs) and reduced-motion is respected.
+   - Theming (Standard 12 themed release, 2026-12-13): the
+     stylesheet below carries a light treatment keyed off the
+     host's resolved-theme signal, the <html data-theme>
+     attribute ("light" | "dark"). In light mode the card and
+     the pill render on light grounds with dark ink; in dark
+     mode (or with no attribute) the original dark palette is
+     unchanged, rule for rule. Because the key is a CSS
+     attribute selector on the root element, the component
+     follows a host theme flip the moment the attribute
+     changes: no re-mount, no re-read, no JS theme state of
+     its own. Lane colors stay the HWOrb business palette in
+     both themes: a lane's name is always written beside its
+     color, so color is never the only signal.
 
    Loading: a plain script tag sets window.HWFeed; in Node the
    same guard fills module.exports under CommonJS, and the repo's
@@ -11822,6 +12098,34 @@ async function runMark(nextState){
     'border-radius:0 14px 14px 0;transform:translateX(-106%);transition:transform .25s ease}',
     '.hwf-root.hwf-open .hwf-card{transform:translateX(0)}',
     '}',
+    /* The light treatment (Standard 12): every rule keyed off
+       the host's data-theme signal on <html>. The dark rules
+       above are untouched; these overrides carry the same
+       information and states on light grounds. */
+    'html[data-theme="light"] .hwf-root{color:#16283f}',
+    'html[data-theme="light"] .hwf-pill{background:rgba(255,255,255,.96);border-color:rgba(38,64,92,.25);',
+    'color:#16283f;box-shadow:0 14px 34px rgba(23,43,66,.22)}',
+    'html[data-theme="light"] .hwf-pill-mark{background:#227da8;color:#ffffff}',
+    'html[data-theme="light"] .hwf-badge{background:#227da8;color:#ffffff}',
+    'html[data-theme="light"] .hwf-card{background:rgba(255,255,255,.97);border-color:rgba(38,64,92,.25);',
+    'box-shadow:0 30px 80px rgba(23,43,66,.22),0 4px 18px rgba(23,43,66,.12)}',
+    'html[data-theme="light"] .hwf-collapse{background:rgba(23,43,66,.06);border-color:rgba(38,64,92,.25);color:#16283f}',
+    'html[data-theme="light"] .hwf-filter-toggle{background:rgba(23,43,66,.06);border-color:rgba(38,64,92,.25);color:#16283f}',
+    'html[data-theme="light"] .hwf-dot{background:#227da8}',
+    'html[data-theme="light"] .hwf-filter-panel{background:rgba(23,43,66,.04);border-color:rgba(38,64,92,.25)}',
+    'html[data-theme="light"] .hwf-check input{accent-color:#227da8}',
+    'html[data-theme="light"] .hwf-filter-reset{color:#51677e}',
+    'html[data-theme="light"] .hwf-empty{color:#51677e}',
+    'html[data-theme="light"] .hwf-item{background:rgba(23,43,66,.04);border-color:rgba(38,64,92,.22)}',
+    'html[data-theme="light"] .hwf-subject{color:#51677e}',
+    'html[data-theme="light"] .hwf-time{color:#66798e}',
+    'html[data-theme="light"] .hwf-detail{color:#51677e}',
+    'html[data-theme="light"] .hwf-onlyyou{background:#6d5ba8;color:#ffffff}',
+    'html[data-theme="light"] .hwf-act{background:rgba(23,43,66,.06);border-color:rgba(38,64,92,.25);color:#16283f}',
+    'html[data-theme="light"] .hwf-ignore{color:#66798e}',
+    'html[data-theme="light"] .hwf-confirm-text{color:#51677e}',
+    'html[data-theme="light"] .hwf-arrow{background:rgba(255,255,255,.96);border-color:rgba(38,64,92,.25);',
+    'color:#51677e;box-shadow:0 14px 34px rgba(23,43,66,.22)}',
     '@media (prefers-reduced-motion: reduce){',
     '.hwf-card,.hwf-arrow{transition:none}',
     '}',
@@ -12315,6 +12619,25 @@ const ORB_ENGAGE_TYPES=['lead_staged','first_touch_sent','followup_sent','reply_
    resolve to their taxonomy family, families to colors (the same
    table the selection card's mini-orb draws with). */
 const ORB_FAMILY_COLORS={leads:'#6fa8bf', scans:'#8b98a8', outreach:'#bfa26e', journey:'#9a86c4', money:'#5da87c', auctions:'#c08a5e'};
+/* The light-ground twins (Standard 12, HWOrb 1.8.0): the same
+   hues darkened one register, matching the library's
+   businessLight constant set value for value on the states.
+   The shell passes these instead of the dark tables whenever
+   the resolved theme is light, because a caller's explicit
+   colors override the library's theme entries: passing the
+   dark tables on a light ground would defeat the library's
+   light treatment on this shell's own surfaces. */
+const ORB_STATES_LIGHT={
+  staged:{band:'staged', color:'#2f7ea6'},
+  approved:{band:'approved', color:'#2e7d4f'},
+  contacted:{band:'contacted', color:'#8f6b1d'},
+  replied:{band:'replied', color:'#6d5ba8'},
+  booked:{band:'booked', color:'#16283f'},
+  archived:{band:'archived', color:'#71808f', alpha:0.55},
+};
+const ORB_FAMILY_COLORS_LIGHT={leads:'#2f7ea6', scans:'#5d7186', outreach:'#8f6b1d', journey:'#6d5ba8', money:'#2e7d4f', auctions:'#9c6633'};
+function orbStatesFor(){ return resolvedTheme()==='light'?ORB_STATES_LIGHT:ORB_STATES; }
+function orbFamiliesFor(){ return resolvedTheme()==='light'?ORB_FAMILY_COLORS_LIGHT:ORB_FAMILY_COLORS; }
 const ORB_EVENT_FAMILIES={
   lead_staged:'leads', lead_approved:'leads', lead_archived:'leads', trigger_found:'leads',
   scan_completed:'scans', scan_held:'scans',
@@ -12418,10 +12741,11 @@ function mountOrb(){
     if(!window.HWOrb||!window.HWOrb.create) throw new Error('orb library missing');
     const core=orbCoreLabel();
     orbInst=window.HWOrb.create(cv,{
-      bands:ORB_BANDS, states:ORB_STATES,
+      bands:ORB_BANDS, states:orbStatesFor(),
+      ground:resolvedTheme(), /* the host's resolved theme (Standard 12, HWOrb 1.8.0): 'light' resolves the library's light constant set */
       effects:state.effectsIntensity, /* the Settings slider's stored value (HWOrb 1.7.0); applyEffectsIntensity keeps a live instance current */
       fit:'cover', /* both mounts are full-window fields (Build B): the constellation covers the window, bleeding off the short edges */
-      families:ORB_FAMILY_COLORS, eventFamilies:ORB_EVENT_FAMILIES,
+      families:orbFamiliesFor(), eventFamilies:ORB_EVENT_FAMILIES,
       core:{label:core.label, sublabel:core.sublabel},
       engagementTypes:ORB_ENGAGE_TYPES,
       onSelect:(id,info)=>{
@@ -12935,6 +13259,7 @@ function mountCompletenessOrbs(){
     if(!groups) return;
     live.add(cv.dataset.comp);
     try{ compInstances.push(window.HWOrb.createCompleteness(cv,{groups, coreColor:cv.dataset.compColor||undefined,
+      ground:resolvedTheme(), /* the host's resolved theme (Standard 12, HWOrb 1.8.0), as on the field orb */
       effects:state.effectsIntensity, /* the same slider value as the field orb (HWOrb 1.7.0) */
       onHoverField:(key,st)=>compFieldHighlight(cv, key, st)})); }catch(_){ }
   });
@@ -13609,6 +13934,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
   if(e.target.id==='fxSlider'){ applyEffectsIntensity(Math.max(0,Math.min(100,Number(e.target.value)||0))/100); persistEffectsIntensity(); }
+  if(e.target.id==='themeSel'){ setUiTheme(e.target.value); }
   if(e.target.id==='notifTenantSel'){state.notifTenant=e.target.value; loadNotifs(false);}
   if(e.target.id==='notifTypeSel'){state.notifType=e.target.value; loadNotifs(false);}
   if(e.target.id==='floorTenantSel'){state.floorTenant=e.target.value; loadFloor();}
@@ -13748,6 +14074,17 @@ else if(!adoptEmailLink()) render();
    the panel refetches whenever it opens. A failure leaves the dot
    gray and the panel on its honest fallback, never a stale state. */
 loadAppStatus();
+/* Standard 12 (GUI P3): apply the resolved theme (the System
+   choice against the OS, until the profile read lands and
+   adopts the stored choice) and follow live OS flips while
+   the choice is System. */
+applyTheme();
+try{
+  const themeMq=window.matchMedia('(prefers-color-scheme: light)');
+  const onOsTheme=()=>{ if(normalizeUiTheme(state.uiTheme)==='system') applyTheme(); };
+  if(themeMq.addEventListener) themeMq.addEventListener('change',onOsTheme);
+  else if(themeMq.addListener) themeMq.addListener(onOsTheme);
+}catch(_){ }
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 </script>
