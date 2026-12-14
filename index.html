@@ -185,6 +185,18 @@ a.bigbtn{display:block;text-decoration:none}
 .pstateline .psrc{display:block; color:var(--muted); font-size:13px; margin-top:6px}
 .navstate{color:var(--muted); font-size:15px; font-weight:500}
 .sect{margin:28px 0 14px; font-size:20px; font-weight:720; text-align:center}
+/* Connections catalog (Standard 11, 2026-12-13): every entry's
+   state chip carries its state in words; the chip colors only
+   reinforce the word, never replace it. A degraded row (a live
+   connection whose last sync failed) keeps the Connected word
+   and takes the amber border, with the failure stated in its
+   status line. */
+.connchip{display:inline-block; border-radius:999px; padding:3px 12px; font-size:14px; font-weight:650; border:1px solid var(--line); white-space:nowrap}
+.connchip.on{color:#8fe3b0; border-color:rgba(95,200,140,.55)}
+.connchip.avail{color:#ffd98a; border-color:rgba(230,190,90,.55)}
+.connchip.off{color:var(--muted)}
+.connrow.degraded{border-color:rgba(230,190,90,.45)}
+.connside{display:flex; flex-direction:column; align-items:flex-end; gap:8px}
 /* Collapsible console sections (Hayden, 2026-12-08): the partner
    console's onboarding card and waiting summaries default
    collapsed on every render; the section header is a real button
@@ -1025,6 +1037,7 @@ const state={
   engineFor:undefined,
   appStatus:null, appStatusOpen:false,
   hwFeedState:null, hwAchievements:null, hwSettingsFor:null, hwSettingsDone:false,
+  connFor:null, connDone:false, connSync:undefined, connHelp:undefined,
   orbView:'orb', orbViewFor:null, effectsIntensity:0.5, feedOk:false, feedAt:0,
   demoMode:false, demoNotifs:null,
   loginErr:'', createMsg:'', ticketId:null, busy:false, fatalErr:''
@@ -1930,6 +1943,166 @@ function effectsSettingsHtml(){
     :`<div class="row"><span>Effects intensity<br><span style="color:var(--muted);font-size:15px">Particles, glow, pulse, and the plasma beam on the orb views. Slide it down for a calmer field, or to zero for a clean static orb; the orb and every control work the same at any setting. The choice follows your account in every HaydenWorks app.</span></span><span style="display:flex;align-items:center;gap:10px"><input type="range" id="fxSlider" min="0" max="100" step="1" value="${pct}" data-fx-slider="1" aria-label="Effects intensity"><b data-fx-pct="1">${pct}%</b></span></div>`;
   return `<h2 class="sect">Effects</h2>
   <div class="rows">${row}</div>`;
+}
+/* ---- Connections catalog (Standard 11, Hayden, 2026-12-12;
+   Hub DEC-0195 as corrected by DEC-0196) ----
+   The Profile screen's Connections section lists ALL of this
+   app's real connection points for the signed-in user on the
+   HQ they have open, not only the active ones, ordered
+   Connected first, then Available, then Unavailable, each
+   state in words on its chip and its health in words in its
+   status line. The catalog is deliberately small and honest:
+   HWHQ has no integrations marketplace, so the entries are
+   the connections this app actually has, and every one is
+   grounded in state the app lawfully knows:
+   - Board connection: the tenant's Notion data sync, from
+     GET /api/connections (the one server fact the shell cannot
+     infer: the newest sync_runs state for THIS tenant,
+     membership-checked server-side). HaydenWorks runs the
+     sync; there is no user-side setup, so the entry never
+     carries a button.
+   - AI Engine: state.engineFor, the same engine probe that
+     gates the home's AI Engine link. Connected carries that
+     same real link; no engine reads Unavailable with the
+     reason, because engines are HaydenWorks-provisioned and
+     there is no self-serve flow to offer.
+   - Help Desk: the same /api/partner/help-desk read the Help
+     Desk screen makes. Booking open reads Connected and its
+     button runs the Help Desk screen's own entry sequence;
+     an unreachable Help Desk reads Unavailable with the
+     reason and no button.
+   - HWFeed: the person's stored feed state from the hwfeed
+     read the neighboring blocks already make. On reads
+     Connected, off reads Available, and both carry the real
+     HWFeed toggle (the same control as the HWFeed section
+     above, same handler); an unreachable feed reads
+     Unavailable with the reason and no button.
+   No entry invents a state, and no entry renders a control
+   that does nothing: the only controls in the catalog are the
+   engine link, the Help Desk button, and the HWFeed toggle,
+   each wired to its real handler. Demo renders nothing
+   (Standard 7), like its three neighboring blocks. */
+/* The catalog's facts, loaded once per signed-in user per HQ.
+   The two reads are this app's own: the connections read for
+   the sync facts, and the Help Desk read for booking. The
+   engine probe and the hwfeed settings load are the existing
+   loaders, fired if they have not run. A failed read leaves
+   its fact undefined, and the entry renders its honest
+   could-not-check line rather than a guessed state. */
+async function loadConnections(){
+  if(state.demoMode||!ACCESS_TOKEN||!state.user||!state.tenant) return;
+  const key=state.user+'|'+state.tenant;
+  if(state.connFor===key) return;
+  state.connFor=key;
+  state.connDone=false;
+  state.connSync=undefined;
+  state.connHelp=undefined;
+  const slug=state.tenant;
+  loadHwfeedSettings();
+  try{
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/connections?tenant='+encodeURIComponent(slug));
+    if(state.tenant===slug) state.connSync=(r&&'sync' in r)?r.sync:null;
+  }catch(e){ /* connSync stays undefined: the entry says it could not check */ }
+  if(state.hdTenant===slug&&state.hdData!==undefined&&state.hdData!==null){
+    state.connHelp=state.hdData;
+  }else{
+    try{
+      const hr=await hdApi('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/help-desk?tenant='+encodeURIComponent(slug));
+      if(state.tenant===slug) state.connHelp=hr.status===200?hr.body:null;
+    }catch(e){ /* connHelp stays undefined: the entry says it could not check */ }
+  }
+  if(state.engineFor===undefined){
+    try{ await refreshEngine(); }catch(e){ /* the probe settles engineFor itself */ }
+  }
+  state.connDone=true;
+  if(state.screen==='pprofile'&&state.tenant===slug) render();
+}
+/* The sync stamp in the words the neighboring surfaces use:
+   a short date and time, or the raw value when it will not
+   parse, never an invented one. */
+function connWhen(iso){
+  if(!iso) return '';
+  const d=new Date(iso);
+  if(Number.isNaN(d.getTime())) return String(iso);
+  return d.toLocaleDateString(undefined,{month:'short', day:'numeric'})+' at '+d.toLocaleTimeString(undefined,{hour:'numeric', minute:'2-digit'});
+}
+/* The four entries, computed from the loaded facts. Each
+   entry: { key, name, desc, state, status, action, degraded }
+   with state one of connected | available | unavailable; the
+   renderer sorts Connected, Available, Unavailable and keeps
+   this canonical order inside a state. action is '' unless
+   the entry has a real control. */
+function connEntries(){
+  const entries=[];
+  const type=tenantEntry(state.tenant)?.type;
+  const sync=state.connSync;
+  const boardDesc=type==='partner'
+    ?'Your Partner Data record and lane sources in Notion, synced into this HQ by HaydenWorks.'
+    :'Your lead board in Notion, synced into this HQ by HaydenWorks.';
+  if(sync===undefined){
+    entries.push({key:'board', name:'Board connection', desc:boardDesc, state:'unavailable',
+      status:'We could not check the board connection just now. Reopen this screen to try again.', action:''});
+  }else if(!sync){
+    entries.push({key:'board', name:'Board connection', desc:boardDesc, state:'unavailable',
+      status:'Not connected yet · HaydenWorks connects each HQ’s board; no sync has run for this HQ.', action:''});
+  }else if(sync.state==='succeeded'){
+    const counts=sync.upserted!=null?` · ${sync.upserted} records up to date`:'';
+    const errs=sync.errors?` · ${sync.errors} ${sync.errors===1?'record':'records'} could not be saved and will retry on the next run`:'';
+    entries.push({key:'board', name:'Board connection', desc:boardDesc, state:'connected',
+      status:`Connected · Last synced ${connWhen(sync.at)}${counts}${errs} · Syncs run hourly, run by HaydenWorks.`, action:''});
+  }else{
+    entries.push({key:'board', name:'Board connection', desc:boardDesc, state:'connected', degraded:true,
+      status:`Connected · The last sync${connWhen(sync.at)?' at '+connWhen(sync.at):''} did not finish. HaydenWorks runs the sync, and the next hourly run retries.`, action:''});
+  }
+  if(state.engineFor){
+    entries.push({key:'engine', name:'AI Engine', desc:'The AI Engine webapp for this HQ, where its engine legs run.', state:'connected',
+      status:'Connected · Your AI Engine is live on the engine webapp.',
+      action:`<a class="bigbtn" style="width:auto" href="https://engine.haydenworks.us" target="_blank" rel="noopener">Open AI Engine</a>`});
+  }else{
+    entries.push({key:'engine', name:'AI Engine', desc:'The AI Engine webapp for this HQ, where its engine legs run.', state:'unavailable',
+      status:'Not connected · HaydenWorks provisions AI Engines for an HQ; there is no self-serve setup.', action:''});
+  }
+  const help=state.connHelp;
+  if(help){
+    const bal=help.balanceCredits!=null?` · Your balance: ${help.balanceCredits} ${hdCreditWord(help.balanceCredits)}`:'';
+    entries.push({key:'helpdesk', name:'Help Desk', desc:'Live HaydenWorks help sessions, booked in this app against your credit balance.', state:'connected',
+      status:`Connected · Booking is open in this app${bal}.`,
+      action:`<button class="bigbtn" style="width:auto" data-conn-help="1">Open Help Desk</button>`});
+  }else if(help===null){
+    entries.push({key:'helpdesk', name:'Help Desk', desc:'Live HaydenWorks help sessions, booked in this app against your credit balance.', state:'unavailable',
+      status:'Not available right now · Help Desk booking could not be reached from this app.', action:''});
+  }else{
+    entries.push({key:'helpdesk', name:'Help Desk', desc:'Live HaydenWorks help sessions, booked in this app against your credit balance.', state:'unavailable',
+      status:'We could not check Help Desk booking just now. Reopen this screen to try again.', action:''});
+  }
+  const st=state.hwFeedState;
+  if(st&&st.feedEnabled!==false){
+    entries.push({key:'hwfeed', name:'HWFeed', desc:'The collective feed of finished HaydenWorks activity, in every HaydenWorks app.', state:'connected',
+      status:'On · Your finished work appears in the collective feed in every HaydenWorks app.',
+      action:`<button class="bigbtn" style="width:auto" data-hwfeed-toggle="1">On — turn off</button>`});
+  }else if(st){
+    entries.push({key:'hwfeed', name:'HWFeed', desc:'The collective feed of finished HaydenWorks activity, in every HaydenWorks app.', state:'available',
+      status:'Off · Turn it on to join the collective feed; the same switch lives in the HWFeed section above.',
+      action:`<button class="bigbtn" style="width:auto" data-hwfeed-toggle="1">Off — turn on</button>`});
+  }else{
+    entries.push({key:'hwfeed', name:'HWFeed', desc:'The collective feed of finished HaydenWorks activity, in every HaydenWorks app.', state:'unavailable',
+      status:'Not available right now · HWFeed could not be reached.', action:''});
+  }
+  const rank={connected:0, available:1, unavailable:2};
+  return entries.sort((a,b)=>rank[a.state]-rank[b.state]);
+}
+/* The Profile screen's Connections block: the settings stack's
+   catalog section, in the same rows idiom as its neighbors.
+   While its facts load it reads as loading, never as a state;
+   the entries render only when the loads have finished. */
+function connectionsSettingsHtml(){
+  if(state.demoMode) return '';
+  loadConnections();
+  const loading=!state.connDone||!state.hwSettingsDone;
+  const bodyHtml=loading?`<div class="empty">Loading your connections…</div>`
+    :`<div class="rows">${connEntries().map(e=>`<div class="row connrow${e.degraded?' degraded':''}" data-conn="${esc(e.key)}"><span>${esc(e.name)}<br><span style="color:var(--muted);font-size:15px">${esc(e.desc)}</span><br><span style="font-size:15px">${esc(e.status)}</span></span><span class="connside"><b class="connchip ${e.state==='connected'?'on':e.state==='available'?'avail':'off'}">${e.state==='connected'?'Connected':e.state==='available'?'Available':'Unavailable'}</b>${e.action||''}</span></div>`).join('')}</div>`;
+  return `<h2 class="sect">Connections</h2>
+  ${bodyHtml}`;
 }
 /* The Feed tab live dot's truth (Hayden, 2026-12-12): live
    means this surface's feed loaded successfully and its
@@ -6060,7 +6233,8 @@ function vPartnerProfile(){
     panel(`<h1 class="title">Profile</h1><div class="empty">Your record will appear here once it is connected.</div>
   ${hwfeedSettingsHtml()}
   ${orbViewSettingsHtml()}
-  ${effectsSettingsHtml()}`, corners('home'), true);
+  ${effectsSettingsHtml()}
+  ${connectionsSettingsHtml()}`, corners('home'), true);
     return;
   }
   const row=(label,val)=>val?`<div class="row"><span>${esc(label)}</span><b>${esc(val)}</b></div>`:'';
@@ -6074,7 +6248,8 @@ function vPartnerProfile(){
   <div class="rows">${rows}</div>
   ${hwfeedSettingsHtml()}
   ${orbViewSettingsHtml()}
-  ${effectsSettingsHtml()}`, corners('home'), true);
+  ${effectsSettingsHtml()}
+  ${connectionsSettingsHtml()}`, corners('home'), true);
 }
 /* Your Engine (spec §2.3): read-only leg status from the
    partner_engine_status read model — states from dated
@@ -7911,6 +8086,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.hdcancel){ hdCancelSession(b.dataset.hdcancel); return; }
   if(b.dataset.hdcancelkeep){ state.hdCancelArm=null; state.hdCancelLateFor=null; render(); return; }
   if(b.id==='conciergeHelpDesk'){ closeAllPopups(); state.ticketId=null; state.loginErr=''; go('help'); loadPastRequests(); loadHelpDesk(); return; }
+  if(b.dataset.connHelp){ state.ticketId=null; state.loginErr=''; loadConfig().catch(()=>{}); go('help'); loadPastRequests(); loadHelpDesk(); return; }
   if(b.dataset.view){state.oppView=b.dataset.view; state.lastOppView=b.dataset.view; return go('list')}
   if(b.dataset.feed){openFeed(b.dataset.feed); return}
   if(b.dataset.list){state.oppView=b.dataset.list; return go('list')}
