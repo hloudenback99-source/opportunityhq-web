@@ -726,6 +726,18 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
 .orbhover .oh-t{font-weight:700; font-size:13px}
 .orbhover .oh-s{color:var(--muted); font-size:12px; margin-top:2px}
 .orbhover.touch{pointer-events:auto; cursor:pointer}
+/* The band label popup (BANDLABEL, Standard 13; Hayden,
+   2026-12-15): the small pill that names the band under a
+   resting pointer (see bandLabelArm in the script). It rides
+   the hover card's layer and tokens, and it is a label, not
+   a surface: pointer-events none, so the tap or click that
+   follows a hold lands on the field exactly as it would have
+   anyway. Reduced motion does not exempt it (Hayden's
+   ruling): the popup still appears; only its fade-in is
+   stilled. */
+.bandlabel{position:fixed; z-index:60; pointer-events:none; background:rgba(18,28,46,.97); border:1px solid var(--line); border-radius:999px; padding:5px 11px; box-shadow:0 12px 32px rgba(0,0,0,.5); font-size:13px; font-weight:700; letter-spacing:.4px; white-space:nowrap; animation:bandlabelin .18s ease-out both}
+@keyframes bandlabelin{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion: reduce){ .bandlabel{animation:none} }
 /* The selection hover card (HWOrb 1.6.0, Hayden, 2026-12-12):
    the minimized replacement for the modal selection HUD. It
    anchors above the tapped dot and follows it frame by frame
@@ -869,7 +881,11 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
 }
 .orbstream.open{transform:translateX(0); visibility:visible; transition:transform var(--dur-expand) var(--ease-expand)}
 .orbstream-head{display:flex; align-items:center; gap:8px; padding:12px 12px 10px; border-bottom:1px solid var(--line)}
-.orbstream-head .strong{margin-right:auto; font-size:16px}
+/* BANDLABEL drawer header fix (2026-12-15): the title flexes
+   and ellipsizes instead of overflowing its row, so on a
+   narrow sheet the family select and the close button never
+   push it off the header or get pushed by it. */
+.orbstream-head .strong{margin-right:auto; font-size:16px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .orbstream-x{display:inline-block; margin:0; padding:6px 10px; font-size:15px; text-decoration:none}
 .orbstream-body{flex:1 1 auto; min-height:0; overflow-y:auto; padding:12px}
 .orbstream-body .card{margin-bottom:12px}
@@ -936,6 +952,15 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
    is open (body.orb-overlay-open, kept by syncOrbOverlayClass),
    the header stack steps aside entirely. */
 body.orb-overlay-open .homeorb-top{display:none}
+/* BANDLABEL drawer header fix (MOBILEWALK1 finding, 2026-12-15):
+   the Orb Intro "?" pill docks at the dashboard's top-left
+   (z-index 8, above the stream drawer's 7) exactly where an
+   open drawer's header title begins, so the pill painted over
+   the title's first characters and the header read clipped
+   ("…opportunities"). The pill is a field control; while any
+   orb overlay is open it steps aside with the header stack,
+   on every width, and the drawer header owns its full row. */
+body.orb-overlay-open .orbdash>.orbintro{display:none}
 /* Only the cluster's real controls take pointer events (defect
    fix, Hayden, 2026-12-13): the cluster is a SIBLING of the
    field layer (.orbdash, z-index 2), so its z-index 6 lifts its
@@ -1240,6 +1265,7 @@ html[data-theme="light"] .orbcanvas{background:#eef3f8}
 html[data-theme="light"] .orbdash{background:#eef3f8}
 html[data-theme="light"] .orbhover,
 html[data-theme="light"] .orbcard{background:rgba(255,255,255,.97); box-shadow:0 12px 32px rgba(23,43,66,.25)}
+html[data-theme="light"] .bandlabel{background:rgba(255,255,255,.97); box-shadow:0 12px 32px rgba(23,43,66,.25)}
 html[data-theme="light"] .orbintro{background:rgba(255,255,255,.9)}
 html[data-theme="light"] .orbdash-top select.field,
 html[data-theme="light"] .orbstream{background:rgba(248,250,253,.97)}
@@ -10907,6 +10933,27 @@ async function runMark(nextState){
    stats() reports it. At zero (the default) the geometry is
    exactly the 1.9.0 geometry.
 
+   The empty-space band probe (library 1.11.0, BANDLABEL,
+   Standard 13): bandAt(x, y) answers which band's ring holds
+   a screen point when no dot does. The dot hit test runs
+   first and wins outright, so a point on a dot is the dot's
+   and the probe stands down (the host's hover behaviour over
+   dots is untouched). Otherwise the point's distance from
+   the centre, in field-radius units through the standing
+   viewport transform, is matched against the ACTIVE
+   dimension's band edges, so the answer follows the lens: on
+   a banded surface it names the band of the dimension in
+   force, and on a surface with no dimensions configured it
+   names the status band. The answer is { key, label, index }
+   read from the same band set bandCounts() reads, so a
+   host's label can never disagree with the ring self-labels
+   or a chip rail built on the counts. Inside the innermost
+   band's inner edge (the core's ground), past the outer
+   edge, in the expanded mode, and on a field that has never
+   sized, the answer is null. The probe is a pure query: it
+   holds no state, arms no timer, and paints nothing; a host
+   that never calls it gets the 1.10.0 field byte for byte.
+
    Loading: a plain script tag sets window.HWOrb; in Node the
    same guard fills module.exports under CommonJS, and the repo's
    suites (ESM packages) evaluate the file in a vm context and
@@ -12284,6 +12331,26 @@ async function runMark(nextState){
       }
       return best;
     }
+    /* The empty-space band probe (1.11.0, BANDLABEL): see the
+       factory header. Screen px in (the same frame eventPoint
+       produces), the active dimension's band identity out, or
+       null when a dot holds the point, when the point is off
+       the rings, or when there is no field to ask. */
+    function bandAt(pos) {
+      if (destroyed || mode !== 'field') return null;
+      if (!cssW || !cssH || !pos) return null;
+      if (dotAt(pos)) return null;
+      var fp = screenToField(pos);
+      var c = center();
+      var dx = fp.x - c.x, dy = fp.y - c.y;
+      var r = Math.sqrt(dx * dx + dy * dy) / fieldRadius();
+      for (var i = 0; i < bands.length; i++) {
+        if (r >= bands[i].lo && r <= bands[i].hi) {
+          return { key: bands[i].key, label: bands[i].label, index: i };
+        }
+      }
+      return null;
+    }
     function snapHome(d) {
       if (d.grabPos) { d.snapFrom = { x: d.grabPos.x, y: d.grabPos.y }; d.snapT = reduced ? 1 : 0; }
     }
@@ -13507,6 +13574,9 @@ async function runMark(nextState){
       setSpotlight: setSpotlight,
       spotlight: spotlight,
       bandCounts: bandCounts,
+      /* BANDLABEL (1.11.0): the empty-space band probe; see
+         the factory header and bandAt itself. */
+      bandAt: bandAt,
       resize: resize,
       setPaused: setPaused,
       setEffects: setEffects,
@@ -14100,7 +14170,7 @@ async function runMark(nextState){
     };
   }
 
-  return { create: create, createCompleteness: createCompleteness, DEFAULTS: DEFAULTS, THEMES: THEMES, VERSION: '1.10.0' };
+  return { create: create, createCompleteness: createCompleteness, DEFAULTS: DEFAULTS, THEMES: THEMES, VERSION: '1.11.0' };
 });
 /* ==== END HW ORB LIBRARY ==== */
 /* ==== HW FEED LIBRARY (inlined verbatim from production/shared/hw-feed.js by production/shared/inline-feed.mjs; do not edit between the markers — edit the canonical file and re-run the tool) ==== */
@@ -15179,6 +15249,7 @@ let orbTimer=null, orbInst=null, orbCanvasEl=null, orbPayload=null, orbSurfaceKi
    the Opportunities lead browser) and everywhere else do not. */
 const ORB_CLUSTER_SCREENS=new Set(['lists','listdetail','listrun','help','search','notifs']);
 function destroyOrb(){
+  clearBandLabelProbe();
   if(orbInst){ try{ orbInst.destroy(); }catch(_){ } orbInst=null; }
   orbCanvasEl=null;
   orbSurfaceKind=null;
@@ -15329,6 +15400,12 @@ function mountOrb(){
     });
     orbCanvasEl=cv;
     orbSurfaceKind=orbSurface();
+    /* BANDLABEL (2026-12-15): the band label probe rides the
+       same canvas the library listens on; the wiring is
+       per-element and idempotent, so a remount on a fresh
+       canvas arms it and a remount on the same one does not
+       double it. */
+    wireBandLabel(cv);
   }catch(e){
     orbInst=null; orbCanvasEl=null; state.orbFailed=true;
     const stage=$('orbStage');
@@ -15935,6 +16012,110 @@ function showOrbHover(id, x, y, touch){
 function hideOrbHover(){
   state.orbHoverId=null; state.orbHoverTouch=false;
   const root=$('orbHoverRoot'); if(root) root.innerHTML='';
+}
+/* ---- BANDLABEL: the band label popup on hold or hover in
+   empty space (Standard 13; Hayden, 2026-12-15; HWOrb
+   1.11.0) ----
+   A pointer that rests in a band's empty ring space for a
+   full second, hovering with the mouse or holding a touch
+   or a press, names the band it rests in: a small popup at
+   the cursor carrying the band's label, the same words the
+   Show rail and the ring self-labels use, because the
+   library's bandAt reads the same band set in the dimension
+   in force. The popup is temporary: it clears when the
+   pointer leaves the band, lifts, drags, or scrolls the
+   wheel, and it never intercepts the tap or click that
+   follows (its CSS is pointer-events none). A dot under the
+   pointer answers null from bandAt, so resting over a dot
+   keeps the dot's own hover behaviour and never grows a
+   band label.
+   The dwell lives here, on the shell's timers, not in the
+   library: the popup is a DOM surface, and the shell owns
+   surfaces; the library contributes only the geometry
+   answer, bandAt, a pure query with no clock in it. That
+   split is also what makes both halves honestly testable:
+   the probe against the library's public API, the dwell
+   against these functions with a stubbed clock. The anchor
+   carries a few px of slop so ordinary hand jitter never
+   restarts the second. Reduced motion does not exempt the
+   popup (Hayden's ruling): it appears the same; only its
+   fade-in is stilled, in the CSS above. */
+const BAND_LABEL_DWELL_MS=1000;
+const BAND_LABEL_SLOP_PX=6;
+let bandLabelProbe=null;
+let bandLabelShownKey=null;
+function bandLabelPoint(e){
+  const cv=$('orbCanvas');
+  if(!cv||typeof cv.getBoundingClientRect!=='function') return null;
+  const r=cv.getBoundingClientRect();
+  return {x:(+e.clientX||0)-r.left, y:(+e.clientY||0)-r.top, cx:+e.clientX||0, cy:+e.clientY||0};
+}
+function hideBandLabel(){
+  bandLabelShownKey=null;
+  const el=$('orbBandLabel');
+  if(el) el.remove();
+}
+function clearBandLabelProbe(){
+  if(bandLabelProbe&&bandLabelProbe.timer) clearTimeout(bandLabelProbe.timer);
+  bandLabelProbe=null;
+  hideBandLabel();
+}
+function showBandLabel(band, pt){
+  hideBandLabel();
+  const el=document.createElement('div');
+  el.id='orbBandLabel';
+  el.className='bandlabel';
+  el.setAttribute('aria-hidden','true');
+  el.textContent=band.label||'';
+  el.style.left=Math.round(pt.cx+14)+'px';
+  el.style.top=Math.round(pt.cy+14)+'px';
+  document.body.appendChild(el);
+  bandLabelShownKey=band.key;
+}
+function bandLabelFire(){
+  if(!bandLabelProbe) return;
+  const pt=bandLabelProbe;
+  bandLabelProbe.timer=null;
+  if(!orbInst||typeof orbInst.bandAt!=='function') return;
+  const band=orbInst.bandAt(pt.x, pt.y);
+  if(band) showBandLabel(band, pt);
+}
+function bandLabelArm(pt){
+  if(bandLabelShownKey!==null&&orbInst&&typeof orbInst.bandAt==='function'){
+    const b=orbInst.bandAt(pt.x, pt.y);
+    if(b&&b.key===bandLabelShownKey){
+      const el=$('orbBandLabel');
+      if(el){ el.style.left=Math.round(pt.cx+14)+'px'; el.style.top=Math.round(pt.cy+14)+'px'; }
+      return;
+    }
+    hideBandLabel();
+  }
+  if(bandLabelProbe&&bandLabelProbe.timer
+    &&Math.abs(pt.x-bandLabelProbe.x)<=BAND_LABEL_SLOP_PX
+    &&Math.abs(pt.y-bandLabelProbe.y)<=BAND_LABEL_SLOP_PX) return;
+  if(bandLabelProbe&&bandLabelProbe.timer) clearTimeout(bandLabelProbe.timer);
+  bandLabelProbe={x:pt.x, y:pt.y, cx:pt.cx, cy:pt.cy, timer:setTimeout(bandLabelFire, BAND_LABEL_DWELL_MS)};
+}
+function bandLabelOnMove(e){
+  if(!orbInst) return;
+  if(e.buttons){ clearBandLabelProbe(); return; }
+  const pt=bandLabelPoint(e);
+  if(pt) bandLabelArm(pt);
+}
+function bandLabelOnDown(e){
+  if(!orbInst) return;
+  const pt=bandLabelPoint(e);
+  if(pt) bandLabelArm(pt);
+}
+function wireBandLabel(cv){
+  if(!cv||cv._bandLabelWired) return;
+  cv._bandLabelWired=true;
+  cv.addEventListener('pointermove', bandLabelOnMove);
+  cv.addEventListener('pointerdown', bandLabelOnDown);
+  cv.addEventListener('pointerup', clearBandLabelProbe);
+  cv.addEventListener('pointercancel', clearBandLabelProbe);
+  cv.addEventListener('pointerleave', clearBandLabelProbe);
+  cv.addEventListener('wheel', clearBandLabelProbe);
 }
 /* ---- Lead Profile completeness (HWOrb 1.4.0, Hayden, 2026-12-12) ----
    The catalog behind the profile's completeness orb: for each
