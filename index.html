@@ -380,6 +380,64 @@ button.row:hover{border-color:rgba(31,226,255,.55)}
   font-size:15px; font-weight:720;
   box-shadow:0 14px 34px rgba(0,0,0,.45);
 }
+/* Concierge chat (CONCIERGECHAT, Hayden, 2026-12-15): the Help
+   float opens a chat box where it sits, anchored above the float
+   in the App Status panel's card idiom: a capped frame, the
+   thread scrolling inside it, the header and the composer
+   pinned outside the scroll so the collapse control is
+   reachable at every scroll depth (Standard 6). */
+.concierge-chat{
+  position:fixed; right:16px; bottom:128px; z-index:40;
+  width:min(360px,calc(100vw - 32px));
+  max-height:calc(100dvh - 148px);
+  display:flex; flex-direction:column;
+  background:rgb(18,28,46); border:1px solid var(--line); border-radius:22px;
+  box-shadow:0 30px 80px rgba(0,0,0,.55);
+  animation:rise var(--dur-expand) var(--ease-expand) both;
+  overflow:hidden;
+}
+.concierge-chat-head{
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  padding:14px 16px 10px; font-size:16px; font-weight:720; text-align:left;
+}
+.concierge-chat-x{
+  flex:none; width:32px; height:32px; border-radius:50%;
+  background:rgba(127,179,200,.14); border:1px solid var(--line); color:var(--ink);
+  font-size:14px; line-height:1; cursor:pointer;
+}
+.concierge-thread{
+  overflow-y:auto; padding:2px 14px 10px;
+  display:flex; flex-direction:column; gap:8px;
+}
+.chatmsg{
+  max-width:85%; padding:9px 12px; border-radius:16px;
+  font-size:15px; line-height:1.4; overflow-wrap:anywhere; text-align:left;
+}
+.chatmsg.assistant{align-self:flex-start; background:rgba(127,179,200,.15); color:var(--ink)}
+.chatmsg.user{align-self:flex-end; background:linear-gradient(180deg,#25c8e8,#17a8c8); color:#04121a; font-weight:600}
+.concierge-human{padding:0 16px 10px; font-size:14px; color:var(--muted); text-align:left}
+.concierge-human-link{
+  background:none; border:none; padding:0; color:var(--cyan);
+  font:inherit; font-weight:700; cursor:pointer; text-decoration:underline; text-underline-offset:3px;
+}
+.concierge-composer{
+  display:flex; gap:8px; align-items:center;
+  padding:10px 12px 12px; border-top:1px solid var(--line);
+}
+.concierge-chat-input{
+  flex:1; min-width:0; padding:10px 12px;
+  background:#0c1626; border:1px solid var(--line); border-radius:999px;
+  color:var(--ink); font-size:15px;
+}
+.concierge-chat-input::placeholder{color:#7186a0}
+.concierge-chat-send{
+  flex:none; padding:10px 16px; border-radius:999px; border:1px solid rgba(215,179,106,.55);
+  background:linear-gradient(180deg,#25c8e8,#17a8c8); color:#04121a;
+  font-size:14px; font-weight:720; cursor:pointer;
+}
+@media (prefers-reduced-motion: reduce){
+  .concierge-chat{animation:none}
+}
 /* App Status + Report cluster (Hayden, 2026-12-08): a small
    fixed cluster at the bottom right of EVERY screen, the login
    screen included: the App Status button (colored dot + label)
@@ -1310,7 +1368,9 @@ html[data-theme="light"] .appbtn,
 html[data-theme="light"] .demobtn,
 html[data-theme="light"] .bell-float, html[data-theme="light"] .profile-float{background:rgba(255,255,255,.94)}
 html[data-theme="light"] .apppanel,
+html[data-theme="light"] .concierge-chat,
 html[data-theme="light"] .undopanel{background:rgb(255,255,255); box-shadow:0 30px 80px rgba(23,43,66,.28)}
+html[data-theme="light"] .concierge-chat-input{background:#eef3f8}
 html[data-theme="light"] .appbtn,
 html[data-theme="light"] .bell-float,
 html[data-theme="light"] .orbintro,
@@ -1361,6 +1421,7 @@ html[data-theme="light"] .pstateline{border-color:rgba(31,120,168,.4)}
      label-hiding rule is gone because the label IS the word. */
   .concierge-float{font-size:14px}
   .concierge-float{bottom:68px}
+  .concierge-chat{bottom:112px}
   .appbtn{padding:8px 13px}
   .appbtn.icononly{padding:9px}
   .feed-back-float{padding:10px 16px; font-size:15px}
@@ -1534,6 +1595,12 @@ const state={
      themselves persist in mission_state.tracked (the server
      shape); these two never leave the session. */
   trackerCollapsed:false, trackerCelebrateAt:0,
+  /* Concierge chat (CONCIERGECHAT, 2026-12-15): the chat box's
+     open state, its session thread, and its in-flight flag, all
+     runtime only. The thread survives collapse and reopen inside
+     the session; a logout or a demo entry or exit clears it, so
+     one person's inquiries never surface in another session. */
+  chatOpen:false, chatThread:[], chatBusy:false,
   bellAch:null, bellAchLoaded:false, achView:'sphere', sphereSel:null,
   floorItems:null, floorTenant:'all', floorFamily:'all', floorErr:'', floorStreamOpen:false,
   /* FLOORBANDS (Standard 13, 2026-12-15): the Floor lens
@@ -1905,6 +1972,10 @@ function go(screen,fromPop){
      to the screen that opened it, so a screen change closes it
      and it can never float over the new screen. */
   if(screen!==prev) state.appStatusOpen=false;
+  /* Same rule for the Concierge chat (CONCIERGECHAT,
+     2026-12-15): a screen change folds it back to the button;
+     its thread survives in state for the next open. */
+  if(screen!==prev) state.chatOpen=false;
   /* The picker search is a one-visit tool: entering Choose from
      another screen always starts with an empty query, even when
      the route back bypasses showChoose (for example, the panel
@@ -2197,14 +2268,96 @@ function cornersFeed(){ return ''; }
    there); nothing about the door changes the Help Desk screen
    itself. The button carries the MissionHQ help-desk target:
    the step's door moved here from the retired menu buttons. */
+/* Concierge chat (CONCIERGECHAT, Hayden, 2026-12-15): the float
+   opens a chat box where it sits instead of navigating. The box
+   is the HW Concierge Assistant: it greets, the visitor types,
+   the message files as a REAL ticket through the one ticket
+   path (submitTicket, the same submission the Help Desk
+   screen's intake form uses), and the assistant answers that
+   the inquiry was received. Under the first answer, a "Need a
+   human?" line links to the Help Desk screen through
+   enterHelpDesk, the one door, which is unchanged. The box is
+   collapsible (the float again, its own collapse control,
+   Escape, an outside click, or a screen change all fold it back
+   to the button) and its thread lives in session state, so it
+   survives collapse and reopen. In the demo the box opens too,
+   but a send files nothing and the assistant's answer is the
+   demo contact notice. */
+const CONCIERGE_CHAT_GREETING='How can we help you today?';
+const CONCIERGE_CHAT_REPLY='We have received your inquiry. Please allow up to 45 minutes for us to get back with you.';
+const CONCIERGE_CHAT_FAILURE='We could not send that. Please try again.';
 function renderConcierge(show){
   const root=$('conciergeRoot'); if(!root) return;
-  root.innerHTML=show?`<button class="concierge-float" id="conciergeBtn" data-mission-target="help-desk" aria-label="Help Desk">Help</button>`:'';
+  root.innerHTML=show?`${state.chatOpen?conciergeChatHtml():''}<button class="concierge-float" id="conciergeBtn" data-mission-target="help-desk" aria-label="Help Desk" aria-expanded="${state.chatOpen}">Help</button>`:'';
 }
-/* The one route into the Help Desk, shared by the Help float
-   and the Profile > Connections door: the demo answers with its
-   own help surface (the Help screen in demo mode), a signed-in
-   session loads its requests and desk state on the way in. */
+function conciergeChatHtml(){
+  const msgs=state.chatThread;
+  const bubbles=msgs.map(m=>`<div class="chatmsg ${m.who}">${esc(m.text)}</div>`).join('');
+  const human=msgs.some(m=>m.kind&&m.kind!=='greeting')
+    ?`<div class="concierge-human">Need a human? <button type="button" class="concierge-human-link" id="conciergeHuman">Go to the Help Desk</button></div>`:'';
+  return `<div class="concierge-chat" role="dialog" aria-label="HW Concierge Assistant">
+  <div class="concierge-chat-head"><span>HW Concierge Assistant</span><button type="button" class="concierge-chat-x" id="conciergeChatX" aria-label="Close chat">▾</button></div>
+  <div class="concierge-thread" id="conciergeThread">${bubbles}</div>
+  ${human}
+  <form class="concierge-composer" id="conciergeChatForm">
+    <input class="concierge-chat-input" id="conciergeChatText" type="text" placeholder="Type your message" aria-label="Type your message" autocomplete="off">
+    <button class="concierge-chat-send" type="button" id="conciergeChatSend">Send</button>
+  </form>
+</div>`;
+}
+function scrollConciergeChat(){
+  const t=$('conciergeThread'); if(t) t.scrollTop=t.scrollHeight;
+}
+/* The float's tap: open the chat box, or fold it back to the
+   button. The first open seeds the greeting; the thread then
+   lives in state, so a reopen shows the conversation as it was
+   left. */
+function toggleConciergeChat(){
+  state.chatOpen=!state.chatOpen;
+  if(state.chatOpen&&!state.chatThread.length) state.chatThread.push({who:'assistant', kind:'greeting', text:CONCIERGE_CHAT_GREETING});
+  renderConcierge(true);
+  if(state.chatOpen){ scrollConciergeChat(); $('conciergeChatText')?.focus(); }
+}
+function closeConciergeChat(){
+  if(!state.chatOpen) return;
+  state.chatOpen=false;
+  renderConcierge(true);
+}
+/* The chat's send: the visitor's message joins the thread at
+   once, then files as a ticket through the one path, and the
+   assistant's answer joins the thread when the filing settles:
+   the received answer on success, an honest failure line when
+   the ticket call fails (never the success copy). Each send
+   files its own ticket. In the demo nothing is filed and the
+   answer is the demo contact notice. */
+async function sendConciergeChat(){
+  if(state.chatBusy) return;
+  const field=$('conciergeChatText');
+  const text=(field?.value||'').trim();
+  if(!text){ field?.focus(); return; }
+  state.chatThread.push({who:'user', text});
+  if(field) field.value='';
+  renderConcierge(true); scrollConciergeChat();
+  if(state.demoMode){
+    state.chatThread.push({who:'assistant', kind:'notice', text:DEMO_CONTACT_NOTICE});
+    renderConcierge(true); scrollConciergeChat(); $('conciergeChatText')?.focus();
+    return;
+  }
+  state.chatBusy=true;
+  try{
+    await submitTicket(text);
+    state.chatThread.push({who:'assistant', kind:'reply', text:CONCIERGE_CHAT_REPLY});
+  }catch(e){
+    state.chatThread.push({who:'assistant', kind:'failure', text:CONCIERGE_CHAT_FAILURE});
+  }
+  state.chatBusy=false;
+  if(state.chatOpen){ renderConcierge(true); scrollConciergeChat(); $('conciergeChatText')?.focus(); }
+}
+/* The one route into the Help Desk, shared by the Concierge
+   chat's "Need a human?" link and the Profile > Connections
+   door: the demo answers with its own help surface (the Help
+   screen in demo mode), a signed-in session loads its requests
+   and desk state on the way in. */
 function enterHelpDesk(){
   closeAllPopups();
   state.ticketId=null; state.loginErr='';
@@ -11046,9 +11199,12 @@ async function attemptSetPassword(){
   }
 }
 /* The ONE ticket submit path, called by the Help Desk screen's
-   request form (the one intake; it lived in the Concierge popup
-   until MOBILEFIX moved it onto the screen, 2026-12-15). Throws
-   on API failure; the caller owns its error display. */
+   request form (the intake that lived in the Concierge popup
+   until MOBILEFIX moved it onto the screen, 2026-12-15) and by
+   the Concierge chat's send (CONCIERGECHAT, 2026-12-15: the
+   chat message becomes the ticket body, the category takes the
+   form's own default, 'other'). Throws on API failure; the
+   caller owns its error display. */
 async function submitTicket(description){
   const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/tickets',{method:'POST', body:JSON.stringify({tenant:state.tenant, category:'other', description})});
   state.ticketId=r.ticket?.id||null;
@@ -11127,6 +11283,7 @@ async function attemptLogout(){
   state.lists=null; state.listsTenant=null; state.editListId=null; state.confirmDeleteListId=null;
   state.runList=null; state.runItems=[]; state.notifItems=null; state.notifUnread=0; state.hubPage='profile'; state.picker=null; state.contactSplit=null;
   state.hdData=null; state.hdTenant=null; state.hdFlow=null; state.hdErr=''; state.hdNotice=''; state.hdCancelArm=null; state.hdCancelLateFor=null;
+  state.chatOpen=false; state.chatThread=[]; state.chatBusy=false;
   state.orbView='orb'; state.orbViewFor=null; state.feedOk=false; state.feedAt=0;
   applyEffectsIntensity(0.5); /* a signed-out surface never keeps the last user's slider */
   closeContact();
@@ -11138,6 +11295,7 @@ document.addEventListener('submit',e=>{
   if(e.target.id==='forgotForm'){ e.preventDefault(); attemptForgot(); }
   if(e.target.id==='setPasswordForm'){ e.preventDefault(); attemptSetPassword(); }
   if(e.target.id==='conciergeForm'){ e.preventDefault(); sendConcierge(); }
+  if(e.target.id==='conciergeChatForm'){ e.preventDefault(); sendConciergeChat(); }
   if(e.target.id==='bugForm'){ e.preventDefault(); sendBugReport(); }
   if(e.target.id==='orbIntroForm'){ e.preventDefault(); sendOrbIntroFeedback(); }
 });
@@ -11150,6 +11308,9 @@ document.addEventListener('click',e=>{
   /* The App Status panel closes on any click outside the cluster
      (its backdrop equivalent), exactly like the undo panel. */
   if(state.appStatusOpen&&!e.target.closest('#appStatusRoot')) closeAppStatus();
+  /* The Concierge chat folds on any click outside its own root,
+     exactly like the App Status panel. */
+  if(state.chatOpen&&!e.target.closest('#conciergeRoot')) closeConciergeChat();
   /* The Contact popup's act-now anchors (CONTACTDIALOG,
      2026-12-15): the anchor's own href fires tel: / mailto: as
      a browser external activation; this hook only adds the
@@ -11193,7 +11354,10 @@ document.addEventListener('click',e=>{
   if(b.id==='createBtn'){attemptCreate(); return}
   if(b.id==='forgotBtn'){attemptForgot(); return}
   if(b.id==='setPasswordBtn'){attemptSetPassword(); return}
-  if(b.id==='conciergeBtn'){enterHelpDesk(); return}
+  if(b.id==='conciergeBtn'){toggleConciergeChat(); return}
+  if(b.id==='conciergeChatX'){closeConciergeChat(); return}
+  if(b.id==='conciergeChatSend'){sendConciergeChat(); return}
+  if(b.id==='conciergeHuman'){enterHelpDesk(); return}
   if(b.id==='conciergeSend'){sendConcierge(); return}
   if(b.id==='appStatusBtn'){toggleAppStatus(); return}
   if(b.id==='appStatusX'){closeAppStatus(); return}
@@ -18671,6 +18835,9 @@ function enterDemo(){
     ? {user:state.user, tenants:state.tenants, tenant:state.tenant, orbView:state.orbView}
     : null;
   state.demoMode=true;
+  /* The demo starts its own chat thread: a signed-in thread
+     never carries into the demo, and vice versa. */
+  state.chatOpen=false; state.chatThread=[]; state.chatBusy=false;
   state.tenant=DEMO_SLUG;
   state.user=null;
   state.tenants=[{tenant:DEMO_SLUG, name:DEMO_NAME, type:'opportunity'}];
@@ -18724,6 +18891,7 @@ function clearDemoState(){
   state.notifItems=null; state.notifUnread=0; state.notifFetchedUnread=null; state.confirmReportId=null;
   state.hubPage='profile';
   state.undoActions=null; state.undoOpen=false;
+  state.chatOpen=false; state.chatThread=[]; state.chatBusy=false;
   closeAllPopups();
   if(ret&&ACCESS_TOKEN){
     state.user=ret.user; state.tenants=ret.tenants; state.tenant=null; state.orbView=ret.orbView;
@@ -18847,6 +19015,7 @@ document.addEventListener('keydown',e=>{
   }
   if(e.key==='Escape'&&state.undoOpen){closeUndoPanel(); return}
   if(e.key==='Escape'&&state.appStatusOpen){closeAppStatus(); return}
+  if(e.key==='Escape'&&state.chatOpen){closeConciergeChat(); return}
   if(e.key==='Escape'&&(state.orbCardId||state.orbKbdId)){clearOrbSelection(); return}
   if(e.key==='Escape'&&$('popupRoot').innerHTML){closePopup(); return}
   /* Orb keyboard navigation (GUI P4, A6): on the orb surfaces,
