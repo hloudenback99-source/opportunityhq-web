@@ -102,7 +102,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
    the amber tint only supports the words, never replaces them. */
 .freshline{font-size:14px; color:var(--muted); margin:2px 0 10px; text-align:left}
 .freshline.stale{color:#e8b34b; font-weight:650}
-.orbdash-cap .freshline{margin:0 0 4px}
+.floorstrip-cap .freshline{margin:0 0 4px}
 /* Loading skeletons (GUI P1, 2026-12-13; RES-0001 A4): layout
    shaped placeholders that reserve the screen's shape while
    its data loads, replacing the bare "Loading." text on the
@@ -845,8 +845,10 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
    anchors above the tapped dot and follows it frame by frame
    (positioned from the library's selectedPosition feed), so it
    carries none of the popup frame: no backdrop, no scroll cap,
-   no close control. Content is the dot, the title, the state
-   pill, and the one Open Lead Profile button. */
+   no close control. Content is exactly the item's name,
+   one label, one status, and the one View more button
+   (TEMPLATE14 trim, 2026-12-15; orbCardLabelStatus names
+   the label and status per record kind). */
 .orbcard{position:fixed; z-index:61; background:rgba(18,28,46,.97); border:1px solid var(--line); border-radius:12px; padding:10px 12px; box-shadow:0 12px 32px rgba(0,0,0,.5); width:230px}
 .orbcard .bigbtn{margin-top:10px; padding:9px 12px; font-size:14px}
 /* MOBILEFIX (Hayden, 2026-12-15): the scrim behind the summary
@@ -945,10 +947,12 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
    tenant select, at any width. Before this pass the bar
    shared the widget's row at left:60 and the expanded pill
    covered both. */
-.orbdash-top{position:absolute; top:54px; left:12px; right:12px; z-index:6; display:flex; align-items:center; gap:8px; pointer-events:none}
-.orbdash-top>*{pointer-events:auto}
-.orbdash-title{margin:0 auto 0 4px; font-size:19px; font-weight:760; letter-spacing:-.3px; text-shadow:0 1px 10px rgba(0,0,0,.9), 0 0 3px rgba(0,0,0,.65)}
-.orbdash-top select.field{background:rgba(12,22,38,.88)}
+/* The Floor Feed's old top bar (.orbdash-top: the title and
+   the tenant select riding the field's top edge) retired
+   with TEMPLATE14 (2026-12-15): the floor name and the
+   tenant filter live in the floor control strip at the
+   foot now (.floorstrip, below), and the header edge of the
+   Floor carries only the Orb Intro widget. */
 /* The stream tab: a slim tab docked on the field's left edge.
    The stream itself is an overlay panel sliding in from the
    left over the live field; the canvas box never changes size,
@@ -997,8 +1001,10 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
    queue tab mirrors the stream tab on the right edge and
    its panel mirrors the stream panel, sliding in from the
    right over the field (the canvas box never changes). */
-.orbdash-bands{position:absolute; top:104px; left:12px; right:12px; z-index:6; display:flex; flex-direction:column; gap:6px; pointer-events:none}
-.orbdash-bands>*{pointer-events:auto}
+/* The band bar's old header seat (.orbdash-bands, directly
+   under the Floor header bar) retired with TEMPLATE14
+   (2026-12-15): the bar rides in the floor control strip
+   (.floorstrip-bands inside .floorstrip, below). */
 .floorbandrow{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
 .floorbandlab{flex:none; width:52px; font-size:12px; font-weight:750; letter-spacing:.6px; text-transform:uppercase; color:var(--ink); text-shadow:0 1px 8px rgba(0,0,0,.9), 0 0 3px rgba(0,0,0,.65)}
 .floorseg{flex:none; background:rgba(12,22,38,.88)}
@@ -1034,11 +1040,107 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
 @media (prefers-reduced-motion: reduce){
   .orbqueue{transition:none}
 }
-.orbdash-cap{
-  position:absolute; left:50%; bottom:12px; transform:translateX(-50%); z-index:5;
-  width:min(560px,calc(100% - 190px)); text-align:center; pointer-events:none;
-  text-shadow:0 1px 8px rgba(0,0,0,.9), 0 0 3px rgba(0,0,0,.65);
+/* TEMPLATE14 (Standard 14, RES-0022; Hayden, 2026-12-15):
+   the floor control strip docks at the foot of every orb
+   floor (the Floor Feed, the HQ orb homes, the partner orb
+   homes, the demo): the floor's name and verdict line, the
+   Standard 13 controls (the Band by switcher and Show rail,
+   the partner lane switchers, Tyler's phase bar), and the
+   caption lines (freshness, the thinning note, the partner
+   legend) ride in it, on the edge opposite the header
+   operation row. It replaces the header band bar and the
+   foot caption (.orbdash-bands / .orbdash-cap, retired).
+   Geometry, pinned: centered on the bottom edge at
+   bottom:12px, width min(900px, calc(100% - 340px)): the
+   170px reserve on each side clears the corner stacks
+   (bottom-left: the Back pill ends near x=128, the HWFeed
+   pill above it near x=64; bottom-right: the app cluster's
+   left edge sits near 98px from the right, the Concierge
+   Help float near 80px), so the strip never overlaps a
+   generalized widget at desktop widths. On the phone tier
+   it keeps the old caption's lifted seat (bottom:118px) at
+   width calc(100% - 150px), clearing the same stacks (the
+   "?" pill ends near x=52, the Help float starts near 80px
+   from the right) and the left-edge tabs (see the phone
+   block). The strip box is click-transparent and only its
+   controls take events, the floor bar's standing
+   discipline; it rides inside the field layer at z-index 6,
+   under the field's own overlays (7). */
+.floorstrip{
+  position:absolute; left:50%; bottom:12px; transform:translateX(-50%); z-index:6;
+  width:min(900px,calc(100% - 340px));
+  display:flex; flex-direction:column; gap:6px;
+  background:rgba(10,17,30,.86); border:1px solid var(--line); border-radius:14px;
+  padding:10px 14px; pointer-events:none;
+  box-shadow:0 14px 34px rgba(0,0,0,.4);
 }
+.floorstrip>*{pointer-events:auto}
+.floorstrip-head{display:flex; align-items:center; gap:10px}
+.floorstrip-name{margin:0; margin-right:auto; font-size:17px; font-weight:760; letter-spacing:-.3px}
+.floorstrip select.field{background:rgba(12,22,38,.88)}
+.floorstrip .homeorb-verdict{margin:0; text-align:left; font-size:15px}
+.floorstrip-bands{display:flex; flex-direction:column; gap:6px}
+.floorstrip-cap{text-align:left; text-shadow:0 1px 8px rgba(0,0,0,.9), 0 0 3px rgba(0,0,0,.65)}
+.floorstrip #partnerBandBar{align-items:stretch; margin-top:0}
+.floorstrip #partnerBandBar .floorbandrow{justify-content:flex-start}
+.floorstrip .tylerlevel{margin:2px 0 0}
+.floorstrip .tylerback{justify-content:flex-start}
+/* TEMPLATE14: the left edge panel (app pages). The Pages
+   tab stacks above the field's own Stream/Feed tab on the
+   left edge; the panel slides in from the left over the
+   live field in the stream overlay's idiom (a DOM flip,
+   never a re-render; the canvas never resizes under it),
+   carrying one full button per page that leaves the floor.
+   Its body pads its foot by 150px, the panel screens'
+   standing clearance, so the last button clears the
+   bottom-left float stack. */
+.orbtab.pagetab{margin-top:-128px}
+.pagepanel{
+  position:absolute; left:0; top:0; bottom:0; z-index:7; width:min(320px,84%);
+  display:flex; flex-direction:column;
+  background:rgba(10,17,30,.97); border-right:1px solid var(--line);
+  transform:translateX(-105%); visibility:hidden;
+  transition:transform var(--dur-exit) var(--ease-exit), visibility 0s linear var(--dur-exit);
+}
+.pagepanel.open{transform:translateX(0); visibility:visible; transition:transform var(--dur-expand) var(--ease-expand)}
+.pagepanel-body{flex:1 1 auto; min-height:0; overflow-y:auto; padding:14px 12px 150px; display:flex; flex-direction:column; gap:10px}
+@media (prefers-reduced-motion: reduce){
+  .pagepanel{transition:none}
+}
+/* TEMPLATE14: the Lead Profile as the right info panel.
+   The profile popups (popup keys lead-profile and
+   partner-detail) render through the standing popup
+   manager in a panel frame: the overlay docks its card to
+   the right edge, the floor stays visible under the scrim
+   to its left, the breakdown scrolls in .panel-scroll, and
+   the Actions section (.panel-actions: the action stack,
+   Back, and the toast) is pinned at the panel's foot. On
+   the phone tier the panel takes the full width (the panel
+   behaviour, not a popup; see the phone block). While a
+   profile panel is open (body.profile-panel-open, kept by
+   the popup manager), the generalized widgets that would
+   sit under it ride its outer (left) edge at desktop
+   widths and hide on the phone tier, where the panel
+   leaves no outer edge visible (Standard 14, Section 6). */
+.overlay-panel{justify-content:flex-end; padding:0; background:rgba(2,6,14,.35)}
+.overlay-panel .popup{
+  width:min(440px,100vw); height:100dvh; max-height:100dvh;
+  border-radius:0; border-right:0; border-top:0; border-bottom:0;
+  display:flex; flex-direction:column; overflow:hidden; padding:0;
+  animation:panelin var(--dur-expand) var(--ease-expand) both;
+}
+@keyframes panelin{from{transform:translateX(48px); opacity:0} to{transform:none; opacity:1}}
+.overlay-panel .popup .xbtn{position:absolute; top:12px; right:12px; margin:0}
+.panel-scroll{flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:26px 24px 18px}
+.panel-actions{flex:none; padding:12px 24px 20px; border-top:1px solid var(--line)}
+.panel-actions .stack{margin-top:0}
+@media (prefers-reduced-motion: reduce){
+  .overlay-panel .popup{animation:none}
+}
+body.profile-panel-open .concierge-float{right:calc(min(440px,100vw) + 16px)}
+body.profile-panel-open .appcluster{right:calc(min(440px,100vw) + 16px)}
+body.profile-panel-open .profile-float{right:calc(min(440px,100vw) + 16px)}
+body.profile-panel-open .mtrack,body.profile-panel-open .mtrack-tab{right:calc(min(440px,100vw) + 16px)}
 @media (prefers-reduced-motion: reduce){
   .orbstream{transition:none}
 }
@@ -1382,16 +1484,18 @@ html[data-theme="light"] .orbhover,
 html[data-theme="light"] .orbcard{background:rgba(255,255,255,.97); box-shadow:0 12px 32px rgba(23,43,66,.25)}
 html[data-theme="light"] .bandlabel{background:rgba(255,255,255,.97); box-shadow:0 12px 32px rgba(23,43,66,.25)}
 html[data-theme="light"] .orbintro{background:rgba(255,255,255,.9)}
-html[data-theme="light"] .orbdash-top select.field,
+html[data-theme="light"] .floorstrip select.field,
 html[data-theme="light"] .orbstream{background:rgba(248,250,253,.97)}
+html[data-theme="light"] .floorstrip{background:rgba(255,255,255,.94)}
+html[data-theme="light"] .pagepanel{background:rgba(248,250,253,.97)}
 html[data-theme="light"] .orbqueue{background:rgba(248,250,253,.97)}
 html[data-theme="light"] .floorseg,
 html[data-theme="light"] .chiprail .chip{background:rgba(255,255,255,.88)}
 html[data-theme="light"] .floorbandlab{text-shadow:0 1px 10px rgba(255,255,255,.8)}
 html[data-theme="light"] .homeorb-actions .bigbtn:not(.primary){background:rgba(255,255,255,.88)}
-html[data-theme="light"] .orbdash-title,
+html[data-theme="light"] .floorstrip-name,
 html[data-theme="light"] .homeorb-title{text-shadow:0 1px 10px rgba(255,255,255,.8)}
-html[data-theme="light"] .orbdash-cap{text-shadow:0 1px 8px rgba(255,255,255,.85)}
+html[data-theme="light"] .floorstrip-cap{text-shadow:0 1px 8px rgba(255,255,255,.85)}
 html[data-theme="light"] .homeorb-top .quiet{text-shadow:0 1px 8px rgba(255,255,255,.8)}
 html[data-theme="light"] .belltab,
 html[data-theme="light"] .mcard,
@@ -1461,9 +1565,25 @@ html[data-theme="light"] .pstateline{border-color:rgba(31,120,168,.4)}
   .orbtab{padding:10px 7px; font-size:13px; top:auto; bottom:160px; transform:none}
   .orbstream{width:88%}
   .orbqueue{width:88%}
-  .orbdash-bands{top:118px}
-  .orbdash-cap{bottom:118px; width:calc(100% - 120px)}
-  .orbdash-top{flex-wrap:wrap}
+  /* TEMPLATE14 phone geometry (pinned in the .floorstrip
+     block above): the strip keeps the old caption's lifted
+     seat at bottom:118px, width calc(100% - 150px), so its
+     left edge (75px) clears the "?" pill (ends near x=52)
+     and the left-edge tabs, and its right edge clears the
+     Concierge Help float (starts near 80px from the right).
+     The Pages tab stacks above the field's own tab, which
+     docks at bottom:160px at this tier and stands about
+     100px tall. The profile panel takes the full width, and
+     the generalized widgets that ride its outer edge at
+     desktop widths hide instead: no outer edge is visible. */
+  .floorstrip{bottom:118px; width:calc(100% - 150px); padding:8px 10px}
+  .orbtab.pagetab{bottom:268px}
+  .pagepanel{width:88%}
+  .overlay-panel .popup{width:100vw}
+  body.profile-panel-open .concierge-float,
+  body.profile-panel-open .appcluster,
+  body.profile-panel-open .profile-float,
+  body.profile-panel-open .mtrack,body.profile-panel-open .mtrack-tab{display:none}
   .homeorb-top{top:76px}
   /* ---- MOBILEFIX phone pass (Hayden, 2026-12-15) ----
      A real small-screen treatment for the surfaces his iPhone
@@ -1622,7 +1742,7 @@ const state={
      auction) and his orb data cache (seat leads + auctions
      from the last home load), both session-only. */
   partnerLens:{}, tylerOrb:null, tylerOrbData:null,
-  orbFailed:false, orbLastTap:null, orbRecords:{}, orbHoverId:null, orbHoverTouch:false, homeFeedOpen:false, orbCardId:null,
+  orbFailed:false, orbLastTap:null, orbRecords:{}, orbHoverId:null, orbHoverTouch:false, homeFeedOpen:false, pagePanelOpen:false, orbCardId:null,
   /* GUI P4: the keyboard-walked orb selection (orbKbdId), the
      home field's state snapshot for home-cluster round trips
      (orbHomeSnap), and the command palette's session state. */
@@ -3011,8 +3131,20 @@ function refreshMissionPulse(){
   const tracked=trackedCurrent();
   const trackedTarget=tracked&&tracked.kind==='mission'?tracked.step.target:null;
   const cur=missionCurrent();
+  /* TEMPLATE14: a step whose target rides the left edge
+     panel (Saved Lists, Insights) pulses the panel's Pages
+     tab while the panel is collapsed, so the guide names
+     where the control lives instead of lighting a hidden
+     button; with the panel open the button itself pulses. */
+  const pulseEl=(el)=>{
+    if(!el) return null;
+    if(!state.pagePanelOpen&&typeof el.closest==='function'&&el.closest('#pagePanel')){
+      return document.querySelector('#pagePanelTab')||el;
+    }
+    return el;
+  };
   if(cur&&cur.step.target!==trackedTarget){
-    const el=document.querySelector(`[data-mission-target="${cur.step.target}"]`);
+    const el=pulseEl(document.querySelector(`[data-mission-target="${cur.step.target}"]`));
     if(el) el.classList.add('mission-pulse');
     /* Orb steps (DEMOFIX, 2026-12-15): orb-view, orb-select, and
        lead-profile all target 'orb', the stage. The stage's own
@@ -3027,7 +3159,7 @@ function refreshMissionPulse(){
     }
   }
   if(trackedTarget){
-    const el=document.querySelector(`[data-mission-target="${trackedTarget}"]`);
+    const el=pulseEl(document.querySelector(`[data-mission-target="${trackedTarget}"]`));
     if(el) el.classList.add('mission-pulse-tracked');
     if(trackedTarget==='orb'){
       const frame=document.querySelector('#orbStage .orbpulseframe');
@@ -3663,7 +3795,7 @@ function openOrbIntro(){
     </ul>
     <h3 class="oi-sect">How to use it</h3>
     <ul class="oi-list">
-      <li>Tap or click a dot and a small card floats above it with the lead's name and state. Its Open Lead Profile button shows the full record.</li>
+      <li>Tap or click a dot and a small card floats above it with the lead's name, its type, and its status. Its View more button opens the full profile in the panel at the right.</li>
       <li>The tab on the left edge opens the list that belongs to this view, over the field.</li>
       <li>Drag a dot to move it for this session. Drag empty space to pan, scroll or pinch to zoom from 0.3x out to 3x in, and double-click or double-tap empty space to glide back home.</li>
       <li>If your system asks for reduced motion, the field calms down: pulses hold still and labels snap instead of fading.</li>
@@ -5301,7 +5433,16 @@ async function persistPartnerLens(){
   }catch(e){ /* the lens keeps for the session */ }
 }
 function setPartnerLens(slug, lens){
-  state.partnerLens={...(state.partnerLens||{}), [slug]:lens};
+  /* TEMPLATE14 / VERIFYWALK5 Defect A (2026-12-15): every
+     lens write funnels through here, so the split invariant
+     is enforced at the choke point, not only in the one
+     toggle helper: a stored split lens can never carry more
+     than one lit family, whichever handler or restore path
+     produced it. normalizePartnerLens is idempotent for the
+     lenses the helpers build from partnerLensOf, collapses a
+     multi-lit split lens to its first family in band order,
+     and leaves the other dimensions' lit sets untouched. */
+  state.partnerLens={...(state.partnerLens||{}), [slug]:normalizePartnerLens(slug, lens)};
 }
 /* Apply the lens to the live orb and the controls: the
    library re-bands and re-lights, the bar, the feed rows,
@@ -5542,11 +5683,13 @@ function refreshPartnerChrome(){
   if(tb) tb.innerHTML=tylerBarHtml();
 }
 /* The partner orb home: the field, the partner's own header
-   (his name, his lane line, his surface state line, the
-   verdict, his Start stack preserved exactly, the band bar),
-   the Feed overlay with his lane's rows and console sections,
-   and the caption with the freshness line, the thinning note,
-   and the collective legend. */
+   (his lane line, his surface state line, his Start stack
+   preserved exactly), the Feed overlay with his lane's rows
+   and console sections, and, since TEMPLATE14 (2026-12-15),
+   the floor control strip at the foot carrying his name,
+   the verdict, Tyler's phase bar where the lane is his, the
+   band bar, and the caption lines (the freshness line, the
+   thinning note, and the collective legend). */
 function vPartnerOrbHome(s,p,v){
   panelClass('panel-dash');
   panel(partnerOrbHtml(s,p,v), null, true);
@@ -5568,6 +5711,7 @@ function partnerOrbHtml(s,p,v){
     <div id="orbHoverRoot"></div>
     <div id="orbCardRoot"></div>
     ${orbIntroWidgetHtml()}
+    ${pagePanelHtml('partner')}
     <button class="orbtab" id="homeFeedTab" aria-expanded="${open?'true':'false'}" aria-controls="homeFeedPanel"><span class="feeddot${feedLive()?' live':''}" data-feeddot="1" aria-hidden="true"></span>Feed</button>
     <div class="orbstream${open?' open':''}" id="homeFeedPanel" aria-hidden="${open?'false':'true'}">
       <div class="orbstream-head">
@@ -5576,22 +5720,24 @@ function partnerOrbHtml(s,p,v){
       </div>
       <div class="orbstream-body"><div id="partnerFeedBody">${partnerFeedRowsHtml()}</div>${partnerConsoleSectionsHtml(s)}</div>
     </div>
-    <div class="orbdash-cap">
-      ${freshnessHtml(v.sync)}
-      <p class="muted" id="orbThinNote" style="margin:0"></p>
-      <div id="partnerLegend">${partnerLegendHtml()}</div>
+    <div class="floorstrip">
+      <div class="floorstrip-head"><h1 class="floorstrip-name">${esc(name)}</h1></div>
+      <p class="homeorb-verdict" id="partnerVerdict">${esc(partnerVerdictLine())}</p>
+      <div id="partnerTylerBar">${tylerBarHtml()}</div>
+      <div class="floorstrip-bands" id="partnerBandBar">${partnerBandBarHtml()}</div>
+      <div class="floorstrip-cap">
+        ${freshnessHtml(v.sync)}
+        <p class="muted" id="orbThinNote" style="margin:0"></p>
+        <div id="partnerLegend">${partnerLegendHtml()}</div>
+      </div>
     </div>
   </div>
   <div class="homeorb-top">
-    <h1 class="homeorb-title">${esc(name)}</h1>
     ${laneLine?`<p class="consoleintro">${esc(laneLine)}</p>`:''}
     ${stateHtml}
-    <p class="homeorb-verdict" id="partnerVerdict">${esc(partnerVerdictLine())}</p>
-    <div id="partnerTylerBar">${tylerBarHtml()}</div>
     <div class="homeorb-actions">
       ${partnerStartStack(s)}
     </div>
-    <div id="partnerBandBar">${partnerBandBarHtml()}</div>
     <button class="quiet" data-nav="choose" data-mission-target="switch-hq">Switch HQ</button>
   </div>`;
 }
@@ -5890,12 +6036,12 @@ function openTylerTerritoryProfile(sourceId){
     evRow('Seat value', terr.seatValueCurrent!=null?moneyText(terr.seatValueCurrent):null),
     evRow('Lifecycle', tylerTerritoryLifecycleWords(terr)),
   ].join('');
-  openPopup(`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Territory profile">
+  openPopup(`<div class="overlay overlay-panel" id="overlay"><div class="popup" role="dialog" aria-label="Territory profile">
     <button class="xbtn" id="popupX" aria-label="Close">✕</button>
-    ${leadProfileHtml(ad,{tenantName:null, events:[]})}
-    ${rows?`<div class="rows" style="margin-top:12px">${rows}</div>`:''}
-    <button class="bigbtn" id="popupBack" style="margin-top:14px">← Back</button>
-    <div class="toast" id="toast"></div></div></div>`, 'lead-profile');
+    <div class="panel-scroll">${leadProfileHtml(ad,{tenantName:null, events:[]})}
+    ${rows?`<div class="rows" style="margin-top:12px">${rows}</div>`:''}</div>
+    <div class="panel-actions"><button class="bigbtn" id="popupBack">← Back</button>
+    <div class="toast" id="toast"></div></div></div></div>`, 'lead-profile');
   mountCompletenessOrbs();
 }
 /* An auction's profile: its facts in words. Placing a bid is
@@ -5916,12 +6062,12 @@ function openTylerAuctionProfile(auctionId){
     evRow('Territory', terr?(terr.name||''):null),
     evRow('Counties', terr?(terr.countyState||[]).join(', '):null),
   ].join('');
-  openPopup(`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Auction profile">
+  openPopup(`<div class="overlay overlay-panel" id="overlay"><div class="popup" role="dialog" aria-label="Auction profile">
     <button class="xbtn" id="popupX" aria-label="Close">✕</button>
-    <h2>${esc(a.name||'Auction')}</h2>
-    <div class="rows" style="margin-top:12px">${rows||'<div class="empty">No further detail recorded.</div>'}</div>
-    <button class="bigbtn" id="popupBack" style="margin-top:14px">← Back</button>
-    <div class="toast" id="toast"></div></div></div>`, 'partner-detail');
+    <div class="panel-scroll"><h2>${esc(a.name||'Auction')}</h2>
+    <div class="rows" style="margin-top:12px">${rows||'<div class="empty">No further detail recorded.</div>'}</div></div>
+    <div class="panel-actions"><button class="bigbtn" id="popupBack">← Back</button>
+    <div class="toast" id="toast"></div></div></div></div>`, 'partner-detail');
 }
 /* A participant dot's profile: the bidder's name, the amount,
    and when it landed. The bidder's CONTACT is deliberately
@@ -5940,12 +6086,12 @@ function openTylerParticipant(id){
     evRow('Auction', rec.auctionName||null),
     rec.opening?evRow('Kind', 'Opening bid on record'):'',
   ].join('');
-  openPopup(`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Bid">
+  openPopup(`<div class="overlay overlay-panel" id="overlay"><div class="popup" role="dialog" aria-label="Bid">
     <button class="xbtn" id="popupX" aria-label="Close">✕</button>
-    <h2>${esc(b.bidderName||'Bidder')}</h2>
-    <div class="rows" style="margin-top:12px">${rows||'<div class="empty">No further detail recorded.</div>'}</div>
-    <button class="bigbtn" id="popupBack" style="margin-top:14px">← Back</button>
-    <div class="toast" id="toast"></div></div></div>`, 'partner-detail');
+    <div class="panel-scroll"><h2>${esc(b.bidderName||'Bidder')}</h2>
+    <div class="rows" style="margin-top:12px">${rows||'<div class="empty">No further detail recorded.</div>'}</div></div>
+    <div class="panel-actions"><button class="bigbtn" id="popupBack">← Back</button>
+    <div class="toast" id="toast"></div></div></div></div>`, 'partner-detail');
 }
 /* An operating TerritoryHQ's profile: the pair's record,
    naming its lifecycle stage in words and its territory's
@@ -5964,12 +6110,12 @@ function openTylerHqProfile(id){
     evRow('Territory', terr.name||null),
     evRow('Counties', (terr.countyState||[]).join(', ')),
   ].join('');
-  openPopup(`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="TerritoryHQ profile">
+  openPopup(`<div class="overlay overlay-panel" id="overlay"><div class="popup" role="dialog" aria-label="TerritoryHQ profile">
     <button class="xbtn" id="popupX" aria-label="Close">✕</button>
-    ${leadProfileHtml(ad,{tenantName:null, events:[]})}
-    ${rows?`<div class="rows" style="margin-top:12px">${rows}</div>`:''}
-    <button class="bigbtn" id="popupBack" style="margin-top:14px">← Back</button>
-    <div class="toast" id="toast"></div></div></div>`, 'lead-profile');
+    <div class="panel-scroll">${leadProfileHtml(ad,{tenantName:null, events:[]})}
+    ${rows?`<div class="rows" style="margin-top:12px">${rows}</div>`:''}</div>
+    <div class="panel-actions"><button class="bigbtn" id="popupBack">← Back</button>
+    <div class="toast" id="toast"></div></div></div></div>`, 'lead-profile');
   mountCompletenessOrbs();
 }
 /* Surface-map hub screens (PartnerHQ menu restructure,
@@ -6601,9 +6747,10 @@ function openInvDetail(itemId, directItem){
      the item up in the loaded pipeline, as before. */
   const it=directItem||partnerItemById(itemId); if(!it) return;
   const rows=partnerDetailRows(it);
-  openPopup(`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Lead details">
+  openPopup(`<div class="overlay overlay-panel" id="overlay"><div class="popup" role="dialog" aria-label="Lead details">
     <button class="xbtn" id="popupX" aria-label="Close">✕</button>
-    <h2>${esc(it.title)}</h2><div class="rows">${rows||'<div class="empty">No further detail recorded.</div>'}</div><button class="bigbtn" id="popupBack" style="margin-top:14px">← Back</button><div class="toast" id="toast"></div></div></div>`, 'partner-detail');
+    <div class="panel-scroll"><h2>${esc(it.title)}</h2><div class="rows">${rows||'<div class="empty">No further detail recorded.</div>'}</div></div>
+    <div class="panel-actions"><button class="bigbtn" id="popupBack">← Back</button><div class="toast" id="toast"></div></div></div></div>`, 'partner-detail');
 }
 /* Archived (2026-12-09): Tyler's archived seat leads,
    separated by territory — one section per territory, with
@@ -11434,6 +11581,19 @@ document.addEventListener('click',e=>{
   if(b.dataset.pfeedsetClear!==undefined){state.pfeedSetIds=null; state.pfeedSetLabel=''; state.pfeedSetTenant=null; state.pfeedIndex=0; render(); return}
   if(b.id==='homeFeedTab'){setHomeFeedOpen(!state.homeFeedOpen); return}
   if(b.id==='homeFeedClose'){setHomeFeedOpen(false); return}
+  /* TEMPLATE14: the left edge panel (Pages). Its tab toggles
+     it; choosing a page closes it first, then navigates
+     exactly as the control it replaces did (Saved Lists and
+     Insights ride the shared data-nav branch below; the
+     Help Desk takes the concierge link's own route; Profile
+     opens the hub the medallion opens). */
+  if(b.id==='pagePanelTab'){setPagePanelOpen(!state.pagePanelOpen); return}
+  if(b.id==='pagePanelClose'){setPagePanelOpen(false); return}
+  if(b.dataset.pageGo){ const dest=b.dataset.pageGo; setPagePanelOpen(false);
+    if(dest==='helpdesk'){ if(!state.demoMode) loadConfig().catch(()=>{}); enterHelpDesk(); return; }
+    if(dest==='profile'){ openHub('profile'); return; }
+    return; }
+  if(b.closest&&b.closest('#pagePanel')) setPagePanelOpen(false);
   if(b.dataset.gatecat){ state.chooseCat=b.dataset.gatecat; state.chooseSearch=''; go('choose'); return }
   /* The gate category list's floating Back (Standard 6,
      2026-12-10): its panelback target is 'choosegate', and the
@@ -17414,8 +17574,10 @@ async function loadOrbData(){
 /* The orb dashboard (layout ruling, Hayden, 2026-12-10;
    full-window and the only Floor Feed view since Build B,
    2026-12-12): the field is the full window (the fixed layer),
-   the tenant control rides the field's top edge, the caption
-   and the thinning note ride its foot, and the stream lives
+   the floor control strip rides its foot (TEMPLATE14,
+   2026-12-15: the floor name, the tenant filter, the band
+   bar, and the caption lines, freshness and the thinning
+   note among them), the Pages panel and the stream live
    behind a slim tab docked on the field's left edge: the tab
    expands the stream as an overlay sliding in from the left,
    over the field, which stays live and keeps animating behind
@@ -17438,11 +17600,7 @@ function floorDashHtml(tenantOpts, familyOpts){
     <div id="orbHoverRoot"></div>
     <div id="orbCardRoot"></div>
     ${orbIntroWidgetHtml()}
-    <div class="orbdash-top">
-      <h1 class="orbdash-title">Floor Feed</h1>
-      <select class="field notifselect" id="floorTenantSel" data-mission-target="floor-filter" aria-label="Tenant filter">${tenantOpts}</select>
-    </div>
-    <div class="orbdash-bands" id="floorBandBar">${floorBandBarHtml()}</div>
+    ${pagePanelHtml(state.demoMode?'floor-demo':'floor')}
     <button class="orbtab right" id="floorQueueTab" aria-expanded="${qopen?'true':'false'}" aria-controls="floorQueuePanel">Queue</button>
     <div class="orbqueue${qopen?' open':''}" id="floorQueuePanel" aria-hidden="${qopen?'false':'true'}">
       <div class="orbstream-head">
@@ -17460,9 +17618,14 @@ function floorDashHtml(tenantOpts, familyOpts){
       </div>
       <div class="orbstream-body">${floorStreamBodyHtml()}</div>
     </div>
-    <div class="orbdash-cap">
-      ${state.floorTenant!=='all'?freshnessHtml(state.floorSync):''}
-      <p class="muted" id="orbThinNote" style="margin:4px 0 0"></p>
+    <div class="floorstrip">
+      <div class="floorstrip-head"><h1 class="floorstrip-name">Floor Feed</h1>
+      <select class="field notifselect" id="floorTenantSel" data-mission-target="floor-filter" aria-label="Tenant filter">${tenantOpts}</select></div>
+      <div class="floorstrip-bands" id="floorBandBar">${floorBandBarHtml()}</div>
+      <div class="floorstrip-cap">
+        ${state.floorTenant!=='all'?freshnessHtml(state.floorSync):''}
+        <p class="muted" id="orbThinNote" style="margin:4px 0 0"></p>
+      </div>
     </div>
   </div>`;
 }
@@ -17535,6 +17698,7 @@ function homeOrbHtml(v, tag){
     <div id="orbHoverRoot"></div>
     <div id="orbCardRoot"></div>
     ${orbIntroWidgetHtml()}
+    ${pagePanelHtml('hq')}
     <button class="orbtab" id="homeFeedTab" aria-expanded="${open?'true':'false'}" aria-controls="homeFeedPanel"><span class="feeddot${feedLive()?' live':''}" data-feeddot="1" aria-hidden="true"></span>Feed</button>
     <div class="orbstream${open?' open':''}" id="homeFeedPanel" aria-hidden="${open?'false':'true'}">
       <div class="orbstream-head">
@@ -17543,19 +17707,19 @@ function homeOrbHtml(v, tag){
       </div>
       <div class="orbstream-body"><div class="rows">${rows}</div></div>
     </div>
-    <div class="orbdash-cap">
-      ${freshnessHtml(v.sync)}
-      <p class="muted" id="orbThinNote" style="margin:0"></p>
+    <div class="floorstrip">
+      <div class="floorstrip-head"><h1 class="floorstrip-name">${esc(v.name)} OpportunityHQ${tag}</h1></div>
+      <p class="homeorb-verdict">${esc(homeVerdictLine())}</p>
+      <div class="floorstrip-cap">
+        ${freshnessHtml(v.sync)}
+        <p class="muted" id="orbThinNote" style="margin:0"></p>
+      </div>
     </div>
   </div>
   <div class="homeorb-top">
-    <h1 class="homeorb-title">${esc(v.name)} OpportunityHQ${tag}</h1>
-    <p class="homeorb-verdict">${esc(homeVerdictLine())}</p>
     <div class="homeorb-actions">
       <button class="bigbtn primary" data-nav="opps" data-mission-target="feed">Opportunities</button>
       ${state.engineFor?`<a class="bigbtn" href="https://engine.haydenworks.us" target="_blank" rel="noopener">AI Engine</a>`:''}
-      ${listsOnFor(state.tenant)?`<button class="bigbtn" data-nav="lists" data-mission-target="lists">Saved Lists${listsPendingTotal()>0?` <span class="count">(${listsPendingTotal()})</span>`:''}</button>`:''}
-      <button class="bigbtn" data-nav="insights" data-mission-target="insights">Insights</button>
       <button class="bigbtn" data-nav="search" data-mission-target="search">Search</button>
     </div>
     ${hadosStripHtml()}
@@ -17594,6 +17758,7 @@ function demoOrbHomeHtml(v, tag){
     <div id="orbHoverRoot"></div>
     <div id="orbCardRoot"></div>
     ${orbIntroWidgetHtml()}
+    ${pagePanelHtml('demo')}
     <button class="orbtab" id="homeFeedTab" aria-expanded="${open?'true':'false'}" aria-controls="homeFeedPanel"><span class="feeddot${feedLive()?' live':''}" data-feeddot="1" aria-hidden="true"></span>Feed</button>
     <div class="orbstream${open?' open':''}" id="homeFeedPanel" aria-hidden="${open?'false':'true'}">
       <div class="orbstream-head">
@@ -17602,19 +17767,19 @@ function demoOrbHomeHtml(v, tag){
       </div>
       <div class="orbstream-body"><div class="rows">${rows}</div></div>
     </div>
-    <div class="orbdash-cap">
-      <p class="muted" id="orbThinNote" style="margin:0"></p>
+    <div class="floorstrip">
+      <div class="floorstrip-head"><h1 class="floorstrip-name">${esc(v.name)} OpportunityHQ${tag}</h1></div>
+      <p class="homeorb-verdict">${esc(homeVerdictLine())}</p>
+      <div class="floorstrip-cap">
+        <p class="muted" id="orbThinNote" style="margin:0"></p>
+      </div>
     </div>
   </div>
   <div class="homeorb-top">
-    <h1 class="homeorb-title">${esc(v.name)} OpportunityHQ${tag}</h1>
     <div class="demobanner"><span>You are viewing a demo with sample data. Nothing here is a real lead.</span><button class="demobtn" data-demo-exit="1">Exit demo</button></div>
-    <p class="homeorb-verdict">${esc(homeVerdictLine())}</p>
     <div class="homeorb-actions">
       <button class="bigbtn primary" data-nav="opps" data-mission-target="feed">Opportunities</button>
       <button class="bigbtn" id="floorFeedBtn">Floor Feed</button>
-      ${listsOnFor(state.tenant)?`<button class="bigbtn" data-nav="lists" data-mission-target="lists">Saved Lists${listsPendingTotal()>0?` <span class="count">(${listsPendingTotal()})</span>`:''}</button>`:''}
-      <button class="bigbtn" data-nav="insights" data-mission-target="insights">Insights</button>
     </div>
     <button class="quiet" data-demo-exit="1">Exit demo</button>
   </div>`;
@@ -17633,7 +17798,7 @@ function demoOrbHomeHtml(v, tag){
    aside. Every overlay toggle and every render keeps the class
    in step with the open states, so it can never stick. */
 function syncOrbOverlayClass(){
-  const open=!!(state.homeFeedOpen||state.floorStreamOpen||state.floorQueueOpen);
+  const open=!!(state.homeFeedOpen||state.floorStreamOpen||state.floorQueueOpen||state.pagePanelOpen);
   document.body.classList.toggle('orb-overlay-open',open);
 }
 function setHomeFeedOpen(open){
@@ -17641,6 +17806,61 @@ function setHomeFeedOpen(open){
   const p=$('homeFeedPanel'), t=$('homeFeedTab');
   if(p){ p.classList.toggle('open', state.homeFeedOpen); p.setAttribute('aria-hidden', state.homeFeedOpen?'false':'true'); }
   if(t){ t.setAttribute('aria-expanded', state.homeFeedOpen?'true':'false'); }
+  syncOrbOverlayClass();
+  if(orbInst) orbInst.resize();
+}
+/* The left edge panel (TEMPLATE14, Standard 14 Section 4;
+   Hayden, 2026-12-15): a slim Pages tab on the field's left
+   edge, collapsed by default, expanding to one full button
+   per app page that LEAVES the floor. The split, settled
+   against Section 2's rule (operation widgets act on the
+   floor's contents; pages that leave the floor live in the
+   left panel): the header operation row keeps Opportunities
+   (the feed and browsers over the floor's records), Search
+   (finds the floor's leads), Switch HQ, the AI Engine link,
+   and the partner Start stacks whole (their screens present
+   and act on the lane's own pipeline, the floor's contents;
+   item 11 preservation stands). The panel carries Saved
+   Lists and Insights (full pages that replace the floor),
+   the Help Desk (its second door; the Concierge Help float
+   remains its first, Standard 5 as amended), and Profile
+   (the settings-class hub the medallion opens). The demo's
+   panel lists only what the demo offers (no Profile: the
+   demo has no account), and the Floor Feed's panel carries
+   the two pages reachable without an HQ (Help Desk,
+   Profile; in the demo, Help Desk alone). The toggle is the
+   stream overlay's DOM-only flip, never a render, and the
+   open state lives in state so a render rebuilds the panel
+   as the user left it. Choosing a page closes the panel
+   first (the click handler), then navigates as today. */
+function pagePanelHtml(kind){
+  const open=!!state.pagePanelOpen;
+  const listsBtn=listsOnFor(state.tenant)?`<button class="bigbtn" data-nav="lists" data-mission-target="lists">Saved Lists${listsPendingTotal()>0?` <span class="count">(${listsPendingTotal()})</span>`:''}</button>`:'';
+  const helpBtn=`<button class="bigbtn" data-page-go="helpdesk">Help Desk</button>`;
+  const profileBtn=`<button class="bigbtn" data-page-go="profile">Profile</button>`;
+  const items=kind==='hq'
+    ?`${listsBtn}<button class="bigbtn" data-nav="insights" data-mission-target="insights">Insights</button>${helpBtn}${profileBtn}`
+    :kind==='demo'
+    ?`${listsBtn}<button class="bigbtn" data-nav="insights" data-mission-target="insights">Insights</button>${helpBtn}`
+    :kind==='partner'
+    ?`${helpBtn}${profileBtn}`
+    :kind==='floor-demo'
+    ?`${helpBtn}`
+    :`${helpBtn}${profileBtn}`;
+  return `<button class="orbtab pagetab" id="pagePanelTab" aria-expanded="${open?'true':'false'}" aria-controls="pagePanel">Pages</button>
+    <div class="pagepanel${open?' open':''}" id="pagePanel" aria-hidden="${open?'false':'true'}">
+      <div class="orbstream-head">
+        <span class="strong">Pages</span>
+        <button class="quiet orbstream-x" id="pagePanelClose" aria-label="Close pages">✕</button>
+      </div>
+      <div class="pagepanel-body">${items}</div>
+    </div>`;
+}
+function setPagePanelOpen(open){
+  state.pagePanelOpen=!!open;
+  const p=$('pagePanel'), t=$('pagePanelTab');
+  if(p){ p.classList.toggle('open', state.pagePanelOpen); p.setAttribute('aria-hidden', state.pagePanelOpen?'false':'true'); }
+  if(t){ t.setAttribute('aria-expanded', state.pagePanelOpen?'true':'false'); }
   syncOrbOverlayClass();
   if(orbInst) orbInst.resize();
 }
@@ -17691,7 +17911,8 @@ function routeOrbTap(d){
    an orb dot keeps the dot in place, the library marks it
    selected (gold particles: the user's hand), and this small
    card hovers just above the dot: the state-colored dot and
-   title, the state pill, and ONE action, Open Lead Profile.
+   title, one label, one status, and ONE action, View more
+   (TEMPLATE14 trim, 2026-12-15).
    The quick-facts rows the HUD carried are gone; that detail
    lives in the full profile. The card is not a modal: no
    backdrop, and the field stays live behind it. It follows
@@ -17709,6 +17930,32 @@ let orbCardRaf=null;
 /* The phone tier test (MOBILEFIX): the one width question the
    shell asks, matching the CSS phone breakpoint exactly. */
 function isPhoneTier(){ return window.matchMedia('(max-width:480px)').matches; }
+/* The heads-up card's one label and one status (TEMPLATE14,
+   Standard 14 Section 5; Hayden, 2026-12-15): the card
+   carries exactly the item's name, ONE label, ONE status,
+   and the View more button. For a lead the label is its
+   type (typeLabel: Direct lead / Project trigger) and the
+   status is its status in words (statusLabel). For a
+   partner item the label is its inventory group in words
+   (INV_GROUPS: Working list / Approved / Archived) and the
+   status is its stage in words (the adapter's statusText).
+   For Tyler's structural records (the ones that open the
+   card rather than drill: TerritoryHQs and bids) the label
+   names the kind and the status is the record's own
+   statusText. */
+function orbCardLabelStatus(rec){
+  if(rec.kind==='partner'){
+    const g=invGroupOf(rec.item||{});
+    const gl=(INV_GROUPS.find(([k])=>k===g)||[])[1]||'Working list';
+    return {label:gl, status:rec.statusText||''};
+  }
+  if(rec.kind&&rec.kind.indexOf('tyler-')===0){
+    const tl={'tyler-territory':'Territory','tyler-industry':'Industry','tyler-auction':'Auction','tyler-participant':'Bid','tyler-hq':'TerritoryHQ'}[rec.kind]||'Territory';
+    return {label:tl, status:rec.statusText||rec.status||''};
+  }
+  const l=rec.lead||rec;
+  return {label:typeLabel(l), status:statusLabel(rec.status||l.status||'')};
+}
 function openOrbHoverCard(id){
   const rec=orbRecord(id); if(!rec) return;
   hideOrbHover();
@@ -17722,10 +17969,11 @@ function openOrbHoverCard(id){
      shows through or collides with the card. The scrim is a
      sibling inside the same root, so every close path that
      empties the root takes it too. Desktop never renders it. */
-  root.innerHTML=`${isPhoneTier()?'<div class="orbcard-scrim" aria-hidden="true"></div>':''}<div class="orbcard" role="group" aria-label="Lead summary">
+  const ls=orbCardLabelStatus(rec);
+  root.innerHTML=`${isPhoneTier()?'<div class="orbcard-scrim" aria-hidden="true"></div>':''}<div class="orbcard" role="group" aria-label="Selected item">
     <div class="lp-head"><span class="lp-dot" style="background:${col}"></span><span class="lp-title">${esc(rec.title||'Lead')}</span></div>
-    <div class="fpills"><span class="fpill on" style="border-color:${col}; color:${col}">${esc(rec.state)}</span></div>
-    <button class="bigbtn primary" data-orb-card-open="${esc(id)}">Open Lead Profile</button>
+    <div class="fpills"><span class="fpill on">${esc(ls.label)}</span><span class="fpill on" style="border-color:${col}; color:${col}">${esc(ls.status)}</span></div>
+    <button class="bigbtn primary" data-orb-card-open="${esc(id)}">View more</button>
   </div>`;
   positionOrbCard();
   if(orbCardRaf===null) orbCardRaf=requestAnimationFrame(orbCardFollow);
@@ -18126,17 +18374,19 @@ function openOrbCard(id){
   const l=rec.lead||rec;
   const crossTenant=!!rec.tenant&&rec.tenant!==state.tenant;
   const tname=crossTenant?((tenantEntry(rec.tenant)||{}).name||tenantMeta(rec.tenant).name||rec.tenant):null;
-  openPopup(`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Lead Profile">
+  openPopup(`<div class="overlay overlay-panel" id="overlay"><div class="popup" role="dialog" aria-label="Lead Profile">
     <button class="xbtn" id="popupX" aria-label="Close">✕</button>
-    ${leadProfileHtml(l,{tenantName:tname, events:evs})}
-    <div class="stack" style="margin-top:14px">
+    <div class="panel-scroll">${leadProfileHtml(l,{tenantName:tname, events:evs})}</div>
+    <div class="panel-actions">
+      <div class="stack">
       <button class="bigbtn primary" data-orb-contact="${esc(id)}">Contact</button>
       ${!state.demoMode&&l.status==='new'?`<button class="bigbtn" data-orb-decide="reviewing" data-orb-rec="${esc(id)}">Approve</button>
       <button class="bigbtn" data-orb-decide="passed" data-orb-rec="${esc(id)}">Archive</button>`:''}
       <button class="bigbtn" data-orb-open="${esc(id)}">Open record</button>
-    </div>
-    <button class="bigbtn" id="popupBack" style="margin-top:10px">← Back</button>
-    <div class="toast" id="toast"></div></div></div>`, 'lead-profile');
+      </div>
+      <button class="bigbtn" id="popupBack" style="margin-top:10px">← Back</button>
+      <div class="toast" id="toast"></div>
+    </div></div></div>`, 'lead-profile');
   mountCompletenessOrbs();
 }
 /* Contact from a Lead Profile on an orb surface: the existing
@@ -18225,16 +18475,18 @@ function openOrbPartnerCard(id){
     ?`<button class="bigbtn" data-orb-pdecide="archive" data-orb-rec="${esc(id)}">Archive</button>
       <button class="bigbtn" data-orb-pdecide="reopen" data-orb-rec="${esc(id)}">Move back</button>`
     :`<button class="bigbtn" data-orb-pdecide="reopen" data-orb-rec="${esc(id)}">Move back</button>`;
-  openPopup(`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Lead Profile">
+  openPopup(`<div class="overlay overlay-panel" id="overlay"><div class="popup" role="dialog" aria-label="Lead Profile">
     <button class="xbtn" id="popupX" aria-label="Close">✕</button>
-    ${leadProfileHtml(ad,{tenantName:tname, events:[]})}
-    <div class="stack" style="margin-top:14px">
+    <div class="panel-scroll">${leadProfileHtml(ad,{tenantName:tname, events:[]})}</div>
+    <div class="panel-actions">
+      <div class="stack">
       ${caps.canContact?`<button class="bigbtn primary" data-orb-pcontact="${esc(id)}">Contact</button>`:''}
       ${decideBtns}
       <button class="bigbtn" data-orb-pdetail="${esc(id)}">Open record</button>
-    </div>
-    <button class="bigbtn" id="popupBack" style="margin-top:10px">← Back</button>
-    <div class="toast" id="toast"></div></div></div>`, 'lead-profile');
+      </div>
+      <button class="bigbtn" id="popupBack" style="margin-top:10px">← Back</button>
+      <div class="toast" id="toast"></div>
+    </div></div></div>`, 'lead-profile');
   mountCompletenessOrbs();
 }
 /* Contact from a partner profile on an orb surface: the
@@ -18604,6 +18856,7 @@ function closePopup(){ if(state.paletteOpen){ closePalette(); return; } clearOrb
     const top=popupStack.pop();
     $(top.root).innerHTML='';
     syncPopupToast();
+    if(typeof syncProfilePanelClass==='function') syncProfilePanelClass();
     mountCompletenessOrbs();
     return;
   }
@@ -18614,11 +18867,26 @@ function closeAllPopups(){
   destroyCompletenessOrbs();
   $('popupRoot').innerHTML=''; $('popupRoot2').innerHTML='';
   syncPopupToast();
+  if(typeof syncProfilePanelClass==='function') syncProfilePanelClass();
   mountCompletenessOrbs();
 }
 function closeContact(){ closeAllPopups(); }
 const popupStack=[];
 const POPUP_ROOTS=['popupRoot','popupRoot2'];
+/* TEMPLATE14 (2026-12-15): the profile keys render as the
+   right info panel (the .overlay-panel frame). While any of
+   them is anywhere in the stack (a Contact popup may sit
+   over the panel at level two), the body carries
+   profile-panel-open, and the generalized widgets ride the
+   panel's outer edge or hide (the CSS at .overlay-panel).
+   Every stack mutation funnels through openPopup,
+   closePopup, and closeAllPopups, which keep the class in
+   step here. */
+const PROFILE_PANEL_KEYS=['lead-profile','partner-detail'];
+function syncProfilePanelClass(){
+  if(typeof document==='undefined'||!document.body||!document.body.classList) return;
+  document.body.classList.toggle('profile-panel-open', popupStack.some(p=>PROFILE_PANEL_KEYS.includes(p.key)));
+}
 function syncPopupToast(){
   const under=$('popupRoot');
   if(!under||!under.querySelector) return;
@@ -18632,18 +18900,21 @@ function openPopup(html, key){
     while(popupStack.length>at+1){ const top=popupStack.pop(); $(top.root).innerHTML=''; }
     syncPopupToast();
     $(popupStack[at].root).innerHTML=html;
+    if(typeof syncProfilePanelClass==='function') syncProfilePanelClass();
     return popupStack.length;
   }
   if(popupStack.length>=2){
     const top=popupStack[popupStack.length-1];
     top.key=key;
     $(top.root).innerHTML=html;
+    if(typeof syncProfilePanelClass==='function') syncProfilePanelClass();
     return popupStack.length;
   }
   const root=POPUP_ROOTS[popupStack.length];
   popupStack.push({key, root});
   $(root).innerHTML=html;
   syncPopupToast();
+  if(typeof syncProfilePanelClass==='function') syncProfilePanelClass();
   return popupStack.length;
 }
 function runContact(i){
@@ -19041,6 +19312,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&state.undoOpen){closeUndoPanel(); return}
   if(e.key==='Escape'&&state.appStatusOpen){closeAppStatus(); return}
   if(e.key==='Escape'&&state.chatOpen){closeConciergeChat(); return}
+  if(e.key==='Escape'&&state.pagePanelOpen){setPagePanelOpen(false); return}
   if(e.key==='Escape'&&(state.orbCardId||state.orbKbdId)){clearOrbSelection(); return}
   if(e.key==='Escape'&&$('popupRoot').innerHTML){closePopup(); return}
   /* Orb keyboard navigation (GUI P4, A6): on the orb surfaces,
