@@ -457,6 +457,9 @@ button.row:hover{border-color:rgba(31,226,255,.55)}
   color:var(--ink); font-size:13.5px; font-weight:650; text-align:center;
 }
 .adminbanner b{color:var(--cyan); font-weight:800; letter-spacing:.05em; text-transform:uppercase; font-size:12.5px}
+/* The pending strip: the banner's geometry with nothing in it,
+   reserving the space while the owner record loads. */
+.adminbanner-pending{background:transparent; border-bottom-color:transparent}
 body.adminview{padding-top:58px}
 body.adminview :is(.profile-float, .bell-float){top:calc(52px + env(safe-area-inset-top, 0px))}
 body.adminview :is(.feedundo){top:calc(52px + env(safe-area-inset-top, 0px))}
@@ -3647,6 +3650,18 @@ function renderBell(){
      the hub at Profile. */
   const dot=missionCurrent()&&missionNudgesOn()?'<span class="bell-dot"></span>':'';
   root.innerHTML=`<button class="profile-float" id="profileBtn" aria-label="Profile">${dot}${esc(profileInitials()||'👤')}${n>0?`<span class="bell-badge">${n}</span>`:''}</button>`;
+  /* Admin View, pending (2026-12-15): the viewer administers
+     this HQ and its owner record is still loading. The
+     medallion is NEUTRAL until it lands: no initials (the
+     viewer's own stood here for the whole load before this
+     fix, then swapped), no badge, no mission dot. It
+     replaces the viewer's medallion rendered just above, on
+     the same button, exactly as the active swap below does:
+     the replacement is the same synchronous render, so the
+     viewer's initials never paint. */
+  if(adminViewPending()){
+    root.innerHTML=`<button class="profile-float" id="profileBtn" aria-label="Profile"></button>`;
+  }
   /* Admin View (2026-12-15): the medallion is the HQ OWNER's
      while admin view is active: their initials, their unread
      count for this HQ, and no mission dot (the dot is the
@@ -3716,6 +3731,25 @@ function adminViewActive(){
   if(!o||o.tenant!==state.tenant||!o.owner) return false;
   return !!o.owner.email&&o.owner.email.toLowerCase()!==String(state.user).toLowerCase();
 }
+/* Admin View, pending (2026-12-15): the viewer holds an ADMIN
+   membership on the open HQ but the owner record for THIS HQ
+   has not resolved yet (loadAdminOwner is in flight, or its
+   record names another HQ). Until it lands, the first render
+   must not flash the viewer's own medallion or a banner-less
+   layout: the medallion renders neutral (no initials, no
+   badge, no dot) and the banner reserves its space. The
+   record resolving (an owner, the viewer themself, or a
+   failure's owner-null record) ends the pending state, and
+   non-admin memberships never enter it: their first render
+   is exactly as it always was. */
+function adminViewPending(){
+  if(state.demoMode||!state.user||!state.tenant) return false;
+  if(ADMIN_VIEW_OFF_SCREENS.has(state.screen)) return false;
+  const t=tenantEntry(state.tenant);
+  if(!t||t.role!=='admin') return false;
+  const o=state.adminOwner;
+  return !(o&&o.tenant===state.tenant);
+}
 /* The display name for the owner hero and medallion: the real
    person name when a source carries one, else the HQ's own
    display name (the documented fallback). */
@@ -3730,8 +3764,13 @@ function adminOwnerName(){
 function renderAdminBanner(){
   const root=$('adminBannerRoot'); if(!root) return;
   const on=adminViewActive();
-  document.body.classList.toggle('adminview', on);
-  root.innerHTML=on?`<div class="adminbanner" role="note"><b>Viewing as admin</b><span>${esc(chooseTenantName(tenantEntry(state.tenant)||{}))}</span></div>`:'';
+  /* Pending (2026-12-15): while the owner record loads, an
+     empty strip of the banner's own geometry (and the body's
+     offset class) reserves the space, so the layout does not
+     jump when the real strip lands. */
+  const pending=!on&&adminViewPending();
+  document.body.classList.toggle('adminview', on||pending);
+  root.innerHTML=on?`<div class="adminbanner" role="note"><b>Viewing as admin</b><span>${esc(chooseTenantName(tenantEntry(state.tenant)||{}))}</span></div>`:pending?`<div class="adminbanner adminbanner-pending" aria-hidden="true"></div>`:'';
 }
 /* Load (once per tenant per session) the owner record for the
    open HQ when the viewer's membership on it is admin. Fired
@@ -16638,7 +16677,15 @@ async function loadNotifs(markRead){
      the owner's records. */
   if(adminViewActive()){
     const all=(state.adminOwner&&state.adminOwner.notifications)||[];
-    let rows=all.filter(n=>n.tenant===state.tenant);
+    /* System updates are global to the identity: their API
+       shape carries tenant null by design (the store row and
+       the presenter both null it), so the tenant filter admits
+       them beside this HQ's own rows and the type/view filters
+       below treat them like any other row. Tenant equality
+       alone dropped every system update from this page: the
+       Dec 14 audit update sat in the payload and never
+       rendered, in All types or under System updates. */
+    let rows=all.filter(n=>n.tenant===state.tenant||n.type==='system_update');
     if(state.notifType!=='all') rows=rows.filter(n=>n.type===state.notifType);
     rows=rows.filter(n=>(state.notifView==='archived'?'archived':'active')===(n.view||'active'));
     state.notifItems=rows;
