@@ -1066,21 +1066,47 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
    controls take events, the floor bar's standing
    discipline; it rides inside the field layer at z-index 6,
    under the field's own overlays (7). */
+/* STRIPFIX (2026-12-15): the strip restyled to Hayden's
+   strip rule (canon, HWHQ-TEMPLATE14-ADOPTION-2026-12-15):
+   SMALL, NON-INVASIVE, NO OUTLINE BOX. The strip carries no
+   ground, no border, and no shadow of its own: quiet text and
+   small borderless chips float directly over the floor, and
+   the per-text scrim shadows (the caption, the band labels,
+   the verdict, and now the name) carry legibility where the
+   box ground used to. At rest the whole strip sits at
+   reduced presence, only noticed when looked for; reaching
+   for it (hover, focus within, a touch press) brings it
+   fully forward. Reduced Motion makes the presence change
+   instant. The controls keep their full size and targets:
+   only the chrome quieted. The geometry above (seat, width
+   reserve, click transparency) is unchanged. */
 .floorstrip{
   position:absolute; left:50%; bottom:12px; transform:translateX(-50%); z-index:6;
   width:min(900px,calc(100% - 340px));
-  display:flex; flex-direction:column; gap:6px;
-  background:rgba(10,17,30,.86); border:1px solid var(--line); border-radius:14px;
-  padding:10px 14px; pointer-events:none;
-  box-shadow:0 14px 34px rgba(0,0,0,.4);
+  display:flex; flex-direction:column; gap:4px;
+  padding:2px 6px; pointer-events:none;
+  opacity:.55; transition:opacity .25s ease;
+}
+.floorstrip:hover,.floorstrip:focus-within,.floorstrip:active{opacity:1}
+@media (prefers-reduced-motion: reduce){
+  .floorstrip{transition:none}
 }
 .floorstrip>*{pointer-events:auto}
 .floorstrip-head{display:flex; align-items:center; gap:10px}
-.floorstrip-name{margin:0; margin-right:auto; font-size:17px; font-weight:760; letter-spacing:-.3px}
+.floorstrip-name{margin:0; margin-right:auto; font-size:15px; font-weight:760; letter-spacing:-.3px; text-shadow:0 1px 10px rgba(0,0,0,.9), 0 0 3px rgba(0,0,0,.65)}
 .floorstrip select.field{background:rgba(12,22,38,.88)}
-.floorstrip .homeorb-verdict{margin:0; text-align:left; font-size:15px}
+.floorstrip .homeorb-verdict{margin:0; text-align:left; font-size:13.5px}
 .floorstrip-bands{display:flex; flex-direction:column; gap:6px}
-.floorstrip-cap{text-align:left; text-shadow:0 1px 8px rgba(0,0,0,.9), 0 0 3px rgba(0,0,0,.65)}
+.floorstrip-cap{text-align:left; font-size:12.5px; text-shadow:0 1px 8px rgba(0,0,0,.9), 0 0 3px rgba(0,0,0,.65)}
+/* The strip's chips and segments are borderless (the rule):
+   no box ground, no outline; a lit chip reads by its cyan
+   text, its weight, and a soft underline, never colour
+   alone. Their targets stay at the humane 36px. */
+.floorstrip .chiprail .chip{background:transparent; border-color:transparent; min-height:36px; padding:5px 10px; font-size:13px}
+.floorstrip .chiprail .chip.on{border-color:transparent; box-shadow:inset 0 -2px 0 var(--cyan)}
+.floorstrip .pfseg{background:transparent; border-color:transparent; padding:0; gap:2px}
+.floorstrip .pfseg-btn{min-height:36px; padding:6px 10px; font-size:13.5px}
+.floorstrip .pfseg-btn.on{background:rgba(22,35,58,.6); border-color:transparent}
 .floorstrip #partnerBandBar{align-items:stretch; margin-top:0}
 .floorstrip #partnerBandBar .floorbandrow{justify-content:flex-start}
 .floorstrip .tylerlevel{margin:2px 0 0}
@@ -1141,6 +1167,17 @@ body.profile-panel-open .concierge-float{right:calc(min(440px,100vw) + 16px)}
 body.profile-panel-open .appcluster{right:calc(min(440px,100vw) + 16px)}
 body.profile-panel-open .profile-float{right:calc(min(440px,100vw) + 16px)}
 body.profile-panel-open .mtrack,body.profile-panel-open .mtrack-tab{right:calc(min(440px,100vw) + 16px)}
+/* STRIPFIX (2026-12-15): while the selection heads-up card
+   is open (body.orb-card-open, kept by syncOrbCardClass at
+   the card's two choke points), the mission tracker steps
+   aside entirely: the card follows its dot anywhere on the
+   field, including under the tracker's top-right seat
+   (VERIFYWALK6: a high dot's card opened with its top
+   covered by the tracker window). The tracker returns the
+   moment the selection clears; opening the profile from the
+   card hands over to the panel discipline above in the same
+   motion (the card's open path clears the selection first). */
+body.orb-card-open .mtrack,body.orb-card-open .mtrack-tab{display:none}
 @media (prefers-reduced-motion: reduce){
   .orbstream{transition:none}
 }
@@ -1486,7 +1523,12 @@ html[data-theme="light"] .bandlabel{background:rgba(255,255,255,.97); box-shadow
 html[data-theme="light"] .orbintro{background:rgba(255,255,255,.9)}
 html[data-theme="light"] .floorstrip select.field,
 html[data-theme="light"] .orbstream{background:rgba(248,250,253,.97)}
-html[data-theme="light"] .floorstrip{background:rgba(255,255,255,.94)}
+/* STRIPFIX: the light strip carries no ground either (the
+   strip rule); its chips and segments stay borderless, and
+   the lit segment reads by a soft ink fill. */
+html[data-theme="light"] .floorstrip .chiprail .chip{background:transparent}
+html[data-theme="light"] .floorstrip .pfseg{background:transparent; border-color:transparent}
+html[data-theme="light"] .floorstrip .pfseg-btn.on{background:rgba(23,43,66,.12)}
 html[data-theme="light"] .pagepanel{background:rgba(248,250,253,.97)}
 html[data-theme="light"] .orbqueue{background:rgba(248,250,253,.97)}
 html[data-theme="light"] .floorseg,
@@ -1576,7 +1618,7 @@ html[data-theme="light"] .pstateline{border-color:rgba(31,120,168,.4)}
      100px tall. The profile panel takes the full width, and
      the generalized widgets that ride its outer edge at
      desktop widths hide instead: no outer edge is visible. */
-  .floorstrip{bottom:118px; width:calc(100% - 150px); padding:8px 10px}
+  .floorstrip{bottom:118px; width:calc(100% - 150px); padding:4px 6px}
   .orbtab.pagetab{bottom:268px}
   .pagepanel{width:88%}
   .overlay-panel .popup{width:100vw}
@@ -5966,9 +6008,35 @@ function tylerBarHtml(){
    territory's auction when one exists, and Operating focuses
    through the same selection. The phase word persists in his
    lens. */
+/* STRIPFIX (2026-12-15): each drill level carries its OWN
+   lens. The partner lens is one stored entry per lane, so
+   without this a level inherits whatever bands the level
+   above it had lit: entering Participants with the auctions
+   level's Approved band lit left the level's one staged bid
+   ghosted in the field and filtered out of its own working
+   set (VERIFYWALK6). The memory is session state keyed by
+   level name: leaving a level stores its {dimension, lit}
+   here; a level entered for the first time starts on All
+   (no band lit, the lane's current dimension); coming back
+   restores exactly the lens the level was left with. Every
+   level change funnels through the drill functions,
+   tylerGoBack, or setTylerPhase, and each calls this after
+   mutating the drill state, before the reload. */
+function tylerAdoptLevelLens(fromLevel){
+  const mem=(state.tylerLevelLens=state.tylerLevelLens||{});
+  const cur=partnerLensOf('tyler');
+  mem[fromLevel]={dimension:cur.dimension, lit:[...(cur.lit||[])]};
+  const toLevel=tylerLevel();
+  if(toLevel===fromLevel) return;
+  const saved=mem[toLevel];
+  setPartnerLens('tyler', saved?{...cur, dimension:saved.dimension, lit:[...saved.lit]}:{...cur, lit:[]});
+  persistPartnerLens();
+  applyPartnerLens();
+}
 function setTylerPhase(phase){
   const t=tylerOrbState();
   if(t.phase===phase||!TYLER_PHASES.some(([k])=>k===phase)) return;
+  const fromLevel=tylerLevel();
   t.phase=phase;
   if(phase==='auctioning'){
     const a=((state.tylerOrbData||{}).auctions||[]).find(x=>x.territorySourceId===t.terrId);
@@ -5976,6 +6044,7 @@ function setTylerPhase(phase){
   }else{
     t.auctionId=null;
   }
+  tylerAdoptLevelLens(fromLevel);
   clearOrbSelection();
   const lens=partnerLensOf('tyler');
   setPartnerLens('tyler', {...lens, phase});
@@ -5984,32 +6053,40 @@ function setTylerPhase(phase){
   loadOrbData();
 }
 function tylerGoBack(to){
+  const fromLevel=tylerLevel();
   const t=tylerOrbState();
   if(to==='territories'){ t.terrId=null; t.industry=null; }
   else if(to==='industries'){ t.industry=null; }
   else if(to==='auctions'){ t.auctionId=null; }
   else return;
+  tylerAdoptLevelLens(fromLevel);
   clearOrbSelection();
   loadOrbData();
 }
 function drillTylerTerritory(id){
   const rec=orbRecord(id); if(!rec||rec.kind!=='tyler-territory') return;
+  const fromLevel=tylerLevel();
   const t=tylerOrbState();
   t.terrId=rec.terrSourceId; t.industry=null;
+  tylerAdoptLevelLens(fromLevel);
   clearOrbSelection();
   loadOrbData();
 }
 function drillTylerIndustry(id){
   const rec=orbRecord(id); if(!rec||rec.kind!=='tyler-industry') return;
+  const fromLevel=tylerLevel();
   const t=tylerOrbState();
   t.industry=rec.industry;
+  tylerAdoptLevelLens(fromLevel);
   clearOrbSelection();
   loadOrbData();
 }
 function drillTylerAuction(id){
   const rec=orbRecord(id); if(!rec||rec.kind!=='tyler-auction') return;
+  const fromLevel=tylerLevel();
   const t=tylerOrbState();
   t.auctionId=rec.auction?rec.auction.id:null;
+  tylerAdoptLevelLens(fromLevel);
   clearOrbSelection();
   loadOrbData();
 }
@@ -17232,11 +17309,17 @@ function mountOrb(){
     const core=orbCoreLabel();
     orbInst=window.HWOrb.create(cv,{
       bands:ORB_BANDS, states:orbStatesFor(),
-      /* FLOORBANDS (Floor surface only): the banding
-         dimensions, the ring self-labels, and the restored
-         lens. The home mount passes none of these, so the
-         home field is the standing field exactly. */
-      ...(orbSurface()==='floor'?{
+      /* FLOORBANDS: the banding dimensions, the ring
+         self-labels, and the restored lens, on the Floor.
+         STRIPFIX (2026-12-15): the client and demo homes
+         take the same spread now: their strips carry the
+         band bar (homeOrbHtml / demoOrbHomeHtml), and the
+         bar's lens is the one shared floor lens, so the
+         home field bands and spotlights exactly as the
+         Floor does under it. Partner homes are excluded:
+         they take the PARTNERORB spread below instead, and
+         the two never both fire for one mount. */
+      ...(orbSurface()==='floor'||(orbSurface()==='home'&&(tenantEntry(state.tenant)||{}).type!=='partner')?{
         dimensions:{
           priority:{bands:FLOOR_BANDS_BY_DIM.priority, fallback:'intel'},
           freshness:{bands:FLOOR_BANDS_BY_DIM.freshness, fallback:'stale'},
@@ -17262,8 +17345,8 @@ function mountOrb(){
          dimensions, the ring self-labels and band label popup,
          the restored per-lane lens, and the family tint
          palette (HWOrb 1.13.0). A separate spread from the
-         Floor's: the client home mount passes none of it, so
-         the client home field is the standing field exactly. */
+         Floor's: the client home mount passes none of it (it
+         takes the FLOORBANDS spread above instead). */
       ...(orbSurface()==='home'&&(tenantEntry(state.tenant)||{}).type==='partner'?{
         dimensions:partnerOrbDimensions(),
         bandLabels:true,
@@ -17686,6 +17769,15 @@ function homeVerdictLine(){
   if((f&&f.stale)||state.boardStale) line+=' The board may be stale: the last sync did not complete.';
   return line;
 }
+/* STRIPFIX (2026-12-15): the client home's strip carries
+   the Standard 13 band bar too (the same #floorBandBar the
+   Floor renders, fed by the one shared floor lens).
+   VERIFYWALK6 found the home shipped TEMPLATE14's strip
+   with name, verdict, and caption but no Band by / Show
+   controls anywhere, while the partner homes rendered
+   theirs; the bar and the mount's banding spread (mountOrb)
+   land here so every orb surface carries the strip whole.
+   The demo home below carries it the same way. */
 function homeOrbHtml(v, tag){
   const open=!!state.homeFeedOpen;
   const queue=[...leads().filter(l=>l.status==='new')]
@@ -17713,6 +17805,7 @@ function homeOrbHtml(v, tag){
     <div class="floorstrip">
       <div class="floorstrip-head"><h1 class="floorstrip-name">${esc(v.name)} OpportunityHQ${tag}</h1></div>
       <p class="homeorb-verdict">${esc(homeVerdictLine())}</p>
+      <div class="floorstrip-bands" id="floorBandBar">${floorBandBarHtml()}</div>
       <div class="floorstrip-cap">
         ${freshnessHtml(v.sync)}
         <p class="muted" id="orbThinNote" style="margin:0"></p>
@@ -17773,6 +17866,7 @@ function demoOrbHomeHtml(v, tag){
     <div class="floorstrip">
       <div class="floorstrip-head"><h1 class="floorstrip-name">${esc(v.name)} OpportunityHQ${tag}</h1></div>
       <p class="homeorb-verdict">${esc(homeVerdictLine())}</p>
+      <div class="floorstrip-bands" id="floorBandBar">${floorBandBarHtml()}</div>
       <div class="floorstrip-cap">
         <p class="muted" id="orbThinNote" style="margin:0"></p>
       </div>
@@ -17960,6 +18054,17 @@ function orbCardLabelStatus(rec){
   const l=rec.lead||rec;
   return {label:typeLabel(l), status:statusLabel(rec.status||l.status||'')};
 }
+/* STRIPFIX (2026-12-15): body.orb-card-open mirrors the
+   selection heads-up card's life, the same body-class
+   discipline as profile-panel-open: the mission tracker
+   hides while the class stands (see the stylesheet) and
+   returns when it clears. Kept at the card's two choke
+   points, openOrbHoverCard and clearOrbSelection, through
+   which every open and every dismissal already runs. */
+function syncOrbCardClass(){
+  if(typeof document==='undefined'||!document.body||!document.body.classList) return;
+  document.body.classList.toggle('orb-card-open', !!state.orbCardId);
+}
 function openOrbHoverCard(id){
   const rec=orbRecord(id); if(!rec) return;
   hideOrbHover();
@@ -17981,6 +18086,7 @@ function openOrbHoverCard(id){
   </div>`;
   positionOrbCard();
   if(orbCardRaf===null) orbCardRaf=requestAnimationFrame(orbCardFollow);
+  syncOrbCardClass();
 }
 function positionOrbCard(){
   const root=$('orbCardRoot'); const frame=$('orbCanvas');
@@ -18020,6 +18126,7 @@ function clearOrbSelection(){
   if(orbCardRaf!==null){ cancelAnimationFrame(orbCardRaf); orbCardRaf=null; }
   const root=$('orbCardRoot'); if(root) root.innerHTML='';
   if(orbInst&&orbInst.setSelected) orbInst.setSelected(null);
+  if(typeof syncOrbCardClass==='function') syncOrbCardClass();
 }
 /* Keyboard orb navigation (GUI P4, A6): the arrow keys walk
    the field's selection one dot at a time through the
