@@ -5261,6 +5261,15 @@ function normalizePartnerLens(slug, v){
       out.lit=[...new Set((Array.isArray(v.lit)?v.lit:[]).filter(k=>keys.has(k)))];
     }
   }
+  /* PARTNERORB2: a stored lens written while the split rail
+     still multi-toggled can carry several lit families; the
+     lane switcher shows exactly one, so the restore collapses
+     to the first lit family in band order. Other dimensions
+     keep every lit key they carry. */
+  if(split&&out.dimension===split.key&&out.lit.length>1){
+    const order=(partnerBandsByDim(slug)[split.key]||[]).map(b=>b.key);
+    out.lit=[order.find(k=>out.lit.includes(k))||out.lit[0]];
+  }
   if(slug==='tyler'&&['building','auctioning','operating'].includes(v.phase)) out.phase=v.phase;
   return out;
 }
@@ -5332,6 +5341,22 @@ function setPartnerDimension(dim){
 function togglePartnerBand(key){
   const slug=state.tenant;
   const lens=partnerLensOf(slug);
+  const split=PARTNER_SPLIT_DIMS[slug];
+  /* PARTNERORB2 (2026-12-15): the split dimension's rail IS
+     the lane switcher (Michael's streams, Austin's tracks,
+     Regene's ICP filter), and a switcher lights exactly one
+     view at a time: tapping a family selects it alone, and
+     tapping the lit family returns to the collective view
+     (the All chip's position). The other dimensions (Stage,
+     Freshness, Tyler's Territory) keep the Standard 13
+     multi-toggle exactly as before. */
+  if(split&&lens.dimension===split.key){
+    const lit=(lens.lit&&lens.lit.length===1&&lens.lit[0]===key)?[]:[key];
+    setPartnerLens(slug, {...lens, lit});
+    applyPartnerLens();
+    persistPartnerLens();
+    return;
+  }
   const lit=new Set(lens.lit||[]);
   if(lit.has(key)) lit.delete(key); else lit.add(key);
   setPartnerLens(slug, {...lens, lit:[...lit]});
