@@ -3951,16 +3951,24 @@ function vHome(){
     <button class="quiet" data-nav="choose" data-mission-target="switch-hq">Switch HQ</button>`, null, true);
     return;
   }
-  /* Demo home (2026-12-08): in demo mode the Demo pill replaces
-     the version tag, the slim banner names the mode and carries
-     an Exit demo button, the console is the demo set (the
-     opportunity, list, insight, and help entries; the bell
-     carries the demo's notices, as live), and Exit demo
-     replaces Switch HQ. The demo never mounts an orb (Build B):
-     its home is exactly this console. */
+  /* Demo home (2026-12-08; orb field added 2026-12-14): in
+     demo mode the Demo pill replaces the version tag. The demo
+     home is the orb home a client HQ carries (demoOrbHomeHtml:
+     the field, the banner naming the mode, the demo set of
+     entries, Exit demo in place of Switch HQ), because the
+     demo is the prospect-facing surface and Standard 7 runs
+     the app's real interface on the sample data. The legacy
+     posture keeps the classic console below, word for word. */
   const tagName=state.demoMode?'Demo':(v.version&&v.version!=='full'?v.version.charAt(0).toUpperCase()+v.version.slice(1):'');
   const tag=tagName?`<span class="tag">${esc(tagName)}</span>`:'';
   if(state.demoMode){
+    if(state.orbView!=='legacy'){
+      panelClass('panel-dash');
+      panel(demoOrbHomeHtml(v, tag), null, true);
+      mountOrb();
+      loadOrbData();
+      return;
+    }
     panel(`<div style="margin-bottom:12px">${orbIntroWidgetHtml()}</div>
   <h1 class="title">${esc(v.name)} OpportunityHQ${tag}</h1>
   <div class="demobanner"><span>You are viewing a demo with sample data. Nothing here is a real lead.</span><button class="demobtn" data-demo-exit="1">Exit demo</button></div>
@@ -13945,7 +13953,7 @@ const FLOOR_FAMILY_FILTERS=[['all','All events'],['leads','Leads'],['scans','Sca
 const FLOOR_PILL_STATES=['found','staged','approved','contacted','replied','booked'];
 function openFloorFeed(){
   missionEvent('look-around');
-  state.floorTenant='all'; state.floorFamily='all'; state.floorItems=null; state.floorErr='';
+  state.floorTenant=state.demoMode?DEMO_SLUG:'all'; state.floorFamily='all'; state.floorItems=null; state.floorErr='';
   state.floorStreamOpen=false; state.orbFailed=false; state.orbLastTap=null;
   go('floor');
   startOrb();
@@ -13953,6 +13961,9 @@ function openFloorFeed(){
 }
 async function loadFloor(){
   if(state.screen!=='floor') return;
+  /* Demo mode never loads the stream (Standard 7: the read is
+     authenticated): the stream is empty; the orb reads the store. */
+  if(state.demoMode){ state.floorItems=[]; state.floorSync=null; state.floorErr=''; render(); if(orbSurface()==='floor') loadOrbData(); return; }
   state.floorItems=null; state.floorErr='';
   render();
   try{
@@ -13993,8 +14004,11 @@ function floorPills(ev){
    never a blank panel: if the library is missing or fails to
    construct, the panel says so and the Stream tab still has the
    full feed. The Floor Feed screen is admin-only by construction:
-   it renders only from the admin-gated picker entry, and demo
-   mode never reaches it. Since Build B (2026-12-12) the same
+   it renders only from the admin-gated picker entry; in demo
+   mode (2026-12-14) the same screen renders over the sample
+   store instead, its stream empty and its field fed by
+   loadOrbData's demo branch, with no admin read behind it.
+   Since Build B (2026-12-12) the same
    machinery also mounts on the OpportunityHQ home (orbSurface):
    there the data is the tenant's own lead read only, because
    the floor-events endpoint is admin-scoped and a client
@@ -14129,18 +14143,31 @@ function stopOrb(){
    render() stops the orb when neither is live, and the refresh
    timer and the data loader key off the surface instead of the
    screen alone. Partner homes never surface (their branch of
-   vHome returns before the orb home), and demo never does. */
+   vHome returns before the orb home). The demo surfaces exactly
+   as a client tenant does (Hayden, 2026-12-14): Demo Funding
+   Co is an opportunity tenant, so its home and its Floor Feed
+   carry the field, fed from the sample store by loadOrbData's
+   demo branch; the legacy posture still closes the gate. */
 function orbSurface(){
-  if(state.demoMode) return null;
   if(state.orbView==='legacy') return null;
   if(state.screen==='floor') return 'floor';
   if(state.screen==='home'&&state.tenant&&tenantEntry(state.tenant)?.type!=='partner') return 'home';
   return null;
 }
 function ensureOrbTimer(){
-  if(orbTimer) return;
+  /* Demo (2026-12-14): no timer is armed. The sample store is
+     static in memory, so the demo surfaces load once on mount
+     (the demo home and startOrb call loadOrbData directly); a
+     30-second cycle would only recompute the same dots. A
+     timer armed by an earlier signed-in session in the same
+     page still ticks, so the callback refreshes whatever
+     surface is live (the demo branch included) instead of
+     stopping a demo field. Signed-in behavior is unchanged:
+     the demo flag is false there, so the arming and the
+     callback condition read exactly as before. */
+  if(orbTimer||state.demoMode) return;
   orbTimer=setInterval(()=>{
-    if(orbSurface()&&!state.demoMode) loadOrbData();
+    if(orbSurface()) loadOrbData();
     else stopOrb();
   },ORB_REFRESH_MS);
 }
@@ -14243,7 +14270,40 @@ function updateOrbThinNote(){
 }
 async function loadOrbData(){
   const surface=orbSurface();
-  if(!surface||state.demoMode) return;
+  if(!surface) return;
+  if(state.demoMode){
+    /* Demo branch (Hayden, 2026-12-14): the demo's dots are
+       the sample store's own leads, mapped through the same
+       status table the board read uses, so the field shows
+       exactly the bands the demo feed shows. No network call
+       of any kind (Standard 7): the records are built from
+       DATA[DEMO_SLUG] in memory, scoped to the demo tenant
+       alone whatever the floor filter says, and they carry
+       no floor events (the floor-events endpoint is
+       admin-scoped and authenticated; the demo never reads
+       it). The liveness stamp stays unset: the demo has no
+       live feed to claim, so the tab dots stay dark. */
+    const rows=(DATA&&DATA[DEMO_SLUG]&&DATA[DEMO_SLUG].leads)||[];
+    const dots=[]; const seen=new Set(); const records={};
+    for(const l of rows){
+      if(!l.id||seen.has(l.id)) continue;
+      seen.add(l.id);
+      const st=ORB_STATE_BY_STATUS[l.status]||'staged';
+      dots.push({id:l.id, state:st});
+      records[l.id]={id:l.id, tenant:DEMO_SLUG, title:l.title||'', state:st, status:l.status||'', area:l.area||'', type:l.type||'', amount:l.amount||null, intent:l.intent||'', lead:l, events:[]};
+    }
+    if(orbSurface()!==surface) return;
+    state.orbRecords=records;
+    const libRecords=dots.map(d=>{
+      const rec=records[d.id]||{};
+      return {id:d.id, state:d.state, label:rec.title||'', statusLine:`${d.state} · ${rec.area||''}`, events:[]};
+    });
+    orbPayload={records:libRecords, events:[], volume:0};
+    if(orbInst){ orbInst.setData(orbPayload); updateOrbThinNote(); }
+    state.feedOk=false;
+    updateFeedDots();
+    return;
+  }
   /* The reads are the shell's own tenant-scoped paths. Board
      tenants read their leads (the same /api/leads call
      loadTenantData makes); partner tenants hold no leads, so
@@ -14504,6 +14564,56 @@ function homeOrbHtml(v, tag){
     </div>
     ${hadosStripHtml()}
     <button class="quiet" data-nav="choose" data-mission-target="switch-hq">Switch HQ</button>
+  </div>`;
+}
+/* The demo home's orb field (Hayden, 2026-12-14): the demo
+   carries the same orb home a client HQ carries, over the
+   sample store: the full-window field, the Feed tab with the
+   sample 'new' queue, the verdict line, and the demo's own
+   action set (the console set it has always carried:
+   Opportunities, Saved Lists, Insights, Help Desk), with the
+   demo banner and Exit demo riding the cluster in place of
+   Switch HQ. The field is fed by loadOrbData's demo branch;
+   nothing here reads the network. The legacy posture keeps
+   the classic console instead (vHome's demo branch). */
+function demoOrbHomeHtml(v, tag){
+  const open=!!state.homeFeedOpen;
+  const queue=[...leads().filter(l=>l.status==='new')]
+    .sort((a,b)=>((fresh(b)?1:0)-(fresh(a)?1:0))||(strength(b)-strength(a)));
+  const rows=queue.length
+    ?queue.map(l=>`<button class="row leadbtn" data-home-lead="${esc(l.id)}"><span class="lt">${esc(l.title)}</span><span class="lm">${esc(l.area)} · ${esc(strengthWord(l))}${fresh(l)?' · Hot':''} · ${esc(ageLabel(l))}</span></button>`).join('')
+    :`<p class="muted">You are all caught up.</p>`;
+  const stage=state.orbFailed
+    ?`<p class="err">The orb module could not load. The Feed tab still has your opportunities.</p>`
+    :`<canvas id="orbCanvas" class="orbcanvas" aria-label="Your opportunities orb"></canvas>`;
+  return `<div class="orbdash homeorb">
+    <div id="orbStage" data-mission-target="orb">${stage}</div>
+    <div id="orbHoverRoot"></div>
+    <div id="orbCardRoot"></div>
+    ${orbIntroWidgetHtml()}
+    <button class="orbtab" id="homeFeedTab" aria-expanded="${open?'true':'false'}" aria-controls="homeFeedPanel"><span class="feeddot${feedLive()?' live':''}" data-feeddot="1" aria-hidden="true"></span>Feed</button>
+    <div class="orbstream${open?' open':''}" id="homeFeedPanel" aria-hidden="${open?'false':'true'}">
+      <div class="orbstream-head">
+        <span class="strong">New opportunities</span>
+        <button class="quiet orbstream-x" id="homeFeedClose" aria-label="Close feed">✕</button>
+      </div>
+      <div class="orbstream-body"><div class="rows">${rows}</div></div>
+    </div>
+    <div class="orbdash-cap">
+      <p class="muted" id="orbThinNote" style="margin:0"></p>
+    </div>
+  </div>
+  <div class="homeorb-top">
+    <h1 class="homeorb-title">${esc(v.name)} OpportunityHQ${tag}</h1>
+    <div class="demobanner"><span>You are viewing a demo with sample data. Nothing here is a real lead.</span><button class="demobtn" data-demo-exit="1">Exit demo</button></div>
+    <p class="homeorb-verdict">${esc(homeVerdictLine())}</p>
+    <div class="homeorb-actions">
+      <button class="bigbtn primary" data-nav="opps" data-mission-target="feed">Opportunities</button>
+      ${listsOnFor(state.tenant)?`<button class="bigbtn" data-nav="lists" data-mission-target="lists">Saved Lists${listsPendingTotal()>0?` <span class="count">(${listsPendingTotal()})</span>`:''}</button>`:''}
+      <button class="bigbtn" data-nav="insights" data-mission-target="insights">Insights</button>
+      <button class="bigbtn" data-nav="help" data-mission-target="help-desk">Help Desk</button>
+    </div>
+    <button class="quiet" data-demo-exit="1">Exit demo</button>
   </div>`;
 }
 /* The home feed tab toggle: the floor stream toggle's twin.
@@ -14860,7 +14970,7 @@ function openOrbCard(id){
     ${leadProfileHtml(l,{tenantName:tname, events:evs})}
     <div class="stack" style="margin-top:14px">
       <button class="bigbtn primary" data-orb-contact="${esc(id)}">Contact</button>
-      ${l.status==='new'?`<button class="bigbtn" data-orb-decide="reviewing" data-orb-rec="${esc(id)}">Approve</button>
+      ${!state.demoMode&&l.status==='new'?`<button class="bigbtn" data-orb-decide="reviewing" data-orb-rec="${esc(id)}">Approve</button>
       <button class="bigbtn" data-orb-decide="passed" data-orb-rec="${esc(id)}">Archive</button>`:''}
       <button class="bigbtn" data-orb-open="${esc(id)}">Open record</button>
     </div>
@@ -15024,7 +15134,12 @@ function floorStreamBodyHtml(){
   </div>`).join('');
 }
 function vFloor(){
-  const tenantOpts=`<option value="all"${state.floorTenant==='all'?' selected':''}>All tenants</option>`+(state.tenants||[]).map(t=>`<option value="${esc(t.tenant)}"${state.floorTenant===t.tenant?' selected':''}>${esc(t.name||tenantMeta(t.tenant).name)}</option>`).join('');
+  /* Demo (2026-12-14): the filter names the one demo HQ alone.
+     There is no all-tenants view in the demo, because there are
+     no other tenants in it, invented or otherwise. */
+  const tenantOpts=state.demoMode
+    ?`<option value="${DEMO_SLUG}" selected>${esc(DEMO_NAME)}</option>`
+    :`<option value="all"${state.floorTenant==='all'?' selected':''}>All tenants</option>`+(state.tenants||[]).map(t=>`<option value="${esc(t.tenant)}"${state.floorTenant===t.tenant?' selected':''}>${esc(t.name||tenantMeta(t.tenant).name)}</option>`).join('');
   const familyOpts=FLOOR_FAMILY_FILTERS.map(([v,l])=>`<option value="${v}"${state.floorFamily===v?' selected':''}>${l}</option>`).join('');
   /* The legacy Floor Feed (Orb Intro package, 2026-12-12):
      with orb_view 'legacy' the stream is a plain panel list,
@@ -15479,6 +15594,10 @@ function exitDemo(){
   state.demoMode=false;
   state.demoNotifs=null;
   DATA=null;
+  /* The demo's orb state goes with the dataset (2026-12-14):
+     the sample records and the payload built from them clear,
+     so a later sign-in's first mount never feeds sample dots. */
+  state.orbRecords=null; orbPayload=null;
   state.tenant=null; state.tenants=[]; state.user=null;
   state.selected=null; state.oppView=null; state.county=null; state.lastSearch='';
   state.lists=null; state.listsTenant=null; state.editListId=null; state.editItems=null;
