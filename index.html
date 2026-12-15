@@ -1369,6 +1369,12 @@ async function bootstrap(){
     const me=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/me');
     state.user=me.email;
     state.tenants=me.tenants||[];
+    /* MissionHQ (2026-12-14): start the hwfeed settings load
+       (which adopts the mission state and starts the bell
+       nudge) at sign-in, not only when a Profile screen first
+       renders its settings stack. The loader is guarded per
+       user, so this is a no-op when a load already ran. */
+    loadHwfeedSettings();
     loadOrbViewPref();
     DATA={};
     state.busy=false;
@@ -2313,7 +2319,7 @@ function bellTabsHtml(){
 function missionsTabHtml(){
   const ms=state.missionState;
   const tabs=bellTabsHtml();
-  if(!ms) return `<h1 class="title">MissionHQ</h1>${tabs}<div class="empty">Loading your missions…</div>`;
+  if(!ms){ loadHwfeedSettings(); return `<h1 class="title">MissionHQ</h1>${tabs}<div class="empty">Loading your missions…</div>`; }
   const prof=state.missionProfile||{level:1, title:'Newcomer'};
   const card=missionCardDef();
   const active=missionActiveDef();
@@ -2378,6 +2384,7 @@ async function loadBellAchievements(){
   if(state.screen==='notifs'&&state.bellTab==='achievements') render();
 }
 function achievementsTabHtml(){
+  if(!state.missionProfile) loadHwfeedSettings();
   const prof=state.missionProfile||{xp:0, level:1, title:'Newcomer', nextLevelXp:100};
   const row=missionLevelRow(prof.level);
   const next=missionLevelRow(prof.level+1);
@@ -14725,6 +14732,7 @@ function vFloor(){
 const NOTIF_TYPE_LABELS={system_update:'System update',new_leads:'New leads',list_deadline:'List deadline',help_desk_call:'Help Desk',concierge_response:'Concierge',payment_term:'Payments & terms',stale_lead:'Going stale',partner_records:'New records',partner_receipt:'Receipt',partner_gate:'Gate',county_signal:'County signal',partner_onboarding:'Onboarding'};
 const NOTIF_TYPE_FILTERS=[['all','All types'],['system_update','System updates'],['new_leads','New leads'],['list_deadline','List deadlines'],['help_desk_call','Help Desk'],['concierge_response','Concierge'],['payment_term','Payments & terms'],['stale_lead','Going stale'],['partner_records','New records'],['partner_receipt','Receipts'],['partner_gate','Gates'],['county_signal','County signals'],['partner_onboarding','Onboarding']];
 async function openNotifs(from){
+  loadHwfeedSettings();
   state.notifFrom=from||'choose';
   state.notifTenant='all'; state.notifType='all'; state.notifView='active'; state.confirmReportId=null;
   state.notifItems=null;
