@@ -833,6 +833,38 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
 .orbstream-x{display:inline-block; margin:0; padding:6px 10px; font-size:15px; text-decoration:none}
 .orbstream-body{flex:1 1 auto; min-height:0; overflow-y:auto; padding:12px}
 .orbstream-body .card{margin-bottom:12px}
+/* FLOORBANDS (Standard 13, 2026-12-15): the band bar rides
+   directly under the Floor header bar, on the header's own
+   dark glass so the words read over the live field; the
+   queue tab mirrors the stream tab on the right edge and
+   its panel mirrors the stream panel, sliding in from the
+   right over the field (the canvas box never changes). */
+.orbdash-bands{position:absolute; top:104px; left:12px; right:12px; z-index:6; display:flex; flex-direction:column; gap:6px; pointer-events:none}
+.orbdash-bands>*{pointer-events:auto}
+.floorbandrow{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+.floorbandlab{flex:none; width:52px; font-size:12px; font-weight:750; letter-spacing:.6px; text-transform:uppercase; color:var(--ink); text-shadow:0 1px 8px rgba(0,0,0,.9), 0 0 3px rgba(0,0,0,.65)}
+.floorseg{flex:none; background:rgba(12,22,38,.88)}
+.chiprail{display:flex; gap:6px; flex-wrap:wrap}
+.chiprail .chip{background:rgba(12,22,38,.88); min-height:36px; padding:6px 12px; font-size:14px}
+.orbtab.right{left:auto; right:0; border-radius:12px 0 0 12px; border:1px solid var(--line); border-right:0}
+.orbqueue{
+  position:absolute; right:0; top:0; bottom:0; z-index:7; width:min(400px,86%);
+  display:flex; flex-direction:column;
+  background:rgba(10,17,30,.97); border-left:1px solid var(--line);
+  transform:translateX(105%); visibility:hidden;
+  transition:transform var(--dur-exit) var(--ease-exit), visibility 0s linear var(--dur-exit);
+}
+.orbqueue.open{transform:translateX(0); visibility:visible; transition:transform var(--dur-expand) var(--ease-expand)}
+.orbqueue-body{flex:1 1 auto; min-height:0; overflow-y:auto; padding:12px}
+.fqset{margin:0 0 10px; font-size:15px; font-weight:700}
+.fqgroup{margin-bottom:16px}
+.fqghead{display:flex; align-items:center; gap:8px; margin-bottom:8px}
+.fqghead .strong{margin-right:auto; font-size:15px}
+.feedsetbar{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px; padding:10px 12px; border:1px solid var(--line); border-radius:12px; background:rgba(22,35,58,.55); font-size:14px}
+.feedsetbar .chip{min-height:36px; padding:6px 12px; font-size:14px; margin-left:auto}
+@media (prefers-reduced-motion: reduce){
+  .orbqueue{transition:none}
+}
 .orbdash-cap{
   position:absolute; left:50%; bottom:12px; transform:translateX(-50%); z-index:5;
   width:min(560px,calc(100% - 190px)); text-align:center; pointer-events:none;
@@ -1160,6 +1192,10 @@ html[data-theme="light"] .orbcard{background:rgba(255,255,255,.97); box-shadow:0
 html[data-theme="light"] .orbintro{background:rgba(255,255,255,.9)}
 html[data-theme="light"] .orbdash-top select.field,
 html[data-theme="light"] .orbstream{background:rgba(248,250,253,.97)}
+html[data-theme="light"] .orbqueue{background:rgba(248,250,253,.97)}
+html[data-theme="light"] .floorseg,
+html[data-theme="light"] .chiprail .chip{background:rgba(255,255,255,.88)}
+html[data-theme="light"] .floorbandlab{text-shadow:0 1px 10px rgba(255,255,255,.8)}
 html[data-theme="light"] .homeorb-actions .bigbtn:not(.primary){background:rgba(255,255,255,.88)}
 html[data-theme="light"] .orbdash-title,
 html[data-theme="light"] .homeorb-title{text-shadow:0 1px 10px rgba(255,255,255,.8)}
@@ -1226,6 +1262,8 @@ html[data-theme="light"] .pstateline{border-color:rgba(31,120,168,.4)}
      reach both. */
   .orbtab{padding:10px 7px; font-size:13px; top:auto; bottom:160px; transform:none}
   .orbstream{width:88%}
+  .orbqueue{width:88%}
+  .orbdash-bands{top:118px}
   .orbdash-cap{bottom:118px; width:calc(100% - 120px)}
   .orbdash-top{flex-wrap:wrap}
   .homeorb-top{top:76px}
@@ -1310,6 +1348,16 @@ const state={
   missionFocus:null, sessionStepDone:false, missionNudgeDone:false,
   bellAch:null, bellAchLoaded:false, achView:'sphere', sphereSel:null,
   floorItems:null, floorTenant:'all', floorFamily:'all', floorErr:'', floorStreamOpen:false,
+  /* FLOORBANDS (Standard 13, 2026-12-15): the Floor lens
+     (dimension + lit band keys), restored per user from the
+     HWFeed state's filter_prefs.floorLens and written back on
+     every change; the queue panel's open state; and the
+     filter-then-task scopes (the lit set's record ids carried
+     into the Feed / the partner browsers, visibly indicated
+     and clearable; a tenant switch clears them). */
+  floorLens:{dimension:'status', lit:[]}, floorQueueOpen:false,
+  feedSetIds:null, feedSetLabel:'',
+  pfeedSetIds:null, pfeedSetLabel:'', pfeedSetTenant:null,
   orbFailed:false, orbLastTap:null, orbRecords:{}, orbHoverId:null, orbHoverTouch:false, homeFeedOpen:false, orbCardId:null,
   /* GUI P4: the keyboard-walked orb selection (orbKbdId), the
      home field's state snapshot for home-cluster round trips
@@ -1511,6 +1559,10 @@ async function bootstrap(){
 /* Pick an HQ: only now does that tenant's data load, then Home. */
 async function selectTenant(slug){
   state.tenant=slug;
+  /* FLOORBANDS: a Floor set scope belongs to the HQ it was
+     taken on; switching HQ clears both scopes. */
+  state.feedSetIds=null; state.feedSetLabel='';
+  state.pfeedSetIds=null; state.pfeedSetLabel=''; state.pfeedSetTenant=null;
   state.orbHomeSnap=null; /* a field snapshot belongs to the HQ it was taken on (GUI P4) */
   go('loading');
   try{
@@ -2034,6 +2086,10 @@ async function loadHwfeedSettings(){
        profile, and today's assignment ride this same read;
        adopting them starts the medallion nudge for the session. */
     if(feed.state){ adoptMissionState(feed.state); startMissionNudge(); }
+    /* FLOORBANDS lens memory: the stored Floor lens (the
+       filter_prefs floorLens the state read carries) restores
+       the Floor's banding exactly as the user left it. */
+    if(feed.state&&feed.state.filterPrefs) adoptFloorLens(feed.state.filterPrefs.floorLens);
   }catch(e){ state.hwFeedState=null; }
   try{
     const ach=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/hwfeed/achievements');
@@ -5846,6 +5902,14 @@ function vInvFeed(){
      his cards carry the rating control, never a decision. */
   if(BROWSER_MODE_BY_LANE[state.pfeedLane]==='rating') return vQueueFeed(entry, items);
   if(!items.length){
+    /* FLOORBANDS: a set scope that matches nothing on this
+       surface says so (with its clear), never the generic
+       not-boarded line. */
+    const scopeBar=pfeedScopeHtml();
+    if(scopeBar){
+      panel(`<h1 class="title">${esc(label)}</h1>${scopeBar}<div class="empty">No records in this Floor set on this surface.</div>`, corners('invmenu'), true);
+      return;
+    }
     const emptyAll=state.pfeedLane==='gator'
       ? 'No boarded Gator Community leads yet. Records appear here when a scanner batch is approved and boarded. This inventory also fills when your engine is built: your Master Assistant and Discovery seats come first, then scanning starts.'
       : state.pfeedLane==='operator'
@@ -5861,6 +5925,7 @@ function vInvFeed(){
     const noun=INV_NOUN[state.pfeedLane]||'leads';
     const emptyGroup=g==='approved'?`No approved ${noun} yet.`:`No archived ${noun} yet.`;
     panel(`<h1 class="title">${esc(label)} · ${g==='approved'?'Approved':'Archives'}</h1>
+  ${pfeedScopeHtml()}
   ${pfeedFreshnessHtml()}
   ${groupItems.length?`<div class="rows">${groupItems.map(invRowHtml).join('')}</div>`:`<div class="empty">${emptyGroup}</div>`}
   ${errHtml}`, corners('invmenu'), true);
@@ -5889,7 +5954,7 @@ function vInvFeed(){
     ${strengths.length?optRow('pfeedStrengthSel','Strength',[['all','All strengths'],...strengths.map(s=>[s,s])],state.pfeedStrength):''}
     ${areas.length>1?optRow('pfeedAreaSel','Area',[['all','All areas'],...areas.map(a=>[a,a])],state.pfeedArea):''}
   </div>`;
-  const controls=viewToggle+filterRow+pfeedFreshnessHtml();
+  const controls=pfeedScopeHtml()+viewToggle+filterRow+pfeedFreshnessHtml();
   if(state.pfeedView==='list'){
     const sorted=partnerSortItems(queue, state.pfeedSort);
     panel(`<h1 class="title">${esc(label)}</h1>${controls}
@@ -6446,7 +6511,7 @@ function queueFeedNav(delta){
 function vQueueFeed(entry, items){
   const label=entry.item.label;
   if(!items.length){
-    panel(`<h1 class="title">${esc(label)}</h1>${pfeedFreshnessHtml()}<div class="empty">No leads captured yet.</div>`, corners('invmenu'), true);
+    panel(`<h1 class="title">${esc(label)}</h1>${pfeedScopeHtml()}${pfeedFreshnessHtml()}<div class="empty">${state.pfeedSetIds&&state.pfeedSetTenant===state.tenant?'No records in this Floor set on this surface.':'No leads captured yet.'}</div>`, corners('invmenu'), true);
     return;
   }
   const g=state.pfeedGroup||'all';
@@ -6454,6 +6519,7 @@ function vQueueFeed(entry, items){
   if(g!=='all'){
     const title=g==='watch'?'Watch':g.slice(6);
     panel(`<h1 class="title">${esc(label)} · ${esc(title)}</h1>
+  ${pfeedScopeHtml()}
   ${pfeedFreshnessHtml()}
   ${groupItems.length?`<div class="rows">${groupItems.map(queueRowHtml).join('')}</div>`:`<div class="empty">No leads in this group yet.</div>`}`, corners('invmenu'), true);
     return;
@@ -6475,14 +6541,14 @@ function vQueueFeed(entry, items){
   </div>`;
   if(state.pfeedView==='list'){
     const sorted=partnerSortItems(groupItems, state.pfeedSort);
-    panel(`<h1 class="title">${esc(label)}</h1>${viewToggle}${pfeedFreshnessHtml()}
+    panel(`<h1 class="title">${esc(label)}</h1>${pfeedScopeHtml()}${viewToggle}${pfeedFreshnessHtml()}
   ${sorted.length?`<div class="rows">${sorted.map(queueListRow).join('')}</div>`:`<div class="empty">You are all caught up.</div>`}`, corners('invmenu'), true);
     return;
   }
   if(state.pfeedIndex>=groupItems.length) state.pfeedIndex=Math.max(0,groupItems.length-1);
   const it=groupItems[state.pfeedIndex]||null;
   if(!it){
-    panel(`<h1 class="title">${esc(label)}</h1>${viewToggle}
+    panel(`<h1 class="title">${esc(label)}</h1>${pfeedScopeHtml()}${viewToggle}
   <div class="empty">You are all caught up.</div>`, corners('invmenu'), true);
     return;
   }
@@ -6510,7 +6576,7 @@ function vQueueFeed(entry, items){
     ${navRow}
     <button class="feedmore" data-qmore="1">More info</button>
   </div>`;
-  panel(`<h1 class="title">${esc(label)}</h1>${viewToggle}${pfeedFreshnessHtml()}
+  panel(`<h1 class="title">${esc(label)}</h1>${pfeedScopeHtml()}${viewToggle}${pfeedFreshnessHtml()}
   <div class="feedpos">${state.pfeedIndex+1} of ${groupItems.length} · ${groupItems.length-state.pfeedIndex-1} left</div>
   <div class="feedstage">${card}</div>`, corners('invmenu'), true);
   renderFeedGlow(true);
@@ -7279,7 +7345,15 @@ function inventoryItems(lane){
   const kind=BROWSER_KIND_BY_LANE[lane]||'inventory_lead';
   const data=state.pipe?state.pipe[kind]:undefined;
   if(!data) return null;
-  const items=data.items||[];
+  let items=data.items||[];
+  /* FLOORBANDS filter-then-task: a Floor set scope narrows
+     every partner browser to the set's records. This reader
+     is the one choke point (the card feed, the group lists,
+     and the lead inventories all read through it), so the
+     scope holds on every partner surface at once. It applies
+     only on the HQ the set was taken on; a tenant switch
+     clears it (selectTenant). */
+  if(state.pfeedSetIds&&state.pfeedSetTenant===state.tenant) items=items.filter(i=>state.pfeedSetIds.has(i.id));
   /* The queue lane carries no per-item lane tag: every item of
      the trucker_lead read is Regene's queue. Every other browser
      lane filters its own kind's items by the recorded lane, so
@@ -7318,8 +7392,15 @@ function invGroupOf(it){
   if(s==='archived'||s==='passed') return 'archived';
   return 'working';
 }
+/* The partner Floor set scope bar (FLOORBANDS): rendered on
+   the partner structure surfaces while a set scope is active
+   for this HQ, naming the set with the one-tap clear. */
+function pfeedScopeHtml(){
+  if(!state.pfeedSetIds||state.pfeedSetTenant!==state.tenant) return '';
+  return `<div class="feedsetbar"><span>Floor set: <b>${esc(state.pfeedSetLabel)}</b></span><button class="chip" data-pfeedset-clear>Clear set filter</button></div>`;
+}
 function invListHtml(items,emptyAll,noun){
-  if(!items.length) return `<div class="empty">${emptyAll}</div>`;
+  if(!items.length) return `${pfeedScopeHtml()}<div class="empty">${state.pfeedSetIds&&state.pfeedSetTenant===state.tenant?'No records in this Floor set on this surface.':emptyAll}</div>`;
   const counts={working:0,approved:0,archived:0};
   for(const it of items) counts[invGroupOf(it)]+=1;
   const g=INV_GROUPS.some(([k])=>k===state.invGroup)?state.invGroup:'working';
@@ -7327,7 +7408,7 @@ function invListHtml(items,emptyAll,noun){
   const shown=items.filter(it=>invGroupOf(it)===g);
   const emptyGroup={working:`No ${noun} in the working list yet.`,approved:`No approved ${noun} yet.`,archived:`No archived ${noun} yet.`}[g];
   const rows=shown.length?`<div class="rows">${shown.map(it=>leadCardHtml(it, g==='approved'?approvedItemActs(it):'')).join('')}</div>`:`<div class="empty">${emptyGroup}</div>`;
-  return `<div class="notiffilters"><select class="field notifselect" id="invGroupSel" aria-label="Lead group">${opts}</select></div>
+  return `${pfeedScopeHtml()}<div class="notiffilters"><select class="field notifselect" id="invGroupSel" aria-label="Lead group">${opts}</select></div>
   ${rows}`;
 }
 function vGatorLeads(){
@@ -7787,6 +7868,12 @@ let feedDemoApplied=false;
 let feedDragActive=false;
 function feedQueue(){
   let ls=leads().filter(l=>l.status==='new');
+  /* FLOORBANDS filter-then-task: a Floor set scope narrows
+     the queue to the set's records before every other filter,
+     so the review works exactly the set the Floor lit. The
+     scope is visibly indicated (feedSetBarHtml) and clearable;
+     per-lead decisions stay the feed's own, one at a time. */
+  if(state.feedSetIds) ls=ls.filter(l=>state.feedSetIds.has(l.id));
   if(state.feedStatus==='hot') ls=ls.filter(fresh);
   if(state.feedStatus==='new') ls=ls.filter(l=>!fresh(l));
   if(state.feedStrength!=='all') ls=ls.filter(l=>strengthWord(l)===state.feedStrength);
@@ -7795,6 +7882,15 @@ function feedQueue(){
   return ls.sort((a,b)=>((fresh(b)?1:0)-(fresh(a)?1:0))||(strength(b)-strength(a)));
 }
 const feedCurrent=()=>feedQueue()[state.feedIndex]||null;
+/* The Floor set scope bar (FLOORBANDS): rendered in every
+   Feed presentation while a set scope is active, naming the
+   set and how many of its records stand in the queue (the
+   queue's own count, so the bar and the queue never
+   disagree), with the one-tap clear. */
+function feedSetBarHtml(n){
+  if(!state.feedSetIds) return '';
+  return `<div class="feedsetbar"><span>Floor set: <b>${esc(state.feedSetLabel)}</b> · ${n} in queue</span><button class="chip" data-feedset-clear>Clear set filter</button></div>`;
+}
 /* One feed page, two menu presets (Hayden, 2026-11-23): All
    Opportunities opens it with the Status filter at All, Hot
    Opportunities with Status at Hot. Filter changes afterwards
@@ -8426,6 +8522,7 @@ function vFeed(){
   ${viewToggle}${listCtl}
   <button class="chip${state.feedSwipe?' on':''}" id="feedSwipeToggle" aria-pressed="${state.feedSwipe}">Swipe mode: ${state.feedSwipe?'On':'Off'}</button></div>${freshnessHtml((info()||{}).sync)}`;
   const q=feedQueue();
+  const setBar=feedSetBarHtml(q.length);
   /* The HADOS exception strip rides the board header (S3,
      2026-12-13): for hados-buyers it sits directly under the
      title on every board presentation; for every other tenant
@@ -8443,19 +8540,19 @@ function vFeed(){
     stopFeedDemo();
     feedGlowClear();
     if(!q.length){
-      bare(`<h1 class="title">${title}</h1>${hadosStrip}${filters}
+      bare(`<h1 class="title">${title}</h1>${hadosStrip}${filters}${setBar}
     <div class="empty">You are all caught up.</div>`, cornersFeed(), true);
       return;
     }
     const items=feedListQueue(q).map(l=>feedListRow(l)).join('');
-    bare(`<h1 class="title">${title}</h1>${hadosStrip}${filters}
+    bare(`<h1 class="title">${title}</h1>${hadosStrip}${filters}${setBar}
   <div class="rows feedlist">${items}</div>
   ${state.feedErr?`<p class="demo" style="color:#ff9d9d">${esc(state.feedErr)}</p>`:''}`, cornersFeed(), true);
     return;
   }
   const l=q[state.feedIndex]||null;
   if(!l){
-    bare(`<h1 class="title">${title}</h1>${hadosStrip}${filters}
+    bare(`<h1 class="title">${title}</h1>${hadosStrip}${filters}${setBar}
     <div class="empty">You are all caught up.</div>`, cornersFeed(), true);
     return;
   }
@@ -8485,7 +8582,7 @@ function vFeed(){
      in button mode the card's buttons name themselves. */
   const demo=state.feedSwipe
     ? `<div class="feeddemo" id="feedDemoTip" aria-hidden="true"></div><span class="sr-only">Swipe up for next lead, down for previous lead, right to approve, left to archive.</span>`:'';
-  bare(`<h1 class="title">${title}</h1>${hadosStrip}${filters}
+  bare(`<h1 class="title">${title}</h1>${hadosStrip}${filters}${setBar}
   <div class="feedpos">${state.feedIndex+1} of ${q.length} · ${q.length-state.feedIndex-1} left</div>
   <div class="feedstage">${card}${demo}</div>
   ${state.feedErr?`<p class="demo" style="color:#ff9d9d">${esc(state.feedErr)}</p>`:''}`, cornersFeed(), true);
@@ -9472,6 +9569,19 @@ document.addEventListener('click',e=>{
   if(b.id==='floorFeedBtn'){openFloorFeed(); return}
   if(b.id==='floorStreamTab'){setFloorStreamOpen(!state.floorStreamOpen); return}
   if(b.id==='floorStreamClose'){setFloorStreamOpen(false); return}
+  /* FLOORBANDS: the band bar, the queue, and the set scopes.
+     Lens changes apply in place (no render); a queue row
+     opens the record's profile through the orb card route; a
+     Review routes the set into its review flow. */
+  if(b.id==='floorQueueTab'){setFloorQueueOpen(!state.floorQueueOpen); return}
+  if(b.id==='floorQueueClose'){setFloorQueueOpen(false); return}
+  if(b.dataset.floorDim){setFloorDimension(b.dataset.floorDim); return}
+  if(b.dataset.floorBand){toggleFloorBand(b.dataset.floorBand); return}
+  if(b.dataset.floorAll!==undefined){clearFloorBands(); return}
+  if(b.dataset.floorQueueRec){openOrbCard(b.dataset.floorQueueRec); return}
+  if(b.dataset.floorReview){reviewFloorSet(b.dataset.floorReview); return}
+  if(b.dataset.feedsetClear!==undefined){state.feedSetIds=null; state.feedSetLabel=''; state.feedIndex=0; render(); return}
+  if(b.dataset.pfeedsetClear!==undefined){state.pfeedSetIds=null; state.pfeedSetLabel=''; state.pfeedSetTenant=null; state.pfeedIndex=0; render(); return}
   if(b.id==='homeFeedTab'){setHomeFeedOpen(!state.homeFeedOpen); return}
   if(b.id==='homeFeedClose'){setHomeFeedOpen(false); return}
   if(b.dataset.gatecat){ state.chooseCat=b.dataset.gatecat; state.chooseSearch=''; go('choose'); return }
@@ -10432,6 +10542,37 @@ async function runMark(nextState){
    ground is a construction-time constant set, not a live
    toggle, exactly like theme.
 
+   Banding dimensions and the spotlight (library 1.9.0,
+   Standard 13): the bands are a lens, not a fixture.
+   options.dimensions names additional bandings beside the
+   built-in 'status' dimension (the construction-time bands and
+   state mapping, exactly as every earlier version behaved):
+   each dimension carries its own band set, resolved through
+   the same anchor curves by its own band count, and a record
+   names its band in a dimension through rec.bands = { <dim>:
+   <bandKey> } (an unknown or missing key lands on the
+   dimension's fallback band: its def's fallback, else the
+   outermost). setBandDimension(key) re-bands the field in
+   place: every dot travels to its new ring on the standing
+   migration ease (instant under reduced motion), the guide
+   rings and tints re-lay to the new set, and any spotlight
+   clears, because band keys change meaning with the dimension.
+   setSpotlight([bandKeys]) lights bands of the active
+   dimension: lit bands render full size, unlit bands ghost
+   (smaller and dimmed by SPOT_GHOST_SCALE / SPOT_GHOST_ALPHA,
+   tint and ring label included) and never leave the field;
+   multiple bands can be lit, and an empty or null spotlight
+   is the standard field. options.bandLabels turns on ring
+   self-labels: each ring of the active dimension paints its
+   band's name and live dot count on the ring itself (never
+   color alone). bandCounts() reports the active dimension's
+   bands with their live counts and lit state. A dimension's
+   band defs may carry a tint (hex) for the band's feathered
+   tint; the status dimension keeps deriving its tints from
+   its states unless a def names one. With no dimensions
+   configured, every behavior above is inert and the field is
+   byte-for-byte the 1.8.0 field.
+
    Loading: a plain script tag sets window.HWOrb; in Node the
    same guard fills module.exports under CommonJS, and the repo's
    suites (ESM packages) evaluate the file in a vm context and
@@ -10565,6 +10706,13 @@ async function runMark(nextState){
     COMP_LABEL_FADE_S: 0.35,   /* then fades over this long, s */
     COMP_PIN_S: 6,             /* a clicked field dot stays pinned this long, s */
     COMP_HIT_PX: 14,           /* completeness dot hit radius, screen px */
+    /* Banding dimensions and the spotlight (1.9.0, Standard
+       13): an unlit band under a spotlight ghosts by these
+       factors and never leaves the field. Identical in both
+       themes, like the zoom constants: the lens does not
+       change with the register. */
+    SPOT_GHOST_SCALE: 0.62,    /* an unlit dot's radius, x its lit size */
+    SPOT_GHOST_ALPHA: 0.35,    /* an unlit dot's (and its band tint's and ring label's) alpha, x lit */
     /* The canonical HW state palette for this theme. A caller's
        state definitions override per state; a state that omits
        its color (or alpha) inherits the theme's entry here. */
@@ -10852,32 +11000,77 @@ async function runMark(nextState){
     var fitMode = opts.fit === 'cover' ? 'cover' : 'contain';
 
     /* ---- Configuration ---- */
-    var bandDefsIn = Array.isArray(opts.bands) && opts.bands.length ? opts.bands : [{ key: 'field', label: 'Field' }];
-    var bandCount = bandDefsIn.length;
-    var bandWidth = (D.BAND_OUTER - D.BAND_INNER) / bandCount;
-    /* Band i runs outermost (i = 0) to innermost. The anchor
-       curves are indexed by position p = i/(n-1) along that same
-       run: anchors[0] is the outermost (coldest) band's value and
+    /* One band set, resolved from its definitions. Band i runs
+       outermost (i = 0) to innermost. The anchor curves are
+       indexed by position p = i/(n-1) along that same run:
+       anchors[0] is the outermost (coldest) band's value and
        anchors[last] the innermost (hottest), so six bands
        reproduce the tuned table exactly and any other count
        interpolates it. A band definition may override any of
-       lo/hi/sizeScale/brightness/halo/speed explicitly. */
-    var bands = bandDefsIn.map(function (b, i) {
-      var p = bandCount === 1 ? 1 : i / (bandCount - 1);
-      var hi = (typeof b.hi === 'number') ? b.hi : D.BAND_OUTER - i * bandWidth;
-      var lo = (typeof b.lo === 'number') ? b.lo : hi - bandWidth;
-      return {
-        key: String(b.key), label: b.label || String(b.key), lo: lo, hi: hi,
-        sizeScale: typeof b.sizeScale === 'number' ? b.sizeScale : anchorAt(D.BAND_SIZE_ANCHORS, p),
-        brightness: typeof b.brightness === 'number' ? b.brightness : anchorAt(D.BAND_BRIGHT_ANCHORS, p),
-        halo: typeof b.halo === 'number' ? b.halo : anchorAt(D.BAND_HALO_ANCHORS, p),
-        speed: typeof b.speed === 'number' ? b.speed : anchorAt(D.BAND_SPEED_ANCHORS, p),
-        glowPeriod: typeof b.glowPeriod === 'number' ? b.glowPeriod : anchorAt(D.BAND_GLOW_PERIOD_ANCHORS, p),
-        glowDepth: typeof b.glowDepth === 'number' ? b.glowDepth : anchorAt(D.BAND_GLOW_DEPTH_ANCHORS, p),
-      };
+       lo/hi/sizeScale/brightness/halo/speed explicitly, and
+       may carry a tint (hex) for its feathered band tint. */
+    function resolveBandSet(defsIn) {
+      var defs = Array.isArray(defsIn) && defsIn.length ? defsIn : [{ key: 'field', label: 'Field' }];
+      var count = defs.length;
+      var width = (D.BAND_OUTER - D.BAND_INNER) / count;
+      var set = defs.map(function (b, i) {
+        var p = count === 1 ? 1 : i / (count - 1);
+        var hi = (typeof b.hi === 'number') ? b.hi : D.BAND_OUTER - i * width;
+        var lo = (typeof b.lo === 'number') ? b.lo : hi - width;
+        return {
+          key: String(b.key), label: b.label || String(b.key), lo: lo, hi: hi,
+          sizeScale: typeof b.sizeScale === 'number' ? b.sizeScale : anchorAt(D.BAND_SIZE_ANCHORS, p),
+          brightness: typeof b.brightness === 'number' ? b.brightness : anchorAt(D.BAND_BRIGHT_ANCHORS, p),
+          halo: typeof b.halo === 'number' ? b.halo : anchorAt(D.BAND_HALO_ANCHORS, p),
+          speed: typeof b.speed === 'number' ? b.speed : anchorAt(D.BAND_SPEED_ANCHORS, p),
+          glowPeriod: typeof b.glowPeriod === 'number' ? b.glowPeriod : anchorAt(D.BAND_GLOW_PERIOD_ANCHORS, p),
+          glowDepth: typeof b.glowDepth === 'number' ? b.glowDepth : anchorAt(D.BAND_GLOW_DEPTH_ANCHORS, p),
+          tint: parseColor(b.tint),
+        };
+      });
+      var byKey = {};
+      set.forEach(function (b, i) { byKey[b.key] = i; });
+      return { bands: set, bandIndexByKey: byKey, bandWidth: width };
+    }
+    /* The built-in dimension is 'status': the construction-time
+       bands and the state mapping below, exactly as every
+       version before 1.9.0 resolved them. bands / bandIndexByKey
+       / bandWidth always name the ACTIVE dimension's set; the
+       status set is kept whole so the state mapping can read it
+       whatever dimension is live. */
+    var statusSet = resolveBandSet(opts.bands);
+    var bands = statusSet.bands;
+    var bandIndexByKey = statusSet.bandIndexByKey;
+    var bandWidth = statusSet.bandWidth;
+    /* Banding dimensions (1.9.0): options.dimensions names
+       further bandings, each { bands: [...], fallback: key }.
+       'status' is reserved and cannot be redefined. The active
+       dimension starts at options.bandDimension when it names
+       a configured dimension, else 'status'. */
+    var dimSets = { status: statusSet };
+    var dimFallback = { status: 0 };
+    Object.keys(opts.dimensions || {}).forEach(function (k) {
+      if (k === 'status') return;
+      var def = opts.dimensions[k] || {};
+      var set = resolveBandSet(def.bands);
+      dimSets[k] = set;
+      var fb = set.bandIndexByKey[def.fallback];
+      dimFallback[k] = typeof fb === 'number' ? fb : 0;
     });
-    var bandIndexByKey = {};
-    bands.forEach(function (b, i) { bandIndexByKey[b.key] = i; });
+    var activeDim = (typeof opts.bandDimension === 'string' && dimSets[opts.bandDimension]) ? opts.bandDimension : 'status';
+    if (activeDim !== 'status') {
+      bands = dimSets[activeDim].bands;
+      bandIndexByKey = dimSets[activeDim].bandIndexByKey;
+      bandWidth = dimSets[activeDim].bandWidth;
+    }
+    /* Ring self-labels (1.9.0): opt-in per surface; with them
+       off the rings paint exactly as before. */
+    var bandLabelsOn = opts.bandLabels === true;
+    /* The spotlight (1.9.0): the set of lit band keys of the
+       active dimension, or null for the standard field. Set at
+       construction from options.spotlight and live through
+       setSpotlight below. */
+    var spotLit = null;
 
     var stateDefs = {};
     var stateOrder = Object.keys(opts.states || {});
@@ -10885,7 +11078,10 @@ async function runMark(nextState){
       var s = opts.states[key] || {};
       var themeState = (D.STATES && D.STATES[key]) || {};
       stateDefs[key] = {
-        band: typeof bandIndexByKey[s.band] === 'number' ? bandIndexByKey[s.band] : 0,
+        /* A state's band is a STATUS-dimension fact: it reads
+           the status set's index map whatever dimension is
+           active (1.9.0). */
+        band: typeof statusSet.bandIndexByKey[s.band] === 'number' ? statusSet.bandIndexByKey[s.band] : 0,
         color: parseColor(s.color) || parseColor(themeState.color) || parseColor(D.FALLBACK_COLOR),
         alpha: typeof s.alpha === 'number' ? s.alpha : (typeof themeState.alpha === 'number' ? themeState.alpha : 1),
       };
@@ -11095,13 +11291,33 @@ async function runMark(nextState){
     }
 
     /* ---- Dot model ---- */
-    function makeDot(id, stateKey) {
+    /* A record's band keys (1.9.0): the rec.bands map, kept to
+       string values only; anything else reads as no keys, and
+       a dimension the record does not name resolves to that
+       dimension's fallback band. */
+    function sanitizeBandKeys(v) {
+      var out = {};
+      if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
+      Object.keys(v).forEach(function (k) { if (typeof v[k] === 'string') out[k] = v[k]; });
+      return out;
+    }
+    /* The band a dot sits in under the ACTIVE dimension: its
+       state's band in the status dimension (the standing
+       rule), its named band key in any other, the dimension's
+       fallback when the key is absent or unknown. */
+    function dimBandFor(stateKey, bandKeys) {
+      if (activeDim === 'status') return stateDefs[stateKey].band;
+      var set = dimSets[activeDim];
+      var idx = set.bandIndexByKey[bandKeys ? bandKeys[activeDim] : undefined];
+      return typeof idx === 'number' ? idx : dimFallback[activeDim];
+    }
+    function makeDot(id, stateKey, bandKeys) {
       var p = placement(id);
       var sd = stateDefs[stateKey];
-      var band = sd.band;
+      var band = dimBandFor(stateKey, bandKeys);
       var r = targetRadius(band, p.jitter);
       return {
-        id: id, state: stateKey, band: band,
+        id: id, state: stateKey, band: band, bandKeys: bandKeys || {},
         angle: p.angle, jitter: p.jitter, sfactor: p.sfactor, ssign: p.ssign,
         size: p.size, twPhase: p.twPhase, twSpeed: p.twSpeed,
         radius: r, radiusFrom: r, radiusTo: r, travel: 1,
@@ -11227,11 +11443,16 @@ async function runMark(nextState){
       var band = bands[d.band];
       var tw = reduced ? 1 : 0.5 + 0.5 * Math.sin(time * d.twSpeed + d.twPhase);
       var a = clamp(stateAlpha(d) * d.alpha * ((1 - D.TWINKLE_ALPHA_AMP) + D.TWINKLE_ALPHA_AMP * tw) * (1 + 0.4 * d.flare), 0, 1);
+      /* Under a spotlight (1.9.0) an unlit band's dots ghost:
+         smaller and dimmed by the SPOT_GHOST factors, never
+         removed. With no spotlight both factors are 1 and the
+         render is the standing one. */
+      var ghost = dotGhosted(d);
       return {
         pos: d.renderPos,
         rgb: brighten(base, band.brightness),
-        alpha: a,
-        radius: d.size * band.sizeScale * ((1 - D.TWINKLE_RADIUS_AMP) + D.TWINKLE_RADIUS_AMP * tw) * (1 + 1.6 * d.flare),
+        alpha: ghost ? a * D.SPOT_GHOST_ALPHA : a,
+        radius: d.size * band.sizeScale * ((1 - D.TWINKLE_RADIUS_AMP) + D.TWINKLE_RADIUS_AMP * tw) * (1 + 1.6 * d.flare) * (ghost ? D.SPOT_GHOST_SCALE : 1),
         flare: d.flare, band: d.band,
         glow: glowPulseFor(d),
       };
@@ -11247,11 +11468,31 @@ async function runMark(nextState){
       d.colFrom = baseColor(d);
       d.radiusFrom = d.radius;
       d.state = newState;
-      d.band = stateDefs[newState].band;
+      /* The destination band is the ACTIVE dimension's band
+         for the new state (1.9.0): in the status dimension
+         that is the state's band, exactly as before. */
+      d.band = dimBandFor(newState, d.bandKeys);
       d.radiusTo = targetRadius(d.band, d.jitter);
       d.travel = reduced ? 1 : 0;
       if (reduced) d.radius = d.radiusTo;
       d.anchor = null; /* a real stage change discards the view-only re-anchor */
+    }
+    /* A pure re-band (1.9.0): the dot's band changes under the
+       active dimension without a state change (a dimension
+       switch, or a data refresh carrying new band keys). The
+       radius travels on the same ease; the color does not
+       cross-fade (colFrom is re-based to the current color,
+       so the travel's color lerp is a no-op), and the
+       view-only re-anchor is discarded, as a stage change
+       discards it. */
+    function retargetBand(d, nb) {
+      d.colFrom = baseColor(d);
+      d.radiusFrom = d.radius;
+      d.band = nb;
+      d.radiusTo = targetRadius(nb, d.jitter);
+      d.travel = reduced ? 1 : 0;
+      if (reduced) d.radius = d.radiusTo;
+      d.anchor = null;
     }
 
     function setData(data) {
@@ -11266,7 +11507,10 @@ async function runMark(nextState){
          dropped: stats().thinned carries the count. */
       var decorated = records.map(function (rec, i) {
         var st = resolveState(rec && rec.state);
-        return { rec: rec, i: i, state: st, band: st ? stateDefs[st].band : 0, h: hashId(rec && rec.id) };
+        /* Thinning keeps the hottest records of the ACTIVE
+           dimension (1.9.0): its innermost band first, as the
+           status dimension's always did. */
+        return { rec: rec, i: i, state: st, band: st ? dimBandFor(st, sanitizeBandKeys(rec && rec.bands)) : 0, h: hashId(rec && rec.id) };
       });
       decorated.sort(function (a, b) { return (b.band - a.band) || (a.h - b.h) || (a.i - b.i); });
       var kept = decorated.slice(0, maxDots);
@@ -11282,6 +11526,7 @@ async function runMark(nextState){
           label: typeof rec.label === 'string' ? rec.label : '',
           statusLine: typeof rec.statusLine === 'string' ? rec.statusLine : '',
           events: Array.isArray(rec.events) ? rec.events.slice() : [],
+          bandKeys: sanitizeBandKeys(rec.bands),
         };
       });
 
@@ -11297,9 +11542,17 @@ async function runMark(nextState){
         var d = dotsById[id];
         if (d) {
           if (d.leaving) { d.leaving = false; d.alphaTarget = 1; }
+          /* The record's band keys refresh with its data
+             (1.9.0): a state change travels through
+             beginTravel; a keys-only change re-bands in place. */
+          d.bandKeys = sanitizeBandKeys(rec.bands);
           if (d.state !== st) beginTravel(d, st);
+          else {
+            var nb = dimBandFor(st, d.bandKeys);
+            if (nb !== d.band) retargetBand(d, nb);
+          }
         } else {
-          d = makeDot(id, st);
+          d = makeDot(id, st, sanitizeBandKeys(rec.bands));
           if (reduced) d.alpha = 1;
           dots.push(d);
           dotsById[id] = d;
@@ -11577,6 +11830,82 @@ async function runMark(nextState){
       viewAnim = null;
       clampPan();
       return true;
+    }
+
+    /* ---- Banding dimensions and the spotlight (1.9.0,
+       Standard 13) ----
+       setBandDimension switches what the rings mean: the
+       active set swaps in, every live dot travels to the band
+       the new dimension assigns it (the standing migration
+       ease; instant under reduced motion), the guide rings
+       and tints re-lay to the new set's count, and the
+       spotlight clears, because band keys change meaning with
+       the dimension. The keyboard walk's cached order is
+       dropped with the bands it was sorted by. An unknown
+       dimension changes nothing and answers false; switching
+       to the live dimension is a no-op that answers true. The
+       selection and the viewport are untouched: focus and
+       filter compose, neither clears the other. */
+    function setBandDimension(key) {
+      if (destroyed) return false;
+      if (key === activeDim) return true;
+      if (!dimSets[key]) return false;
+      activeDim = key;
+      bands = dimSets[key].bands;
+      bandIndexByKey = dimSets[key].bandIndexByKey;
+      bandWidth = dimSets[key].bandWidth;
+      spotLit = null;
+      navOrder = null;
+      navOrderKey = '';
+      dots.forEach(function (d) {
+        if (d.leaving) return;
+        var nb = dimBandFor(d.state, d.bandKeys);
+        /* Retarget on a band change OR on a target change:
+           two dimensions can assign a dot the same band INDEX
+           at different radii (the third of six status bands is
+           not the third of four priority bands), and the index
+           alone would leave the dot at the old ring. */
+        if (nb !== d.band || targetRadius(nb, d.jitter) !== d.radiusTo) retargetBand(d, nb);
+      });
+      buildBandGradients();
+      return true;
+    }
+    function bandDimension() { return activeDim; }
+    /* The spotlight: the named bands of the ACTIVE dimension
+       render full size; the rest ghost (dotRender, drawBands,
+       and the ring labels all read the same set). Keys naming
+       no band of the dimension drop out; an empty result (or
+       a null argument) is the standard field, no spotlight.
+       A non-array argument changes nothing and answers false. */
+    function setSpotlight(keys) {
+      if (destroyed) return false;
+      if (keys == null) { spotLit = null; return true; }
+      if (!Array.isArray(keys)) return false;
+      var set = {};
+      var n = 0;
+      keys.forEach(function (k) {
+        if (typeof bandIndexByKey[k] === 'number' && !set[k]) { set[k] = true; n++; }
+      });
+      spotLit = n ? set : null;
+      return true;
+    }
+    function spotlight() {
+      return spotLit ? Object.keys(spotLit) : [];
+    }
+    /* The active dimension's bands with their live counts
+       (leaving dots are on their way out and do not count)
+       and their lit state: the chip rail's and the ring
+       labels' one source, so the words on the surface and
+       the words on the rings can never disagree. */
+    function bandCounts() {
+      var counts = bands.map(function () { return 0; });
+      dots.forEach(function (d) { if (!d.leaving) counts[d.band]++; });
+      return bands.map(function (b, i) {
+        return { key: b.key, label: b.label, count: counts[i], lit: !spotLit || !!spotLit[b.key] };
+      });
+    }
+    function dotGhosted(d) {
+      return !!(spotLit && !spotLit[bands[d.band].key]);
     }
 
     /* ---- Pointer machine ---- */
@@ -12190,6 +12519,11 @@ async function runMark(nextState){
        the frame, which keeps the per-frame cost at one fill per
        band. */
     function bandTintColor(i) {
+      /* A band def's own tint wins (1.9.0): a dimension's
+         bands are not states, so their tints cannot be
+         derived from the state map. The status dimension
+         names no tints and keeps the derived read below. */
+      if (bands[i].tint) return bands[i].tint;
       for (var s = 0; s < stateOrder.length; s++) {
         if (stateDefs[stateOrder[s]].band === i) return stateDefs[stateOrder[s]].color;
       }
@@ -12230,11 +12564,16 @@ async function runMark(nextState){
     function drawBands() {
       var c = center(), R = fieldRadius();
       ctx.save();
-      ctx.globalAlpha = clamp(bandPulse() * ctx.globalAlpha, 0, 1);
+      /* Under a spotlight (1.9.0) an unlit band's tint dims by
+         the same ghost factor as its dots; with no spotlight
+         every band takes the standing pulse alpha. */
+      var baseA = ctx.globalAlpha;
+      var pulse = bandPulse();
       for (var i = 0; i < bands.length; i++) {
         var b = bands[i];
         var grad = bandGradients[i];
         if (!grad) continue;
+        ctx.globalAlpha = clamp(pulse * baseA * ((spotLit && !spotLit[b.key]) ? D.SPOT_GHOST_ALPHA : 1), 0, 1);
         ctx.beginPath();
         ctx.arc(c.x, c.y, b.hi * R + (b.hi - b.lo) * R * D.BAND_FEATHER_FRAC, 0, TAU);
         ctx.fillStyle = grad;
@@ -12250,6 +12589,31 @@ async function runMark(nextState){
         ctx.lineWidth = 1;
         ctx.stroke();
       }
+    }
+
+    /* Ring self-labels (1.9.0, Standard 13): with bandLabels
+       on, each ring of the active dimension paints its band's
+       name and live count at the top of its own ring, so a
+       band is never read by color alone. Counts come from
+       bandCounts(), the chip rail's source. Under a spotlight
+       an unlit band's label dims with its dots. Off by
+       default: surfaces that did not ask for labels paint
+       exactly as before. */
+    function drawBandLabels() {
+      if (!bandLabelsOn) return;
+      var c = center(), R = fieldRadius();
+      var counts = bandCounts();
+      ctx.save();
+      try { ctx.letterSpacing = D.LABEL_SPACING_PX ? D.LABEL_SPACING_PX + 'px' : '0px'; } catch (e) { /* letterSpacing is a nicety */ }
+      ctx.fillStyle = D.SUBLABEL_COLOR;
+      ctx.font = D.SUBLABEL_SIZE + 'px system-ui, -apple-system, "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      bands.forEach(function (b, i) {
+        var midR = (b.lo + b.hi) / 2 * R;
+        ctx.globalAlpha = counts[i].lit ? 0.9 : D.SPOT_GHOST_ALPHA;
+        ctx.fillText(b.label + ' · ' + counts[i].count, c.x, c.y - midR + D.SUBLABEL_SIZE * 0.35);
+      });
+      ctx.restore();
     }
 
     /* The core's breath: a smooth inhale/exhale wave (smoothstep
@@ -12649,6 +13013,7 @@ async function runMark(nextState){
       });
       ctx.restore();
       drawCore();
+      drawBandLabels();
       dots.forEach(function (d, i) { drawBeam(d, renders[i]); });
       dots.forEach(function (d, i) { drawFeatured(d, renders[i]); });
       dots.forEach(function (d, i) { drawDot(d, renders[i]); });
@@ -12758,6 +13123,10 @@ async function runMark(nextState){
       } catch (e) { ro = null; }
     }
 
+    /* The construction-time spotlight (1.9.0): options.spotlight
+       lights bands of the starting dimension before the first
+       frame, so a surface can open already lensed. */
+    if (Array.isArray(opts.spotlight)) setSpotlight(opts.spotlight);
     resize();
     kick();
 
@@ -12770,6 +13139,11 @@ async function runMark(nextState){
       cycleOrder: cycleOrder,
       cycleSelection: cycleSelection,
       restoreView: restoreView,
+      setBandDimension: setBandDimension,
+      bandDimension: bandDimension,
+      setSpotlight: setSpotlight,
+      spotlight: spotlight,
+      bandCounts: bandCounts,
       resize: resize,
       setPaused: setPaused,
       setEffects: setEffects,
@@ -12786,6 +13160,12 @@ async function runMark(nextState){
           reducedMotion: reduced,
           effects: fx,
           selected: selectedId,
+          /* The lens (1.9.0): the active banding dimension,
+             the lit band keys (empty = no spotlight), and the
+             active dimension's bands with live counts. */
+          dimension: activeDim,
+          spotlight: spotlight(),
+          bandCounts: bandCounts(),
           view: { scale: view.scale, x: view.x, y: view.y },
           indicator: { alpha: indAlpha, text: zoomText(view.scale) },
           particles: particles.length,
@@ -13356,7 +13736,7 @@ async function runMark(nextState){
     };
   }
 
-  return { create: create, createCompleteness: createCompleteness, DEFAULTS: DEFAULTS, THEMES: THEMES, VERSION: '1.8.0' };
+  return { create: create, createCompleteness: createCompleteness, DEFAULTS: DEFAULTS, THEMES: THEMES, VERSION: '1.9.0' };
 });
 /* ==== END HW ORB LIBRARY ==== */
 /* ==== HW FEED LIBRARY (inlined verbatim from production/shared/hw-feed.js by production/shared/inline-feed.mjs; do not edit between the markers — edit the canonical file and re-run the tool) ==== */
@@ -14137,6 +14517,294 @@ const ORB_STATE_BY_STATUS=Object.freeze({
   closed:'archived',
   expired:'archived',
 });
+/* ---- FLOORBANDS (Standard 13; design FLOORBANDS-DESIGN-
+   2026-12-14; HWOrb 1.9.0) ----
+   The Floor's bands are a lens. Three dimensions: Status (the
+   standing bands above, the default), Priority (triage), and
+   Freshness (recency). The "Band by" segmented control and
+   the "Show" chip rail ride directly under the Floor header;
+   the chips light bands in the orb (the library's spotlight:
+   lit full size, unlit ghosted, never removed) and the ring
+   labels name each band with its live count. The Queue panel
+   on the right edge lists the working set (the lit set, or
+   the act-first set when nothing is lit) ranked hot first,
+   then newest; its Review action routes the set into the
+   existing review flow scoped to those records. The lens
+   persists per user per view in the HWFeed state's
+   filter_prefs.floor_lens. */
+/* Band order is outermost to innermost, the library's own
+   convention: Priority runs cold (intelligence only) to hot
+   (act first); Freshness runs stale to active today. Status
+   reuses ORB_BANDS. Tints are the shell's state hues one
+   register over: act first takes staged's blue, watch takes
+   replied's violet, the week bands take contacted's gold,
+   today takes approved's green, the cold bands take
+   archived's grey. */
+const FLOOR_DIMENSIONS=[['status','Status'],['priority','Priority'],['freshness','Freshness']];
+const FLOOR_BANDS_BY_DIM={
+  status:ORB_BANDS,
+  priority:[
+    {key:'intel', label:'Intelligence only', tint:'#8b98a8'},
+    {key:'watch', label:'Watch', tint:'#9a86c4'},
+    {key:'week', label:'Work this week', tint:'#bfa26e'},
+    {key:'act', label:'Act first', tint:'#6fa8bf'},
+  ],
+  freshness:[
+    {key:'stale', label:'Stale', tint:'#8b98a8'},
+    {key:'week', label:'This week', tint:'#bfa26e'},
+    {key:'today', label:'Active today', tint:'#5da87c'},
+  ],
+};
+/* Priority from the canonical status (the design's grouping
+   over the 18-status taxonomy): new acts first; the worked
+   and outreach statuses are this week's work; the engaged
+   pipeline is watched; every terminal outcome, funded
+   included, is intelligence only for floor triage (a won
+   record needs no triage). A status outside the table reads
+   as watch, never as act first. */
+const FLOOR_PRIORITY_BY_STATUS=Object.freeze({
+  new:'act',
+  reviewing:'week', contact_planned:'week', nurture:'week', outreach_attempted:'week', outreach_sent:'week',
+  engaged:'watch', interested:'watch', qualified:'watch', application_started:'watch', submitted_to_provider:'watch',
+  funded:'intel', funded_elsewhere:'intel', passed:'intel', disqualified:'intel', closed_lost:'intel', closed:'intel', expired:'intel',
+});
+/* Partner items carry no operator status: their adapter
+   group (invGroupOf: working / approved / archived, the
+   CANON_STATE_BY_GROUP semantics) maps into the same triage:
+   the working list is the act-first work, approved is this
+   week's, archived is intelligence only. */
+const FLOOR_PRIORITY_BY_GROUP=Object.freeze({working:'act', approved:'week', archived:'intel'});
+/* The record's freshest age in hours, from the timestamps
+   the record already carries: a lead's age (its source
+   posted time) and its last update; a partner item's adapter
+   age and its last update. Null when the record carries no
+   usable timestamp at all. */
+function floorRecAgeH(rec){
+  const ages=[];
+  const pushAge=v=>{ if(typeof v==='number'&&isFinite(v)&&v>=0) ages.push(v); };
+  const pushTs=v=>{ if(v){ const t=new Date(v).getTime(); if(isFinite(t)) ages.push(Math.max(0,(Date.now()-t)/3600000)); } };
+  if(rec.lead){ pushAge(rec.lead.age); pushTs(rec.lead.updatedAt); }
+  if(rec.partner){ pushAge(rec.partner.age); pushTs(rec.partner.updatedAt); }
+  return ages.length?Math.min(...ages):null;
+}
+/* One record's band key in one dimension. Status is the
+   record's orb state (the standing map). Freshness reads the
+   freshest timestamp: under 24h is active today, under 7
+   days is this week, older or none is stale. */
+function floorBandKeyFor(rec, dim){
+  if(dim==='priority'){
+    if(rec.kind==='partner') return FLOOR_PRIORITY_BY_GROUP[invGroupOf(rec.item)]||'watch';
+    return FLOOR_PRIORITY_BY_STATUS[rec.status]||'watch';
+  }
+  if(dim==='freshness'){
+    const age=floorRecAgeH(rec);
+    if(age==null) return 'stale';
+    return age<24?'today':(age<168?'week':'stale');
+  }
+  return rec.state;
+}
+/* The band keys a library record carries into the orb: the
+   two non-status dimensions (status resolves from the
+   record's state inside the library, as it always has). */
+function floorBandKeysFor(rec){
+  return {priority:floorBandKeyFor(rec,'priority'), freshness:floorBandKeyFor(rec,'freshness')};
+}
+/* Live counts per band of one dimension over the floor's
+   records: the chip rail's, the queue's, and the ring
+   labels' one source (the library counts its own dots from
+   the same records, so the numbers agree). */
+function floorBandCounts(dim){
+  const counts={};
+  for(const b of FLOOR_BANDS_BY_DIM[dim]) counts[b.key]=0;
+  for(const rec of Object.values(state.orbRecords||{})){
+    const k=floorBandKeyFor(rec, dim);
+    if(k in counts) counts[k]++;
+  }
+  return FLOOR_BANDS_BY_DIM[dim].map(b=>({key:b.key, label:b.label, count:counts[b.key]}));
+}
+/* The queue's working set: with bands lit, the records in
+   the lit bands of the active dimension; with nothing lit,
+   the act-first set under Priority semantics whatever
+   dimension is active (the design's default queue). */
+function floorSetSpec(){
+  const dim=state.floorLens.dimension;
+  const lit=state.floorLens.lit||[];
+  if(lit.length){
+    const keys=new Set(lit);
+    const recs=Object.values(state.orbRecords||{}).filter(r=>keys.has(floorBandKeyFor(r, dim)));
+    const label=FLOOR_BANDS_BY_DIM[dim].filter(b=>keys.has(b.key)).map(b=>b.label).join(' + ');
+    return {dim, keys:[...keys], recs, label};
+  }
+  const recs=Object.values(state.orbRecords||{}).filter(r=>floorBandKeyFor(r,'priority')==='act');
+  return {dim:'priority', keys:['act'], recs, label:'Act first'};
+}
+/* Queue ranking: hot first (the feed's own hot definition:
+   status new and age under 12h; partner items are never
+   hot), then newest first (the smallest freshest age),
+   records with no timestamp last, title as the stable
+   tiebreak. */
+function floorQueueRank(recs){
+  const hot=r=>!!(r.lead&&fresh(r.lead));
+  return [...recs].sort((a,b)=>{
+    const d=(hot(b)?1:0)-(hot(a)?1:0); if(d) return d;
+    const aa=floorRecAgeH(a), ab=floorRecAgeH(b);
+    if(aa==null&&ab==null) return String(a.title||'').localeCompare(String(b.title||''));
+    if(aa==null) return 1;
+    if(ab==null) return -1;
+    if(aa!==ab) return aa-ab;
+    return String(a.title||'').localeCompare(String(b.title||''));
+  });
+}
+/* The "Band by" segmented control and the "Show" chip rail,
+   rendered by floorDashHtml and refreshed in place by
+   refreshFloorBandBar (a lens change never re-renders the
+   panel: the canvas and the field stay exactly as they are). */
+function floorBandBarHtml(){
+  const dim=state.floorLens.dimension;
+  const lit=new Set(state.floorLens.lit||[]);
+  const seg=FLOOR_DIMENSIONS.map(([k,l])=>`<button class="pfseg-btn${dim===k?' on':''}" data-floor-dim="${k}" aria-pressed="${dim===k}">${l}</button>`).join('');
+  const chips=floorBandCounts(dim).map(c=>`<button class="chip${lit.has(c.key)?' on':''}" data-floor-band="${esc(c.key)}" aria-pressed="${lit.has(c.key)}">${esc(c.label)} · ${c.count}</button>`).join('');
+  return `<div class="floorbandrow"><span class="floorbandlab">Band by</span><div class="pfseg floorseg">${seg}</div></div>
+  <div class="floorbandrow"><span class="floorbandlab">Show</span><div class="chiprail"><button class="chip${lit.size===0?' on':''}" data-floor-all aria-pressed="${lit.size===0}">All</button>${chips}</div></div>`;
+}
+/* The Queue panel body: the set line, then the set grouped by
+   HQ (largest group first), each group carrying its Review
+   action, each row opening the record's profile through the
+   orb card route (the Lead Profile, or the partner Lead
+   Profile for partner items). */
+function floorQueueHtml(){
+  const spec=floorSetSpec();
+  const ranked=floorQueueRank(spec.recs);
+  const byTenant=new Map();
+  for(const r of ranked){
+    if(!byTenant.has(r.tenant)) byTenant.set(r.tenant,[]);
+    byTenant.get(r.tenant).push(r);
+  }
+  const groups=[...byTenant.entries()].sort((a,b)=>b[1].length-a[1].length||String(a[0]).localeCompare(String(b[0])));
+  const head=`<p class="fqset">${esc(spec.label)} · ${ranked.length} record${ranked.length===1?'':'s'}</p>`;
+  if(!ranked.length) return head+`<div class="empty">Nothing in this set right now.</div>`;
+  return head+groups.map(([slug, recs])=>{
+    const tname=(tenantEntry(slug)||{}).name||tenantMeta(slug).name||slug;
+    const rows=recs.map(r=>{
+      const hot=r.lead&&fresh(r.lead);
+      const word=r.kind==='partner'?(r.statusText||String(r.status||'').replace(/_/g,' ')):String(r.status||'').replace(/_/g,' ');
+      return `<button class="row leadbtn" data-floor-queue-rec="${esc(r.id)}"><span class="lt">${esc(r.title||'')}${hot?' <span class="badge hot">Hot</span>':''}</span><span class="lm">${esc(r.area||'')} · ${esc(word)}</span></button>`;
+    }).join('');
+    return `<div class="fqgroup"><div class="fqghead"><span class="strong">${esc(tname)}</span><span class="muted">${recs.length}</span><button class="feedbtn primary" data-floor-review="${esc(slug)}">Review this set</button></div><div class="rows">${rows}</div></div>`;
+  }).join('');
+}
+/* Refresh the band bar and the queue body in place after a
+   lens change or a data load: DOM-only, like the stream
+   toggle, so the field never restarts under the user's hand. */
+function refreshFloorBandBar(){
+  const bar=$('floorBandBar');
+  if(bar) bar.innerHTML=floorBandBarHtml();
+  const body=$('floorQueueBody');
+  if(body) body.innerHTML=floorQueueHtml();
+}
+/* Lens memory: the stored lens is validated against the
+   shell's own vocabularies before it is adopted (a dimension
+   outside the three, or a band key outside that dimension's
+   bands, drops out), so a stale stored lens can never put
+   the Floor into a state its own controls cannot show. */
+function normalizeFloorLens(v){
+  const out={dimension:'status', lit:[]};
+  if(!v||typeof v!=='object') return out;
+  if(!FLOOR_BANDS_BY_DIM[v.dimension]) return out;
+  out.dimension=v.dimension;
+  const keys=new Set(FLOOR_BANDS_BY_DIM[v.dimension].map(b=>b.key));
+  out.lit=[...new Set((Array.isArray(v.lit)?v.lit:[]).filter(k=>keys.has(k)))];
+  return out;
+}
+function adoptFloorLens(v){
+  if(v) state.floorLens=normalizeFloorLens(v);
+}
+/* Persist the lens through the HWFeed state write, alongside
+   the feed prefs the write already carries (mine and lanes
+   ride through untouched from the last known state). Demo
+   never writes (Standard 7); a failure keeps the lens for
+   the session and says nothing, like the other preference
+   writes. */
+async function persistFloorLens(){
+  if(state.demoMode||!state.user) return;
+  const prefs=(state.hwFeedState&&state.hwFeedState.filterPrefs)||{};
+  try{
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/hwfeed/state',{method:'POST', body:JSON.stringify({filter_prefs:{
+      mine:prefs.mine===true, lanes:Array.isArray(prefs.lanes)?prefs.lanes:[],
+      floor_lens:{dimension:state.floorLens.dimension, lit:[...(state.floorLens.lit||[])]},
+    }})});
+    if(r&&r.state) state.hwFeedState=r.state;
+  }catch(e){ /* the lens keeps for the session */ }
+}
+/* Apply the lens to the live orb and the controls: the
+   library re-bands and re-lights, the bar and queue refresh
+   in place. The orb selection is never touched: focus and
+   filter compose. */
+function applyFloorLens(){
+  if(orbInst){
+    if(orbInst.setBandDimension) orbInst.setBandDimension(state.floorLens.dimension);
+    if(orbInst.setSpotlight) orbInst.setSpotlight(state.floorLens.lit&&state.floorLens.lit.length?state.floorLens.lit:null);
+  }
+  refreshFloorBandBar();
+}
+function setFloorDimension(dim){
+  if(!FLOOR_BANDS_BY_DIM[dim]||dim===state.floorLens.dimension) return;
+  /* Lit keys are per-dimension: a dimension switch starts
+     unlit, the standard field under the new meaning. */
+  state.floorLens={dimension:dim, lit:[]};
+  applyFloorLens();
+  persistFloorLens();
+}
+function toggleFloorBand(key){
+  const lit=new Set(state.floorLens.lit||[]);
+  if(lit.has(key)) lit.delete(key); else lit.add(key);
+  state.floorLens={dimension:state.floorLens.dimension, lit:[...lit]};
+  applyFloorLens();
+  persistFloorLens();
+}
+function clearFloorBands(){
+  if(!state.floorLens.lit||!state.floorLens.lit.length) return;
+  state.floorLens={dimension:state.floorLens.dimension, lit:[]};
+  applyFloorLens();
+  persistFloorLens();
+}
+/* The queue tab toggle: the stream tab's DOM-only idiom,
+   mirrored on the right edge. */
+function setFloorQueueOpen(open){
+  state.floorQueueOpen=!!open;
+  const p=$('floorQueuePanel'), t=$('floorQueueTab');
+  if(p){ p.classList.toggle('open', state.floorQueueOpen); p.setAttribute('aria-hidden', state.floorQueueOpen?'false':'true'); }
+  if(t){ t.setAttribute('aria-expanded', state.floorQueueOpen?'true':'false'); }
+  if(state.floorQueueOpen) refreshFloorBandBar();
+  if(orbInst) orbInst.resize();
+}
+/* Review this set (filter-then-task): the set's records for
+   one HQ route into that HQ's existing review flow, scoped
+   to exactly those records. NO bulk decision exists anywhere
+   in this path: the Feed and the partner browsers keep their
+   per-lead confirmation gates; the scope only narrows what
+   they show, is visibly indicated, and clears on demand or
+   on an HQ switch. A cross-HQ set switches HQ first, then
+   scopes, so the review never lands on the wrong board. */
+async function reviewFloorSet(slug){
+  const spec=floorSetSpec();
+  const recs=spec.recs.filter(r=>r.tenant===slug);
+  if(!recs.length) return;
+  const entry=tenantEntry(slug);
+  const isPartner=!!entry&&entry.type==='partner';
+  if(state.tenant!==slug) await selectTenant(slug);
+  const ids=new Set(recs.map(r=>r.id));
+  if(isPartner){
+    state.pfeedSetIds=ids; state.pfeedSetLabel=spec.label; state.pfeedSetTenant=slug;
+    state.pfeedIndex=0; state.pfeedErr=''; state.pfeedExpanded=false;
+    openOpportunities();
+  }else{
+    state.feedSetIds=ids; state.feedSetLabel=spec.label;
+    state.feedStatus='all'; state.feedIndex=0; state.feedExpanded=false; state.feedErr=''; state.feedDemo=false;
+    loadUndoActions();
+    go('feed');
+  }
+}
 let orbTimer=null, orbInst=null, orbCanvasEl=null, orbPayload=null, orbSurfaceKind=null;
 /* The home cluster's panel screens (GUI P4, A2): the panels
    reached from the orb home's own action cluster (Saved Lists
@@ -14232,6 +14900,19 @@ function mountOrb(){
     const core=orbCoreLabel();
     orbInst=window.HWOrb.create(cv,{
       bands:ORB_BANDS, states:orbStatesFor(),
+      /* FLOORBANDS (Floor surface only): the banding
+         dimensions, the ring self-labels, and the restored
+         lens. The home mount passes none of these, so the
+         home field is the standing field exactly. */
+      ...(orbSurface()==='floor'?{
+        dimensions:{
+          priority:{bands:FLOOR_BANDS_BY_DIM.priority, fallback:'intel'},
+          freshness:{bands:FLOOR_BANDS_BY_DIM.freshness, fallback:'stale'},
+        },
+        bandLabels:true,
+        bandDimension:state.floorLens.dimension,
+        spotlight:state.floorLens.lit&&state.floorLens.lit.length?state.floorLens.lit:null,
+      }:{}),
       ground:resolvedTheme(), /* the host's resolved theme (Standard 12, HWOrb 1.8.0): 'light' resolves the library's light constant set */
       effects:state.effectsIntensity, /* the Settings slider's stored value (HWOrb 1.7.0); applyEffectsIntensity keeps a live instance current */
       fit:'cover', /* both mounts are full-window fields (Build B): the constellation covers the window, bleeding off the short edges */
@@ -14353,10 +15034,11 @@ async function loadOrbData(){
     state.orbRecords=records;
     const libRecords=dots.map(d=>{
       const rec=records[d.id]||{};
-      return {id:d.id, state:d.state, label:rec.title||'', statusLine:`${d.state} · ${rec.area||''}`, events:[]};
+      return {id:d.id, state:d.state, label:rec.title||'', statusLine:`${d.state} · ${rec.area||''}`, events:[], bands:floorBandKeysFor(rec)};
     });
     orbPayload={records:libRecords, events:[], volume:0};
     if(orbInst){ orbInst.setData(orbPayload); updateOrbThinNote(); }
+    refreshFloorBandBar();
     state.feedOk=false;
     updateFeedDots();
     /* First paint (DEMOFIX, 2026-12-15): this feed can land in
@@ -14475,10 +15157,11 @@ async function loadOrbData(){
      history ({type, at}) from the same read. */
   const libRecords=dots.map(d=>{
     const rec=records[d.id]||{};
-    return {id:d.id, state:d.state, label:rec.title||'', statusLine:`${d.state} · ${rec.area||''}`, events:(rec.events||[]).map(e=>({type:e.type, at:e.at}))};
+    return {id:d.id, state:d.state, label:rec.title||'', statusLine:`${d.state} · ${rec.area||''}`, events:(rec.events||[]).map(e=>({type:e.type, at:e.at})), bands:floorBandKeysFor(rec)};
   });
   orbPayload={records:libRecords, events, volume};
   if(orbInst){ orbInst.setData(orbPayload); updateOrbThinNote(); }
+  refreshFloorBandBar();
   /* The liveness stamp lands only for a load that still
      belongs to the surface on screen (the checks above have
      already dropped stale loads): the outcome, and the time
@@ -14508,6 +15191,7 @@ function floorDashHtml(tenantOpts, familyOpts){
     ?`<p class="err">The orb module could not load. The Stream tab still has the full feed.</p>`
     :`<canvas id="orbCanvas" class="orbcanvas" aria-label="Floor Feed orb"></canvas>`;
   const open=!!state.floorStreamOpen;
+  const qopen=!!state.floorQueueOpen;
   return `<div class="orbdash">
     <div id="orbStage" data-mission-target="orb">${stage}<div class="orbpulseframe" aria-hidden="true"></div></div>
     <div id="orbHoverRoot"></div>
@@ -14516,6 +15200,15 @@ function floorDashHtml(tenantOpts, familyOpts){
     <div class="orbdash-top">
       <h1 class="orbdash-title">Floor Feed</h1>
       <select class="field notifselect" id="floorTenantSel" data-mission-target="floor-filter" aria-label="Tenant filter">${tenantOpts}</select>
+    </div>
+    <div class="orbdash-bands" id="floorBandBar">${floorBandBarHtml()}</div>
+    <button class="orbtab right" id="floorQueueTab" aria-expanded="${qopen?'true':'false'}" aria-controls="floorQueuePanel">Queue</button>
+    <div class="orbqueue${qopen?' open':''}" id="floorQueuePanel" aria-hidden="${qopen?'false':'true'}">
+      <div class="orbstream-head">
+        <span class="strong">Queue</span>
+        <button class="quiet orbstream-x" id="floorQueueClose" aria-label="Close queue">✕</button>
+      </div>
+      <div class="orbqueue-body" id="floorQueueBody">${floorQueueHtml()}</div>
     </div>
     <button class="orbtab" id="floorStreamTab" aria-expanded="${open?'true':'false'}" aria-controls="floorStreamPanel"><span class="feeddot${feedLive()?' live':''}" data-feeddot="1" aria-hidden="true"></span>Stream</button>
     <div class="orbstream${open?' open':''}" id="floorStreamPanel" aria-hidden="${open?'false':'true'}">
