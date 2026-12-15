@@ -482,11 +482,25 @@ button.row:hover{border-color:rgba(31,226,255,.55)}
 .bell-dot{position:absolute; top:3px; left:3px; width:11px; height:11px; border-radius:50%; background:#d9b45c; box-shadow:0 0 8px rgba(217,180,92,.85)}
 .mission-pulse{outline:2px solid #d9b45c; outline-offset:2px; box-shadow:0 0 0 4px rgba(217,180,92,.22), 0 0 18px rgba(217,180,92,.45); animation:missionpulse 2s ease-in-out infinite}
 @keyframes missionpulse{0%,100%{box-shadow:0 0 0 3px rgba(217,180,92,.16), 0 0 10px rgba(217,180,92,.30)}50%{box-shadow:0 0 0 6px rgba(217,180,92,.30), 0 0 22px rgba(217,180,92,.55)}}
+/* The orb stage's pulse frame (DEMOFIX, 2026-12-15): the steps
+   that target the orb field (orb-view, orb-select, lead-profile)
+   put .mission-pulse on #orbStage, whose outline is covered by
+   its own canvas child and sits at the full-window edges, so no
+   pulse was visible. The frame renders INSIDE the stage, above
+   the canvas and inside the viewport, pointer-transparent, and
+   carries the pulse instead whenever refreshMissionPulse lights
+   the stage. Its z-index sits below the dash's own chrome (the
+   top bar at 6, the intro widget at 8), so it frames the field
+   without ever covering a control. */
+.orbpulseframe{position:absolute; inset:10px; border:2px solid transparent; border-radius:18px; pointer-events:none; z-index:5}
+.orbpulseframe.mission-pulse{outline:none; border-color:#d9b45c; box-shadow:inset 0 0 0 4px rgba(217,180,92,.22), inset 0 0 26px rgba(217,180,92,.40); animation:orbframepulse 2s ease-in-out infinite}
+@keyframes orbframepulse{0%,100%{box-shadow:inset 0 0 0 3px rgba(217,180,92,.16), inset 0 0 16px rgba(217,180,92,.28)}50%{box-shadow:inset 0 0 0 6px rgba(217,180,92,.30), inset 0 0 34px rgba(217,180,92,.55)}}
 .bell-nudge{animation:missionpulse 1.2s ease-in-out 2}
 .bell-flash{animation:bellflash 1.25s ease}
 @keyframes bellflash{0%{box-shadow:0 0 0 0 rgba(154,134,196,0)}30%{box-shadow:0 0 0 6px rgba(154,134,196,.45), 0 0 26px rgba(154,134,196,.60)}100%{box-shadow:0 0 0 0 rgba(154,134,196,0)}}
 @media (prefers-reduced-motion: reduce){
   .mission-pulse{animation:none}
+  .orbpulseframe.mission-pulse{animation:none}
   .bell-nudge{animation:none; outline:2px solid #d9b45c; outline-offset:2px}
   .bell-flash{animation:none}
 }
@@ -1157,6 +1171,7 @@ html[data-theme="light"] .mrun{background:rgba(255,255,255,.88)}
 html[data-theme="light"] .mchip{color:#8a6d1f; border-color:rgba(138,109,31,.55)}
 html[data-theme="light"] .mshow{color:#8a6d1f; border-color:rgba(138,109,31,.6)}
 html[data-theme="light"] .mission-pulse{outline-color:#b8933d; box-shadow:0 0 0 4px rgba(184,147,61,.25), 0 0 18px rgba(184,147,61,.4)}
+html[data-theme="light"] .orbpulseframe.mission-pulse{border-color:#b8933d; box-shadow:inset 0 0 0 4px rgba(184,147,61,.25), inset 0 0 26px rgba(184,147,61,.38)}
 html[data-theme="light"] .lvlbadge{color:#8a6d1f; border-color:#b8933d}
 html[data-theme="light"] .xpbar>i{background:#b8933d}
 html[data-theme="light"] .feeddemo{text-shadow:0 1px 10px rgba(255,255,255,.75), 0 0 3px rgba(255,255,255,.6)}
@@ -2491,6 +2506,17 @@ function refreshMissionPulse(){
   if(!cur) return;
   const el=document.querySelector(`[data-mission-target="${cur.step.target}"]`);
   if(el) el.classList.add('mission-pulse');
+  /* Orb steps (DEMOFIX, 2026-12-15): orb-view, orb-select, and
+     lead-profile all target 'orb', the stage. The stage's own
+     outline is covered by its canvas child and sits at the
+     window's edges, so the pulse also lands on the stage's
+     inset frame (.orbpulseframe), which renders above the
+     canvas inside the viewport. The class removal above is
+     generic, so the frame clears with every other pulse. */
+  if(cur.step.target==='orb'){
+    const frame=document.querySelector('#orbStage .orbpulseframe');
+    if(frame) frame.classList.add('mission-pulse');
+  }
 }
 
 /* The medallion nudge: while nudges are on, no step has
@@ -3967,6 +3993,7 @@ function vHome(){
       panel(demoOrbHomeHtml(v, tag), null, true);
       mountOrb();
       loadOrbData();
+      scheduleDemoOrbFirstPaint();
       return;
     }
     panel(`<div style="margin-bottom:12px">${orbIntroWidgetHtml()}</div>
@@ -3974,6 +4001,7 @@ function vHome(){
   <div class="demobanner"><span>You are viewing a demo with sample data. Nothing here is a real lead.</span><button class="demobtn" data-demo-exit="1">Exit demo</button></div>
   <div class="stack">
     <button class="bigbtn primary" data-nav="opps" data-mission-target="feed">Opportunities</button>
+    <button class="bigbtn" id="floorFeedBtn">Floor Feed</button>
     ${listsOnFor(state.tenant)?`<button class="bigbtn" data-nav="lists" data-mission-target="lists">Saved Lists${listsPendingTotal()>0?` <span class="count">(${listsPendingTotal()})</span>`:''}</button>`:''}
     <button class="bigbtn" data-nav="insights" data-mission-target="insights">Insights</button>
     <button class="bigbtn" data-nav="help" data-mission-target="help-desk">Help Desk</button>
@@ -7662,6 +7690,7 @@ function vOpps(){
     <button class="bigbtn" data-feed="hot">Hot Opportunities ${hotCount?`<span class="count">(${hotCount})</span>`:''}</button>
     <button class="bigbtn" data-list="approved">Approved Opportunities ${approvedCount?`<span class="count">(${approvedCount})</span>`:''}</button>
     <button class="bigbtn" data-list="archives">Archives ${archiveCount?`<span class="count">(${archiveCount})</span>`:''}</button>
+    ${state.demoMode?`<button class="bigbtn" id="floorFeedBtn">Floor Feed</button>`:''}
     <button class="bigbtn" data-back="home">Back</button>
   </div>`, corners('home'), true);
 }
@@ -14258,6 +14287,34 @@ function mountOrb(){
   }
   updateOrbThinNote();
 }
+/* Demo first paint (DEMOFIX, 2026-12-15): the demo surfaces
+   mount and feed in one synchronous tick (vHome's demo branch:
+   panel() -> mountOrb() -> loadOrbData()), and the demo arms
+   no refresh timer. The library's contract makes that fragile:
+   HWOrb.create calls resize() once at construction, resize()
+   returns early on a zero-size rect without recording a size,
+   and render() paints nothing while the size is zero, so in an
+   environment where the canvas has no laid-out size in that
+   first tick the field stays blank and nothing ever retries.
+   Signed-in surfaces escape because their data arrives after
+   async reads and the 30-second timer re-feeds and resizes.
+   The demo's rescue is a deferred resize and re-feed on the
+   next frame, with a timed fallback for environments where
+   the first frame itself is late: both passes are no-ops once
+   the field has painted, and both stay inside the demo's
+   no-network rule (Standard 7), touching only the instance
+   already mounted and the payload already built. */
+function scheduleDemoOrbFirstPaint(){
+  if(!state.demoMode) return;
+  const paint=()=>{
+    if(!state.demoMode||!orbInst||!orbSurface()) return;
+    orbInst.resize();
+    if(orbPayload) orbInst.setData(orbPayload);
+    updateOrbThinNote();
+  };
+  if(typeof requestAnimationFrame==='function') requestAnimationFrame(paint);
+  setTimeout(paint, 160);
+}
 /* The thinning count is the library's own: when a board outgrows
    the dot cap, the panel says how many records stand off-field.
    Written straight into the note element, never through
@@ -14302,6 +14359,11 @@ async function loadOrbData(){
     if(orbInst){ orbInst.setData(orbPayload); updateOrbThinNote(); }
     state.feedOk=false;
     updateFeedDots();
+    /* First paint (DEMOFIX, 2026-12-15): this feed can land in
+       the same tick as the mount, before the canvas has a
+       laid-out size; schedule the deferred resize and re-feed
+       that guarantees the field paints. */
+    scheduleDemoOrbFirstPaint();
     return;
   }
   /* The reads are the shell's own tenant-scoped paths. Board
@@ -14447,7 +14509,7 @@ function floorDashHtml(tenantOpts, familyOpts){
     :`<canvas id="orbCanvas" class="orbcanvas" aria-label="Floor Feed orb"></canvas>`;
   const open=!!state.floorStreamOpen;
   return `<div class="orbdash">
-    <div id="orbStage" data-mission-target="orb">${stage}</div>
+    <div id="orbStage" data-mission-target="orb">${stage}<div class="orbpulseframe" aria-hidden="true"></div></div>
     <div id="orbHoverRoot"></div>
     <div id="orbCardRoot"></div>
     ${orbIntroWidgetHtml()}
@@ -14534,7 +14596,7 @@ function homeOrbHtml(v, tag){
     ?`<p class="err">The orb module could not load. The Feed tab still has your opportunities.</p>`
     :`<canvas id="orbCanvas" class="orbcanvas" aria-label="Your opportunities orb"></canvas>`;
   return `<div class="orbdash homeorb">
-    <div id="orbStage" data-mission-target="orb">${stage}</div>
+    <div id="orbStage" data-mission-target="orb">${stage}<div class="orbpulseframe" aria-hidden="true"></div></div>
     <div id="orbHoverRoot"></div>
     <div id="orbCardRoot"></div>
     ${orbIntroWidgetHtml()}
@@ -14575,7 +14637,14 @@ function homeOrbHtml(v, tag){
    demo banner and Exit demo riding the cluster in place of
    Switch HQ. The field is fed by loadOrbData's demo branch;
    nothing here reads the network. The legacy posture keeps
-   the classic console instead (vHome's demo branch). */
+   the classic console instead (vHome's demo branch).
+   Floor Feed door (DEMOFIX, 2026-12-15): signed-in users
+   reach the Floor Feed from the picker landing's Floor Feed
+   button (the same #floorFeedBtn, routed to openFloorFeed by
+   the shared click handler); the demo has no picker, so its
+   landing menu, this action stack, carries the same button,
+   and the demo Opportunities menu carries it too. Both are
+   demo-only: the signed-in homes and menus are unchanged. */
 function demoOrbHomeHtml(v, tag){
   const open=!!state.homeFeedOpen;
   const queue=[...leads().filter(l=>l.status==='new')]
@@ -14587,7 +14656,7 @@ function demoOrbHomeHtml(v, tag){
     ?`<p class="err">The orb module could not load. The Feed tab still has your opportunities.</p>`
     :`<canvas id="orbCanvas" class="orbcanvas" aria-label="Your opportunities orb"></canvas>`;
   return `<div class="orbdash homeorb">
-    <div id="orbStage" data-mission-target="orb">${stage}</div>
+    <div id="orbStage" data-mission-target="orb">${stage}<div class="orbpulseframe" aria-hidden="true"></div></div>
     <div id="orbHoverRoot"></div>
     <div id="orbCardRoot"></div>
     ${orbIntroWidgetHtml()}
@@ -14609,6 +14678,7 @@ function demoOrbHomeHtml(v, tag){
     <p class="homeorb-verdict">${esc(homeVerdictLine())}</p>
     <div class="homeorb-actions">
       <button class="bigbtn primary" data-nav="opps" data-mission-target="feed">Opportunities</button>
+      <button class="bigbtn" id="floorFeedBtn">Floor Feed</button>
       ${listsOnFor(state.tenant)?`<button class="bigbtn" data-nav="lists" data-mission-target="lists">Saved Lists${listsPendingTotal()>0?` <span class="count">(${listsPendingTotal()})</span>`:''}</button>`:''}
       <button class="bigbtn" data-nav="insights" data-mission-target="insights">Insights</button>
       <button class="bigbtn" data-nav="help" data-mission-target="help-desk">Help Desk</button>
@@ -15168,6 +15238,11 @@ function vFloor(){
   panel(floorDashHtml(tenantOpts, familyOpts), cornersLite('choose'));
   mountOrb();
   ensureOrbTimer();
+  /* Demo floor first paint (DEMOFIX, 2026-12-15): the demo
+     arms no timer, so the floor's mount gets the same deferred
+     resize and re-feed as the demo home. The helper is
+     demo-gated; signed-in floors are untouched. */
+  scheduleDemoOrbFirstPaint();
 }
 
 /* ---- Notifications center (Hayden, 2026-12-01) ----
