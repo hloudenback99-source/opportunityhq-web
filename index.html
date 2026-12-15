@@ -8977,8 +8977,17 @@ function vFeed(){
   }
 }
 function nextStep(l){
-  if(l.type==='trigger'&&l.status==='new') return ['Research this one','reviewing'];
-  if(l.status==='new') return ['Review this lead','reviewing'];
+  /* The 'new' rungs fire the Approve decision (CONTACTDIALOG,
+     2026-12-15): the target is 'reviewing', the transition the
+     Feed's Approve button fires and Action history records as
+     "Approved". The old labels promised a review or a research
+     look and silently decided instead;
+     the labels now name the decision they fire, in the Feed's
+     own word. The ladder's other rungs already name their
+     transitions (the outreach-sent and close rungs) and are
+     unchanged. */
+  if(l.type==='trigger'&&l.status==='new') return ['Approve for research','reviewing'];
+  if(l.status==='new') return ['Approve this lead','reviewing'];
   if(l.status==='reviewing') return ['Mark outreach sent','outreach_sent'];
   if(l.status==='outreach_sent') return ['Mark reply received','engaged'];
   if(l.status==='engaged') return ['Set follow up','nurture'];
@@ -9899,6 +9908,15 @@ document.addEventListener('click',e=>{
   /* The App Status panel closes on any click outside the cluster
      (its backdrop equivalent), exactly like the undo panel. */
   if(state.appStatusOpen&&!e.target.closest('#appStatusRoot')) closeAppStatus();
+  /* The Contact popup's act-now anchors (CONTACTDIALOG,
+     2026-12-15): the anchor's own href fires tel: / mailto: as
+     a browser external activation; this hook only adds the
+     copied-value toast (contactNowFeedback). It deliberately
+     does not return and never calls preventDefault, so the
+     anchor's activation proceeds untouched and the document
+     does not navigate. */
+  const ca=e.target.closest('a[data-contact-now]');
+  if(ca) contactNowFeedback(Number(ca.dataset.contactNow));
   const z=e.target.closest('[data-feedzone]');
   if(z){ if(state.screen==='feed'&&!feedSwipePaused()) feedAction(z.dataset.feedzone); return; }
   const pz=e.target.closest('[data-pzone]');
@@ -10204,7 +10222,26 @@ function renderContactPopup(){
          is the route, unchanged. */
       const val=splittable&&c.value?`<div class="contactval">${esc(c.value)}</div>`:'';
       if(splittable&&state.contactSplit===i){
-        return `<button class="bigbtn primary" data-contact="${i}">${c.kind==='phone'?'Call now':'Email now'}</button><button class="bigbtn" data-contact-list="${i}">Add to ${c.kind==='phone'?'call':'email'} list</button>${val}`;
+        /* The act-now half is a real anchor carrying the tel: /
+           mailto: href (CONTACTDIALOG, 2026-12-15), the partner
+           contact popup's standing idiom: the browser fires the
+           scheme as an external activation and the document never
+           navigates, so the popup and its Close/Back stay alive
+           after the tap. The button it replaces ran through
+           runContact's window.location.href assignment, a
+           programmatic navigation that left the document stuck
+           in a departing state (Defect 1) and that some browsers
+           swallow outright for mailto: (Defect 2). The tap's
+           copied-value toast rides the delegation's
+           data-contact-now hook (contactNowFeedback). In the
+           demo the anchor would fire the scheme, so the demo
+           keeps the button form and runContact's fence answers
+           with the demo notice, as before. */
+        if(state.demoMode){
+          return `<button class="bigbtn primary" data-contact="${i}">${c.kind==='phone'?'Call now':'Email now'}</button><button class="bigbtn" data-contact-list="${i}">Add to ${c.kind==='phone'?'call':'email'} list</button>${val}`;
+        }
+        const href=c.kind==='phone'?('tel:'+String(c.value).replace(/[^+0-9]/g,'')):('mailto:'+c.value);
+        return `<a class="bigbtn primary" href="${esc(href)}" data-contact-now="${i}">${c.kind==='phone'?'Call now':'Email now'}</a><button class="bigbtn" data-contact-list="${i}">Add to ${c.kind==='phone'?'call':'email'} list</button>${val}`;
       }
       if(splittable) return `<button class="bigbtn" data-contact-split="${i}">${esc(contactLabel(c))}</button>${val}`;
       return `<button class="bigbtn" data-contact="${i}">${esc(contactLabel(c))}</button>`;
@@ -16891,14 +16928,62 @@ function runContact(i){
      numbers), and dialing or mailing from the demo is off; the
      tap answers with the demo notice instead. */
   if(state.demoMode){ demoNotice(DEMO_CONTACT_NOTICE); return; }
-  if(c.kind==='email'){ window.location.href='mailto:'+c.value; return; }
+  if(c.kind==='email'){
+    try{ navigator.clipboard?.writeText(c.value); }catch{}
+    const t=$('toast'); if(t) t.textContent='Opening your mail app · address copied';
+    fireContactScheme('mailto:'+c.value);
+    return;
+  }
   if(c.kind==='phone'){
     try{ navigator.clipboard?.writeText(c.value); }catch{}
     const t=$('toast'); if(t) t.textContent='Calling · number copied';
-    window.location.href='tel:'+c.value.replace(/[^+0-9]/g,'');
+    fireContactScheme('tel:'+c.value.replace(/[^+0-9]/g,''));
     return;
   }
   window.open(c.url,'_blank','noopener');
+}
+/* Firing an external scheme (tel:, mailto:) WITHOUT navigating
+   the document (CONTACTDIALOG, 2026-12-15). The old runContact
+   paths assigned window.location.href, a programmatic top-level
+   navigation the browser hands to its external-protocol
+   machinery: in the scanner lane's live pass the dialer never
+   took the navigation and the page never unloaded, yet the
+   document was left in its departing state and every later tap
+   (the Contact popup's Close and Back, the page Back behind
+   the overlay) went nowhere; for mailto: some browsers swallow
+   the programmatic change outright, so Email now did nothing
+   observable at all. An anchor activation is the shell's
+   working mechanism (the partner contact popup's Call now /
+   Email now have always been rendered anchors): the browser
+   fires the scheme as an external activation and the document,
+   the popup stack, and its handlers stay exactly as they were.
+   The popup's own act-now actions are rendered anchors now;
+   runContact's remaining button paths fire through a temporary
+   anchor for the same reason. */
+function fireContactScheme(href){
+  const a=document.createElement('a');
+  a.href=href;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+/* The act-now anchor's feedback (CONTACTDIALOG, 2026-12-15):
+   the anchor itself fires the scheme, so this only adds the
+   courtesy the old button path gave: the value copied to the
+   clipboard, and the popup's toast saying so. It never
+   prevents the default and never touches location. Email gets
+   the same class of feedback Call has always given (the live
+   pass found Email now produced none). */
+function contactNowFeedback(i){
+  const l=leads().find(x=>x.id===state.selected); if(!l) return;
+  const c=(l.contacts||[])[i]; if(!c) return;
+  if(c.kind==='phone'){
+    try{ navigator.clipboard?.writeText(c.value); }catch{}
+    const t=$('toast'); if(t) t.textContent='Calling · number copied';
+  }else if(c.kind==='email'){
+    try{ navigator.clipboard?.writeText(c.value); }catch{}
+    const t=$('toast'); if(t) t.textContent='Opening your mail app · address copied';
+  }
 }
 const STATUS_ERRORS={
   confirmation_required:'Please confirm first.',
