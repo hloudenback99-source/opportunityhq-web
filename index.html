@@ -369,12 +369,15 @@ button.row:hover{border-color:rgba(31,226,255,.55)}
    already on screen at all times. */
 .popup .xbtn{position:sticky; top:12px; display:block; margin:-18px -12px -24px auto; z-index:2}
 .toast{text-align:center; color:var(--cyan); font-size:15px; font-weight:650; margin-top:14px; min-height:20px}
+/* MOBILEFIX (Hayden, 2026-12-15): the concierge float is the
+   Help Desk door and reads "Help"; sized as a footer button,
+   not a main button (smaller padding and type than before). */
 .concierge-float{
   position:fixed; right:16px; bottom:84px; z-index:40;
-  padding:9px 14px; border-radius:999px;
+  padding:7px 13px; border-radius:999px;
   background:linear-gradient(180deg,#25c8e8,#17a8c8); color:#04121a;
   border:1px solid rgba(215,179,106,.55);
-  font-size:17px; font-weight:780;
+  font-size:15px; font-weight:720;
   box-shadow:0 14px 34px rgba(0,0,0,.45);
 }
 /* App Status + Report cluster (Hayden, 2026-12-08): a small
@@ -399,6 +402,11 @@ button.row:hover{border-color:rgba(31,226,255,.55)}
   box-shadow:0 10px 26px rgba(0,0,0,.4);
 }
 .appbtn svg{width:16px; height:16px; flex:none}
+/* MOBILEFIX (Hayden, 2026-12-15): collapsed, the status button
+   is the dot alone and the report button the bug alone; their
+   words live in the panels they open (the status panel heading,
+   the Report popup heading). */
+.appbtn.icononly{padding:10px}
 .appdot{width:11px; height:11px; border-radius:50%; background:#8fa3ba; flex:none}
 .appdot.operational{background:#2fbf71}
 .appdot.updating{background:#f2b13c}
@@ -494,7 +502,12 @@ button.row:hover{border-color:rgba(31,226,255,.55)}
    without ever covering a control. */
 .orbpulseframe{position:absolute; inset:10px; border:2px solid transparent; border-radius:18px; pointer-events:none; z-index:5}
 .orbpulseframe.mission-pulse{outline:none; border-color:#d9b45c; box-shadow:inset 0 0 0 4px rgba(217,180,92,.22), inset 0 0 26px rgba(217,180,92,.40); animation:orbframepulse 2s ease-in-out infinite}
-@keyframes orbframepulse{0%,100%{box-shadow:inset 0 0 0 3px rgba(217,180,92,.16), inset 0 0 16px rgba(217,180,92,.28)}50%{box-shadow:inset 0 0 0 6px rgba(217,180,92,.30), inset 0 0 34px rgba(217,180,92,.55)}}
+/* MOBILEFIX (Hayden, 2026-12-15): the pulse must read as a pulse,
+   not a static border: the cycle swings the frame from nearly
+   invisible to a strong gold glow (border alpha .08 to .95, glow
+   alpha .05 to .65) on the standing 2s token. The reduced-motion
+   static treatment below is unchanged. */
+@keyframes orbframepulse{0%,100%{border-color:rgba(217,180,92,.08); box-shadow:inset 0 0 0 2px rgba(217,180,92,.05), inset 0 0 10px rgba(217,180,92,.05)}50%{border-color:rgba(217,180,92,.95); box-shadow:inset 0 0 0 7px rgba(217,180,92,.38), inset 0 0 44px rgba(217,180,92,.65)}}
 .bell-nudge{animation:missionpulse 1.2s ease-in-out 2}
 .bell-flash{animation:bellflash 1.25s ease}
 @keyframes bellflash{0%{box-shadow:0 0 0 0 rgba(154,134,196,0)}30%{box-shadow:0 0 0 6px rgba(154,134,196,.45), 0 0 26px rgba(154,134,196,.60)}100%{box-shadow:0 0 0 0 rgba(154,134,196,0)}}
@@ -700,6 +713,11 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
    pill, and the one Open Lead Profile button. */
 .orbcard{position:fixed; z-index:61; background:rgba(18,28,46,.97); border:1px solid var(--line); border-radius:12px; padding:10px 12px; box-shadow:0 12px 32px rgba(0,0,0,.5); width:230px}
 .orbcard .bigbtn{margin-top:10px; padding:9px 12px; font-size:14px}
+/* MOBILEFIX (Hayden, 2026-12-15): the scrim behind the summary
+   card on phone widths (item 11): it covers the whole viewport,
+   the header stack included, so no header text shows through
+   the docked card. Desktop never renders it (display:none). */
+.orbcard-scrim{display:none}
 /* Completeness field highlight (HWOrb 1.6.0): while a
    completeness dot's label is on display and the field is on
    file, the matching profile box wears a gold edge with a
@@ -889,6 +907,13 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
    cluster is fixed, so it holds its place while the field
    animates beneath it; the floats keep their own corners. */
 .homeorb-top{position:fixed; top:12px; left:50%; transform:translateX(-50%); z-index:6; width:min(620px,calc(100% - 24px)); text-align:center; pointer-events:none}
+/* MOBILEFIX item 8 (Hayden, 2026-12-15): the header stack is a
+   fixed SIBLING of the orb dashboard, so it painted ON TOP of
+   the dashboard's own overlays (the Feed stream, the Queue):
+   text over text on mobile and desktop. While any orb overlay
+   is open (body.orb-overlay-open, kept by syncOrbOverlayClass),
+   the header stack steps aside entirely. */
+body.orb-overlay-open .homeorb-top{display:none}
 /* Only the cluster's real controls take pointer events (defect
    fix, Hayden, 2026-12-13): the cluster is a SIBLING of the
    field layer (.orbdash, z-index 2), so its z-index 6 lifts its
@@ -909,6 +934,10 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
    only live targets. */
 .homeorb-top button,.homeorb-top a{pointer-events:auto}
 .homeorb-title{margin:0 0 10px; font-size:22px; font-weight:760; letter-spacing:-.5px; text-shadow:0 1px 10px rgba(0,0,0,.9), 0 0 3px rgba(0,0,0,.65)}
+/* MOBILEFIX (Hayden, 2026-12-15): the orb-home title's tag (the
+   Demo pill / version tag) sat flush against the HQ name
+   ("OpportunityHQDemo"); every other title carries the gap. */
+.homeorb-title .tag{margin-left:10px; vertical-align:middle}
 /* The verdict-first lead line (GUI P2, HO-0174 adoption): one
    composed sentence under the HQ title stating what needs
    attention first. It rides inside this cluster, so it never
@@ -1224,10 +1253,13 @@ html[data-theme="light"] .pstateline{border-color:rgba(31,120,168,.4)}
      min-height at any width (Standard 9 --control-h), so no
      shrink rule sets one. Desktop and tablet keep the base
      rules above untouched. */
-  .concierge-float{font-size:16px}
+  /* MOBILEFIX (Hayden, 2026-12-15): the float now reads "Help"
+     (the Help Desk door) at footer size on phones too; the old
+     label-hiding rule is gone because the label IS the word. */
+  .concierge-float{font-size:14px}
   .concierge-float{bottom:68px}
-  .concierge-label{display:none}
   .appbtn{padding:8px 13px}
+  .appbtn.icononly{padding:9px}
   .feed-back-float{padding:10px 16px; font-size:15px}
   .panel-back-float{padding:10px 16px; font-size:15px}
   .bell-float{width:44px; height:44px; font-size:19px}
@@ -1267,6 +1299,41 @@ html[data-theme="light"] .pstateline{border-color:rgba(31,120,168,.4)}
   .orbdash-cap{bottom:118px; width:calc(100% - 120px)}
   .orbdash-top{flex-wrap:wrap}
   .homeorb-top{top:76px}
+  /* ---- MOBILEFIX phone pass (Hayden, 2026-12-15) ----
+     A real small-screen treatment for the surfaces his iPhone
+     screenshots showed in desktop dress. Desktop rules above
+     are untouched; everything here is phone-tier only. */
+  /* The orb-home header stack compacts: smaller title, tighter
+     banner and verdict, wrapped smaller actions, so the stack
+     stops eating the top of the screen. */
+  .homeorb-top{width:calc(100% - 16px)}
+  .homeorb-title{font-size:19px; margin-bottom:8px}
+  .demobanner{padding:8px 10px; margin-bottom:10px; font-size:13px; line-height:1.45}
+  .orbverdict{font-size:14px; margin:2px 0 8px}
+  .homeorb-actions{gap:6px}
+  .homeorb-actions .bigbtn{width:auto; flex:1 1 30%; padding:8px 6px; font-size:13px}
+  /* Panels and popups size for the phone: narrower gutters,
+     phone-width popups, and (item 12) enough bottom padding
+     that the fixed bottom cluster (Back, status, bug, Help)
+     never covers a scrollable panel's last actions; the
+     picker panels already carried this padding as the
+     precedent, now every panel does. */
+  .panel{padding:20px 12px 150px}
+  .panel.hubpanel{padding-bottom:150px}
+  .popup{width:calc(100vw - 24px); max-height:calc(100dvh - 32px); padding:20px 16px 24px}
+  .stack{gap:8px}
+  .row{padding:12px}
+  .card{padding:14px}
+  /* Item 5: the "What am I looking at?" pill docks at the
+     field's top-left corner on phones, clear of the header
+     stack (which starts at 76px at this tier) and of the Feed
+     tab's lower-left dock; always visible, always tappable. */
+  .orbdash>.orbintro{top:auto; bottom:118px; left:12px; z-index:9}
+  /* Item 11: the selected-dot summary card docks as a bottom
+     sheet on phones, clear of the header stack, over a scrim
+     that covers the header too; the hover card stays off. */
+  .orbcard-scrim{display:block; position:fixed; inset:0; z-index:60; background:rgba(4,10,18,.55)}
+  .orbcard{left:12px; right:12px; top:auto; bottom:150px; width:auto; max-height:46dvh; overflow-y:auto; z-index:61}
 }
 </style>
 </head>
@@ -1381,7 +1448,7 @@ const state={
   connFor:null, connDone:false, connSync:undefined, connHelp:undefined,
   orbView:'orb', orbViewFor:null, effectsIntensity:0.5, feedOk:false, feedAt:0,
   uiTheme:'system', themeNote:'',
-  demoMode:false, demoNotifs:null,
+  demoMode:false, demoNotifs:null, demoReturn:null,
   loginErr:'', createMsg:'', ticketId:null, busy:false, fatalErr:''
 };
 const $=id=>document.getElementById(id);
@@ -1533,7 +1600,10 @@ async function bootstrap(){
   try{
     const me=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/me');
     state.user=me.email;
-    state.tenants=me.tenants||[];
+    /* MOBILEFIX item 9: the demo tenant is a client-side fiction
+       and never a chooser entry for a signed-in user; filter it
+       at the one place the real list lands, defensively. */
+    state.tenants=(me.tenants||[]).filter(t=>t.tenant!==DEMO_SLUG);
     /* MissionHQ (2026-12-14): start the hwfeed settings load
        (which adopts the mission state and starts the bell
        nudge) at sign-in, not only when a Profile screen first
@@ -1558,6 +1628,12 @@ async function bootstrap(){
 }
 /* Pick an HQ: only now does that tenant's data load, then Home. */
 async function selectTenant(slug){
+  /* MOBILEFIX items 9+10 (Hayden, 2026-12-15): the demo tenant
+     is not a loadable HQ for a signed-in user. The broken
+     chooser that listed it used to send this load at the demo
+     slug and dead-end on the error screen; the guard returns
+     to the picker instead, so the error loop cannot start. */
+  if(slug===DEMO_SLUG&&!state.demoMode){ enterPicker(); return; }
   state.tenant=slug;
   /* FLOORBANDS: a Floor set scope belongs to the HQ it was
      taken on; switching HQ clears both scopes. */
@@ -1662,6 +1738,17 @@ function go(screen,fromPop){
      it (including a history step) lands on the hub's
      Notifications page instead of breaking. */
   if(screen==='notifs'){ state.hubPage='notifs'; screen=isPartnerTenant()?'pprofile':'profile'; }
+  /* Demo chooser guard (MOBILEFIX items 6+9, Hayden,
+     2026-12-15): aiming at the chooser while demo mode is live
+     IS a demo exit (a history step back out of the demo took
+     this path and left the mode and its chrome behind, which
+     is how an "Exit demo" control came to render inside a
+     signed-in HQ and sign the user out). The teardown runs
+     first; with no signed-in session to return to, the
+     destination is the login screen, never a demo chooser. */
+  if(state.demoMode&&(screen==='choose'||screen==='choosegate')){
+    if(!clearDemoState()) screen='login';
+  }
   const prev=state.screen;
   state.screen=screen;state.savedMsg=false;state.undoOpen=false;
   /* A popup belongs to the screen that opened it (2026-12-08):
@@ -1952,13 +2039,30 @@ function cornersFeed(){ return ''; }
    panel()/bare() call this on every render: signed-in views pass
    the flag, signed-out views (login/create/forgot/setpassword,
    loading, error) never do, so the button clears there. */
+/* The Help Desk door (MOBILEFIX, Hayden, 2026-12-15): the
+   concierge float IS the Help Desk door now. Collapsed it reads
+   exactly "Help", footer-sized; tapping it opens the Help Desk
+   screen (in the demo, the demo's help surface, which answers
+   with the demo's honest disabled states). It renders in the
+   demo too: the demo's Help screen is its help surface. The
+   Concierge ticket intake still exists inside the Help Desk
+   screen's own flow (the ticket form and Past requests live
+   there); nothing about the door changes the Help Desk screen
+   itself. The button carries the MissionHQ help-desk target:
+   the step's door moved here from the retired menu buttons. */
 function renderConcierge(show){
   const root=$('conciergeRoot'); if(!root) return;
-  /* Demo mode (2026-12-08): the float never appears in the demo.
-     A demo visitor has no account, so a Concierge ticket from the
-     demo would be orphaned; the Report button in the App Status
-     cluster is the demo's live contact path instead. */
-  root.innerHTML=show&&!state.demoMode?`<button class="concierge-float" id="conciergeBtn" aria-label="Concierge">💬 <span class="concierge-label">Concierge</span></button>`:'';
+  root.innerHTML=show?`<button class="concierge-float" id="conciergeBtn" data-mission-target="help-desk" aria-label="Help Desk">Help</button>`:'';
+}
+/* The one route into the Help Desk, shared by the Help float
+   and the Profile > Connections door: the demo answers with its
+   own help surface (the Help screen in demo mode), a signed-in
+   session loads its requests and desk state on the way in. */
+function enterHelpDesk(){
+  closeAllPopups();
+  state.ticketId=null; state.loginErr='';
+  if(state.demoMode){ go('help'); loadPastRequests(); return; }
+  go('help'); loadPastRequests(); loadHelpDesk();
 }
 /* App Status + Report cluster (Hayden, 2026-12-08): rendered by
    panel()/bare() on EVERY render, signed in or out, so the two
@@ -1996,7 +2100,12 @@ function renderAppCluster(){
   const root=$('appStatusRoot'); if(!root) return;
   const s=state.appStatus;
   const dot=s&&!s.error&&APP_STATUS_HEADLINES[s.state]?s.state:'';
-  root.innerHTML=`<div class="appcluster">${state.appStatusOpen?appStatusPanelHtml():''}<div class="appcluster-row"><button class="appbtn" id="appStatusBtn" aria-label="App Status" aria-expanded="${state.appStatusOpen}"><span class="appdot ${dot}"></span>App Status</button><button class="appbtn" id="appReportBtn" aria-label="Report a bug or suggestion">${BUG_ICON}<span>Report</span></button></div></div>`;
+  /* MOBILEFIX (Hayden, 2026-12-15): collapsed, the status button
+     is the coloured dot alone and the report button the bug
+     alone; the words live in the panels they open (the status
+     panel's heading, the Report popup's heading). The
+     aria-labels keep both buttons named for assistive tech. */
+  root.innerHTML=`<div class="appcluster">${state.appStatusOpen?appStatusPanelHtml():''}<div class="appcluster-row"><button class="appbtn icononly" id="appStatusBtn" aria-label="App Status" aria-expanded="${state.appStatusOpen}"><span class="appdot ${dot}"></span></button><button class="appbtn icononly" id="appReportBtn" aria-label="Report a bug or suggestion">${BUG_ICON}</button></div></div>`;
 }
 async function loadAppStatus(){
   try{
@@ -3929,9 +4038,6 @@ function vHome(){
     if(!p){
       panel(`<h1 class="title">${esc(v.name)}</h1>
       <div class="empty">Your PartnerHQ is being set up. Your record will appear here once it is connected.</div>
-      <div class="stack">
-        <button class="bigbtn" data-nav="help" data-mission-target="help-desk">Help Desk</button>
-      </div>
       <button class="quiet" data-nav="choose" data-mission-target="switch-hq">Switch HQ</button>`, null, true);
       return;
     }
@@ -3939,9 +4045,6 @@ function vHome(){
     if(!s){
       panel(`<h1 class="title">${esc(p.name||v.name)}</h1>
       <div class="empty">Your PartnerHQ console is being updated. Your full console will appear here shortly.</div>
-      <div class="stack">
-        <button class="bigbtn" data-nav="help" data-mission-target="help-desk">Help Desk</button>
-      </div>
       <button class="quiet" data-nav="choose" data-mission-target="switch-hq">Switch HQ</button>`, null, true);
       return;
     }
@@ -4060,7 +4163,6 @@ function vHome(){
     <button class="bigbtn" id="floorFeedBtn">Floor Feed</button>
     ${listsOnFor(state.tenant)?`<button class="bigbtn" data-nav="lists" data-mission-target="lists">Saved Lists${listsPendingTotal()>0?` <span class="count">(${listsPendingTotal()})</span>`:''}</button>`:''}
     <button class="bigbtn" data-nav="insights" data-mission-target="insights">Insights</button>
-    <button class="bigbtn" data-nav="help" data-mission-target="help-desk">Help Desk</button>
   </div>
   <button class="quiet" data-demo-exit="1">Exit demo</button>`, null, true);
     return;
@@ -4083,7 +4185,6 @@ function vHome(){
     ${state.engineFor?`<a class="bigbtn" href="https://engine.haydenworks.us" target="_blank" rel="noopener">AI Engine</a>`:''}
     ${listsOnFor(state.tenant)?`<button class="bigbtn" data-nav="lists" data-mission-target="lists">Saved Lists${listsPendingTotal()>0?` <span class="count">(${listsPendingTotal()})</span>`:''}</button>`:''}
     <button class="bigbtn" data-nav="insights" data-mission-target="insights">Insights</button>
-    <button class="bigbtn" data-nav="help" data-mission-target="help-desk">Help Desk</button>
     <button class="bigbtn" data-nav="search" data-mission-target="search">Search</button>
   </div>
   <button class="quiet" data-nav="choose" data-mission-target="switch-hq">Switch HQ</button>`, null, true);
@@ -4118,20 +4219,25 @@ function vHome(){
 function partnerStartStack(s){
   const navBtn=it=>`<button class="bigbtn" data-pnav="${esc(it.key)}">${esc(it.label)}${it.state==='building'?' <span class="navstate">· Building</span>':it.state==='gated'?' <span class="navstate">· Gated</span>':''}</button>`;
   const notifBtn=`<button class="bigbtn" data-pnotifs="1">Notifications${state.notifUnread>0?` <span class="count">(${state.notifUnread})</span>`:''}</button>`;
-  const startItems=(s.nav||[]).filter(it=>it.parent==='start');
+  /* MOBILEFIX (Hayden, 2026-12-15): the Help Desk is never a
+     main-menu item anymore (it lives in the Help float), so a
+     'help'-screen item in a partner surface map never renders
+     as a stack button; the Notifications placement that keyed
+     off it below now simply places Notifications first among
+     the unparented items when no start items carry it. */
+  const startItems=(s.nav||[]).filter(it=>it.parent==='start'&&it.screen!=='help');
   if(startItems.length){
     let stackHtml=startItems.map((it,idx)=>idx===0
       ?`<button class="bigbtn primary" data-pnav="${esc(it.key)}">${esc(it.label)}${it.state==='building'?' <span class="navstate">· Building</span>':it.state==='gated'?' <span class="navstate">· Gated</span>':''}</button>`
       :navBtn(it)).join('\n      ');
     stackHtml+='\n      '+notifBtn;
-    for(const it of (s.nav||[]).filter(it=>!it.parent&&it.screen!=='home'&&it.screen!=='today')) stackHtml+='\n      '+navBtn(it);
+    for(const it of (s.nav||[]).filter(it=>!it.parent&&it.screen!=='home'&&it.screen!=='today'&&it.screen!=='help')) stackHtml+='\n      '+navBtn(it);
     return stackHtml;
   }
-  const navItems=(s.nav||[]).filter(it=>!it.parent&&it.screen!=='home'&&it.screen!=='today');
+  const navItems=(s.nav||[]).filter(it=>!it.parent&&it.screen!=='home'&&it.screen!=='today'&&it.screen!=='help');
   let stackHtml=`<button class="bigbtn primary" data-invopen="1">Opportunities</button>`;
   let notifPlaced=false;
   for(const it of navItems){
-    if(it.screen==='help'&&!notifPlaced){ stackHtml+='\n      '+notifBtn; notifPlaced=true; }
     stackHtml+='\n      '+navBtn(it);
   }
   if(!notifPlaced) stackHtml+='\n      '+notifBtn;
@@ -8678,11 +8784,16 @@ function vHelp(){
   /* The Help screen IS the Help Desk screen (simplified flow
      standard, 2026-12-10): the standard's three cards in order.
      Below them it keeps the Report button and the Past requests
-     list, which are Help's own furniture (the Concierge popup is
-     the one intake; the list has lived here since the cut pass,
-     2026-12-03). Arriving here loads the Help Desk payload for
-     signed-in users; demo never calls and renders the honest
-     disabled states. Help carries no ticket form.
+     list, which are Help's own furniture (the list has lived
+     here since the cut pass, 2026-12-03). Arriving here loads
+     the Help Desk payload for signed-in users; demo never calls
+     and renders the honest disabled states.
+     MOBILEFIX (Hayden, 2026-12-15): the screen also carries the
+     one ticket intake now (the request form below the credits
+     card). The intake lived in the Concierge popup; when the
+     concierge float became this screen's door, the form moved
+     onto the screen it serves, so the one ticket path
+     (submitTicket) stays reachable in one tap on Help.
      Part A hierarchy pass (GUI plan change 1, 2026-12-13): the
      standing rules paragraph no longer sits on this glance
      screen. Each rule surfaces at the moment it governs: the
@@ -8700,13 +8811,19 @@ function vHelp(){
   ${hdFlowHtml(hd)}
   <h2 class="sect">Your credits</h2>
   ${hdCreditsHtml(hd)}
+  <h2 class="sect">Send a request</h2>
+  <form id="conciergeForm">
+    <textarea class="field" id="conciergeText" placeholder="What do you need?" aria-label="What do you need?"></textarea>
+    <button class="bigbtn primary" type="button" id="conciergeSend">Send</button>
+  </form>
+  <div id="conciergeMsg"></div>
   <button class="bigbtn" id="helpReportBtn" style="display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-top:14px">${BUG_ICON} Report a bug or suggestion</button>
   <div id="helpPast"></div>
   ${state.loginErr?`<p class="msg" style="color:#ff9d9d">${esc(state.loginErr)}</p>`:''}`, corners('home'), true);
 }
-/* Help Desk (simplified flow standard, Hayden, 2026-12-10):
-   one door labeled "Help Desk" (the home entry, the partner
-   fallback entries, and the Concierge popup button), one screen,
+/* Help Desk (simplified flow standard, Hayden, 2026-12-10;
+   door moved MOBILEFIX, 2026-12-15): one door (the "Help"
+   float, bottom right on every HQ surface), one screen,
    one three-step in-app flow. The screen is the standard's three
    cards in order: Your next session, Book a session, Your
    credits. Part A (GUI plan changes 1 to 3, 2026-12-13) demoted
@@ -9296,6 +9413,7 @@ function render(){
   if(state.screen!=='feed') stopFeedChrome();
   if(!['invfeed','newterritory','liveopps'].includes(state.screen)) clearPartnerZones();
   if(!orbSurface()) stopOrb();
+  syncOrbOverlayClass();
   /* A full render rebuilds the panel. If it interrupts typing in
      the picker search (for example, refreshed picker data), keep
      the query in state above and restore the new input's focus and
@@ -9402,21 +9520,24 @@ async function attemptSetPassword(){
     render();
   }
 }
-/* The ONE ticket submit path, called by the Concierge popup (the
-   one intake; the Help view carries no form since the cut pass,
-   2026-12-03). Throws on API failure; the caller owns its error
-   display. */
+/* The ONE ticket submit path, called by the Help Desk screen's
+   request form (the one intake; it lived in the Concierge popup
+   until MOBILEFIX moved it onto the screen, 2026-12-15). Throws
+   on API failure; the caller owns its error display. */
 async function submitTicket(description){
   const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/tickets',{method:'POST', body:JSON.stringify({tenant:state.tenant, category:'other', description})});
   state.ticketId=r.ticket?.id||null;
   return r;
 }
-/* Concierge popup: the one ticket intake, presented as a chat
-   box. There is deliberately no live-chat backend: the operating
-   concierge is draft-first and human-backed, so a sent message
-   is a ticket the team picks up; the resulting requests are
-   listed on the Help view, which owns the Past requests list. */
+/* The ticket intake's send: the request form on the Help Desk
+   screen. There is deliberately no live-chat backend: the
+   operating concierge is draft-first and human-backed, so a
+   sent message is a ticket the team picks up; the resulting
+   requests are listed as Past requests on the same screen. In
+   the demo the send answers with the demo contact notice, the
+   demo's idiom for contact actions, and no ticket is filed. */
 async function sendConcierge(){
+  if(state.demoMode){ demoNotice(DEMO_CONTACT_NOTICE); return; }
   const field=$('conciergeText');
   const text=(field?.value||'').trim();
   if(!text){field?.focus(); return}
@@ -9429,28 +9550,15 @@ async function sendConcierge(){
     if(msg) msg.innerHTML=`<p class="demo" style="color:#ff9d9d">We could not save that. Please try again.</p>`;
   }
 }
-async function openConcierge(){
-  // The popup keeps the session's config warm for the rest of the
-  // app. The Help Desk door is in-app now (simplified flow
-  // standard, 2026-12-10): a button labeled "Help Desk" that
-  // routes to the Help Desk screen, never an external link.
-  try{ await loadConfig(); }catch{}
-  const visit=`<button class="bigbtn" id="conciergeHelpDesk" style="width:100%">Help Desk</button>`;
-  openPopup(`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Concierge">
-    <button class="xbtn" id="popupX" aria-label="Close">✕</button>
-    <h2>💬 Concierge</h2>
-    ${visit}
-    <form id="conciergeForm">
-      <textarea class="field" id="conciergeText" placeholder="What do you need?" aria-label="What do you need?"></textarea>
-      <button class="bigbtn primary" type="button" id="conciergeSend">Send</button>
-    </form>
-    <div id="conciergeMsg"></div></div></div>`, 'concierge');
-  $('conciergeText')?.focus();
-}
+/* The Concierge popup retired (MOBILEFIX, Hayden, 2026-12-15):
+   the float that opened it is the Help Desk door now, its
+   Help Desk button is moot (the door opens the screen itself),
+   and its ticket form lives on the Help Desk screen. */
 /* Past requests: the client's OWN tickets for the current HQ, newest
    first, via the existing GET /api/tickets read path, rendered on
    the Help view (which owns this list since the cut pass,
-   2026-12-03; the Concierge popup is the intake only). The API
+   2026-12-03; the intake form lives on this screen since
+   MOBILEFIX, 2026-12-15). The API
    scopes it to the signed-in submitter and checks HQ membership
    (403 for any other HQ), so this list can never show another
    client's requests. Without a chosen HQ there is nothing to scope
@@ -9485,6 +9593,9 @@ async function loadPastRequests(){
 async function attemptLogout(){
   try{ if(ACCESS_TOKEN) await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/auth/logout',{method:'POST'}); }catch{}
   ACCESS_TOKEN=null; DATA=null;
+  /* MOBILEFIX item 6: a logout also ends any demo state, so no
+     demo chrome can outlive the session it rode in on. */
+  state.demoMode=false; state.demoReturn=null; state.demoNotifs=null;
   state.user=null; state.tenant=null; state.tenants=[]; state.selected=null;
   state.lastSearch=''; state.ticketId=null; state.loginErr=''; state.createMsg='';
   state.undoActions=null; state.undoOpen=false; state.undoBusy=false;
@@ -9548,14 +9659,18 @@ document.addEventListener('click',e=>{
   if(b.id==='createBtn'){attemptCreate(); return}
   if(b.id==='forgotBtn'){attemptForgot(); return}
   if(b.id==='setPasswordBtn'){attemptSetPassword(); return}
-  if(b.id==='conciergeBtn'){openConcierge(); return}
+  if(b.id==='conciergeBtn'){enterHelpDesk(); return}
   if(b.id==='conciergeSend'){sendConcierge(); return}
   if(b.id==='appStatusBtn'){toggleAppStatus(); return}
   if(b.id==='appStatusX'){closeAppStatus(); return}
   if(b.id==='appReportBtn'){openBugReport(); return}
   if(b.id==='helpReportBtn'){openBugReport(); return}
   if(b.id==='bugSend'){sendBugReport(); return}
-  if(b.id==='bellBtn'){openHub('notifs'); return}
+  /* MOBILEFIX item 13 (Hayden, 2026-12-15): the bell toggles.
+     Tapping it while its notifications page is open closes the
+     panel and returns to the surface the bell was tapped from
+     (the demo home in the demo, where the bell renders). */
+  if(b.id==='bellBtn'){ if((state.screen==='profile'||state.screen==='pprofile')&&state.hubPage==='notifs'){ go(state.notifFrom&&state.notifFrom!=='profile'&&state.notifFrom!=='pprofile'?state.notifFrom:'home'); return; } openHub('notifs'); return}
   if(b.id==='profileBtn'){ if(state.demoMode) return; openHub('profile'); return }
   if(b.dataset.hwfeedToggle){toggleHwfeedEnabled(); return}
   if(b.dataset.pfcardToggle){togglePfCard(b); return}
@@ -9564,7 +9679,7 @@ document.addEventListener('click',e=>{
   if(b.id==='orbIntroSend'){sendOrbIntroFeedback(); return}
   if(b.id==='orbIntroOff'){setOrbView('legacy'); return}
   if(b.dataset.orbviewToggle){toggleOrbView(); return}
-  if(b.id==='retryBtn'){state.fatalErr=''; go('login'); return}
+  if(b.id==='retryBtn'){state.fatalErr=''; if(state.demoMode){ exitDemo(); return; } go(ACCESS_TOKEN?'choose':'login'); return}
   if(b.id==='logoutBtn'){attemptLogout(); return}
   if(b.id==='floorFeedBtn'){openFloorFeed(); return}
   if(b.id==='floorStreamTab'){setFloorStreamOpen(!state.floorStreamOpen); return}
@@ -9700,7 +9815,7 @@ document.addEventListener('click',e=>{
     if(b.dataset.nav==='lists'){ state.editListId=null; state.editItems=null; state.moveForItem=null; state.confirmDeleteListId=null; loadLists().then(()=>{ if(state.screen==='lists') render(); }); return go('lists'); }
     if(b.dataset.nav==='insights') missionEvent('insights');
     const map={opps:'opps',insights:'insights',help:'help',search:'search',create:'create',forgot:'forgot',territory:'territory',pinsights:'pinsights',affiliates:'affiliates'};
-    if(map[b.dataset.nav]==='help'){ state.ticketId=null; state.loginErr=''; if(!state.demoMode) loadConfig().catch(()=>{}); go('help'); loadPastRequests(); loadHelpDesk(); return; }
+    if(map[b.dataset.nav]==='help'){ if(!state.demoMode) loadConfig().catch(()=>{}); enterHelpDesk(); return; }
     return go(map[b.dataset.nav]||'home');
   }
   if(b.id==='hdStartBtn'){ hdStartFlow('book'); return; }
@@ -9714,7 +9829,6 @@ document.addEventListener('click',e=>{
   if(b.dataset.hdresched){ hdStartFlow('reschedule', b.dataset.hdresched); return; }
   if(b.dataset.hdcancel){ hdCancelSession(b.dataset.hdcancel); return; }
   if(b.dataset.hdcancelkeep){ state.hdCancelArm=null; state.hdCancelLateFor=null; render(); return; }
-  if(b.id==='conciergeHelpDesk'){ closeAllPopups(); state.ticketId=null; state.loginErr=''; go('help'); loadPastRequests(); loadHelpDesk(); return; }
   if(b.dataset.connHelp){ state.ticketId=null; state.loginErr=''; loadConfig().catch(()=>{}); go('help'); loadPastRequests(); loadHelpDesk(); return; }
   if(b.dataset.view){state.oppView=b.dataset.view; state.lastOppView=b.dataset.view; return go('list')}
   if(b.dataset.feed){openFeed(b.dataset.feed); return}
@@ -10573,6 +10687,17 @@ async function runMark(nextState){
    configured, every behavior above is inert and the field is
    byte-for-byte the 1.8.0 field.
 
+   Top view inset (library 1.10.0, MOBILEFIX): options.
+   viewInsetTop reserves px at the top of the viewport (the
+   shell's orb-home header stack overlays the field there on
+   phones). The field centre moves up by half the inset and
+   the upward pan bound widens by the full inset, so on a
+   portrait phone the core centres in the visible band and
+   can still be navigated up through the reserved band.
+   setViewInsetTop(px) changes it live and re-clamps the pan;
+   stats() reports it. At zero (the default) the geometry is
+   exactly the 1.9.0 geometry.
+
    Loading: a plain script tag sets window.HWOrb; in Node the
    same guard fills module.exports under CommonJS, and the repo's
    suites (ESM packages) evaluate the file in a vm context and
@@ -10999,6 +11124,18 @@ async function runMark(nextState){
        other value resolves to 'contain'. */
     var fitMode = opts.fit === 'cover' ? 'cover' : 'contain';
 
+    /* View inset (MOBILEFIX, Hayden, 2026-12-15): a px inset the
+       host reserves at the top of the viewport (on phones the
+       orb-home header stack overlays the field there). While it
+       is set, the field centre moves UP by half the inset, out
+       from under the header, and the vertical pan bound widens
+       by the same amount so the field can still be navigated up
+       through the reserved band. Zero (the default) is the
+       pre-package geometry exactly, so desktop mounts and the
+       Floor are untouched. Settable live through
+       setViewInsetTop (the host re-measures on resize). */
+    var viewInsetTop = Math.max(0, Number(opts.viewInsetTop) || 0);
+
     /* ---- Configuration ---- */
     /* One band set, resolved from its definitions. Band i runs
        outermost (i = 0) to innermost. The anchor curves are
@@ -11201,7 +11338,11 @@ async function runMark(nextState){
     var indHold = 0;             /* seconds since the scale last changed */
 
     /* ---- Geometry ---- */
-    function center() { return { x: cssW / 2, y: cssH / 2 }; }
+    /* The centre every converter, placement, and hit-test reads.
+       With a top view inset (MOBILEFIX) the centre sits half the
+       inset above the geometric middle, in the middle of the
+       visible band below the header overlay. */
+    function center() { return { x: cssW / 2, y: (cssH - viewInsetTop) / 2 }; }
     /* The one layout input every consumer shares: placement,
        hit-testing, docking, and the nested model all read this,
        so 'cover' and 'contain' can never disagree about where
@@ -11262,7 +11403,12 @@ async function runMark(nextState){
       var limX = Math.max(0, panLimit(cssW));
       var limY = Math.max(0, panLimit(cssH));
       view.x = clamp(view.x, -limX, limX);
-      view.y = clamp(view.y, -limY, limY);
+      /* MOBILEFIX: the vertical bound also carries the top view
+         inset, so a panned-up field can rise through the whole
+         reserved header band instead of stopping at the old clamp
+         (Hayden: "It won't navigate above where it's at now"). */
+      var limYUp = limY + viewInsetTop;
+      view.y = clamp(view.y, -limYUp, limY);
     }
     /* Zoom by factor around a screen point: the field point
        under the pointer stays under the pointer. A zoom that
@@ -13141,6 +13287,14 @@ async function runMark(nextState){
       restoreView: restoreView,
       setBandDimension: setBandDimension,
       bandDimension: bandDimension,
+      /* MOBILEFIX: the top view inset (see the geometry note at
+         the fit resolution). Re-clamps the pan against the new
+         bound so a shrinking inset never strands the field. */
+      setViewInsetTop: function (px) {
+        viewInsetTop = Math.max(0, Number(px) || 0);
+        clampPan();
+      },
+      viewInsetTop: function () { return viewInsetTop; },
       setSpotlight: setSpotlight,
       spotlight: spotlight,
       bandCounts: bandCounts,
@@ -13167,6 +13321,7 @@ async function runMark(nextState){
           spotlight: spotlight(),
           bandCounts: bandCounts(),
           view: { scale: view.scale, x: view.x, y: view.y },
+          viewInsetTop: viewInsetTop,
           indicator: { alpha: indAlpha, text: zoomText(view.scale) },
           particles: particles.length,
           beams: dots.filter(function (d) { return selectionBeamActive(d) || beamActive(d); }).map(function (d) {
@@ -13736,7 +13891,7 @@ async function runMark(nextState){
     };
   }
 
-  return { create: create, createCompleteness: createCompleteness, DEFAULTS: DEFAULTS, THEMES: THEMES, VERSION: '1.9.0' };
+  return { create: create, createCompleteness: createCompleteness, DEFAULTS: DEFAULTS, THEMES: THEMES, VERSION: '1.10.0' };
 });
 /* ==== END HW ORB LIBRARY ==== */
 /* ==== HW FEED LIBRARY (inlined verbatim from production/shared/hw-feed.js by production/shared/inline-feed.mjs; do not edit between the markers — edit the canonical file and re-run the tool) ==== */
@@ -14776,6 +14931,7 @@ function setFloorQueueOpen(open){
   if(p){ p.classList.toggle('open', state.floorQueueOpen); p.setAttribute('aria-hidden', state.floorQueueOpen?'false':'true'); }
   if(t){ t.setAttribute('aria-expanded', state.floorQueueOpen?'true':'false'); }
   if(state.floorQueueOpen) refreshFloorBandBar();
+  syncOrbOverlayClass();
   if(orbInst) orbInst.resize();
 }
 /* Review this set (filter-then-task): the set's records for
@@ -14883,6 +15039,25 @@ function orbCoreLabel(){
   const t=tenantEntry(state.floorTenant);
   return {label:(t&&t.name)||tenantMeta(state.floorTenant).name||state.floorTenant, sublabel:'Lead engine'};
 }
+/* The orb field's top view inset (MOBILEFIX item 2, Hayden,
+   2026-12-15): on phone widths, the home header stack's
+   measured height, so the library centres the field in the
+   visible band below the stack and lets it pan up through the
+   reserved band. Zero everywhere else (the Floor, wider
+   layouts, no stack in the DOM), which is the pre-package
+   geometry exactly. applyOrbViewInset keeps a live home
+   instance current across resizes and orientation changes. */
+function orbViewInsetTop(){
+  if(!isPhoneTier()) return 0;
+  const top=document.querySelector('.homeorb-top');
+  if(!top) return 0;
+  const r=top.getBoundingClientRect();
+  return Math.max(0, Math.round(r.bottom));
+}
+function applyOrbViewInset(){
+  if(orbInst&&orbSurfaceKind==='home'&&orbInst.setViewInsetTop) orbInst.setViewInsetTop(orbViewInsetTop());
+}
+window.addEventListener('resize', ()=>{ applyOrbViewInset(); });
 /* Mount the library on the panel's canvas. render() rebuilds the
    panel on state changes, so the canvas element is fresh each
    time: an instance bound to a stale element is destroyed and a
@@ -14915,6 +15090,13 @@ function mountOrb(){
       }:{}),
       ground:resolvedTheme(), /* the host's resolved theme (Standard 12, HWOrb 1.8.0): 'light' resolves the library's light constant set */
       effects:state.effectsIntensity, /* the Settings slider's stored value (HWOrb 1.7.0); applyEffectsIntensity keeps a live instance current */
+      /* MOBILEFIX item 2 (Hayden, 2026-12-15): on phone widths
+         the home mount reserves the header stack's height at
+         the top of the field, so the core centres in the
+         visible band under the stack and can pan up through
+         it. The Floor mount and every wider layout pass zero:
+         the pre-package geometry exactly. */
+      viewInsetTop:orbSurface()==='home'?orbViewInsetTop():0,
       fit:'cover', /* both mounts are full-window fields (Build B): the constellation covers the window, bleeding off the short edges */
       families:orbFamiliesFor(), eventFamilies:ORB_EVENT_FAMILIES,
       core:{label:core.label, sublabel:core.sublabel},
@@ -15241,6 +15423,7 @@ function setFloorStreamOpen(open){
   if(p){ p.classList.toggle('open', state.floorStreamOpen); p.setAttribute('aria-hidden', state.floorStreamOpen?'false':'true'); }
   if(t){ t.setAttribute('aria-expanded', state.floorStreamOpen?'true':'false'); }
   if(state.floorStreamOpen&&state.floorItems==null) loadFloor();
+  syncOrbOverlayClass();
   if(orbInst) orbInst.resize();
 }
 /* The HQ home over the orb field (Build B home merge, Hayden,
@@ -15314,7 +15497,6 @@ function homeOrbHtml(v, tag){
       ${state.engineFor?`<a class="bigbtn" href="https://engine.haydenworks.us" target="_blank" rel="noopener">AI Engine</a>`:''}
       ${listsOnFor(state.tenant)?`<button class="bigbtn" data-nav="lists" data-mission-target="lists">Saved Lists${listsPendingTotal()>0?` <span class="count">(${listsPendingTotal()})</span>`:''}</button>`:''}
       <button class="bigbtn" data-nav="insights" data-mission-target="insights">Insights</button>
-      <button class="bigbtn" data-nav="help" data-mission-target="help-desk">Help Desk</button>
       <button class="bigbtn" data-nav="search" data-mission-target="search">Search</button>
     </div>
     ${hadosStripHtml()}
@@ -15326,7 +15508,7 @@ function homeOrbHtml(v, tag){
    sample store: the full-window field, the Feed tab with the
    sample 'new' queue, the verdict line, and the demo's own
    action set (the console set it has always carried:
-   Opportunities, Saved Lists, Insights, Help Desk), with the
+   Opportunities, Saved Lists, Insights), with the
    demo banner and Exit demo riding the cluster in place of
    Switch HQ. The field is fed by loadOrbData's demo branch;
    nothing here reads the network. The legacy posture keeps
@@ -15374,7 +15556,6 @@ function demoOrbHomeHtml(v, tag){
       <button class="bigbtn" id="floorFeedBtn">Floor Feed</button>
       ${listsOnFor(state.tenant)?`<button class="bigbtn" data-nav="lists" data-mission-target="lists">Saved Lists${listsPendingTotal()>0?` <span class="count">(${listsPendingTotal()})</span>`:''}</button>`:''}
       <button class="bigbtn" data-nav="insights" data-mission-target="insights">Insights</button>
-      <button class="bigbtn" data-nav="help" data-mission-target="help-desk">Help Desk</button>
     </div>
     <button class="quiet" data-demo-exit="1">Exit demo</button>
   </div>`;
@@ -15385,11 +15566,23 @@ function demoOrbHomeHtml(v, tag){
    render driven by a data refresh rebuilds the overlay in the
    state the user left it. The library resize call is the same
    layout-change contract as the floor's. */
+/* MOBILEFIX item 8 (Hayden, 2026-12-15): while any orb overlay
+   (the home Feed stream, the floor stream, the floor Queue) is
+   open, the body carries orb-overlay-open and the fixed header
+   stack (.homeorb-top, a SIBLING of the dashboard, which is
+   why it painted over the dashboard's own overlays) steps
+   aside. Every overlay toggle and every render keeps the class
+   in step with the open states, so it can never stick. */
+function syncOrbOverlayClass(){
+  const open=!!(state.homeFeedOpen||state.floorStreamOpen||state.floorQueueOpen);
+  document.body.classList.toggle('orb-overlay-open',open);
+}
 function setHomeFeedOpen(open){
   state.homeFeedOpen=!!open;
   const p=$('homeFeedPanel'), t=$('homeFeedTab');
   if(p){ p.classList.toggle('open', state.homeFeedOpen); p.setAttribute('aria-hidden', state.homeFeedOpen?'false':'true'); }
   if(t){ t.setAttribute('aria-expanded', state.homeFeedOpen?'true':'false'); }
+  syncOrbOverlayClass();
   if(orbInst) orbInst.resize();
 }
 /* ---- Orb interaction (Hayden's interaction spec, 2026-12-10;
@@ -15438,6 +15631,9 @@ function handleOrbTap(d){
    everywhere keep opening the Lead Profile directly; only
    orb dots take the two-step. */
 let orbCardRaf=null;
+/* The phone tier test (MOBILEFIX): the one width question the
+   shell asks, matching the CSS phone breakpoint exactly. */
+function isPhoneTier(){ return window.matchMedia('(max-width:480px)').matches; }
 function openOrbHoverCard(id){
   const rec=orbRecord(id); if(!rec) return;
   hideOrbHover();
@@ -15445,7 +15641,13 @@ function openOrbHoverCard(id){
   if(orbInst&&orbInst.setSelected) orbInst.setSelected(id);
   const col=ORB_STATE_COLORS[rec.state]||'#8b98a8';
   const root=$('orbCardRoot'); if(!root) return;
-  root.innerHTML=`<div class="orbcard" role="group" aria-label="Lead summary">
+  /* MOBILEFIX item 11 (Hayden, 2026-12-15): on phones the card
+     docks as a bottom sheet (the phone-tier .orbcard rules) over
+     a scrim that covers the header stack, so no header text
+     shows through or collides with the card. The scrim is a
+     sibling inside the same root, so every close path that
+     empties the root takes it too. Desktop never renders it. */
+  root.innerHTML=`${isPhoneTier()?'<div class="orbcard-scrim" aria-hidden="true"></div>':''}<div class="orbcard" role="group" aria-label="Lead summary">
     <div class="lp-head"><span class="lp-dot" style="background:${col}"></span><span class="lp-title">${esc(rec.title||'Lead')}</span></div>
     <div class="fpills"><span class="fpill on" style="border-color:${col}; color:${col}">${esc(rec.state)}</span></div>
     <button class="bigbtn primary" data-orb-card-open="${esc(id)}">Open Lead Profile</button>
@@ -15455,10 +15657,14 @@ function openOrbHoverCard(id){
 }
 function positionOrbCard(){
   const root=$('orbCardRoot'); const frame=$('orbCanvas');
-  const card=root&&root.firstElementChild;
+  const card=root&&root.querySelector('.orbcard');
   if(!card||!frame||!orbInst||!orbInst.selectedPosition) return false;
   const p=orbInst.selectedPosition();
   if(!p) return false;
+  /* MOBILEFIX item 11: on phones the card is a CSS-docked
+     bottom sheet; any inline position from a wider layout is
+     cleared and the stylesheet owns the placement. */
+  if(isPhoneTier()){ card.style.left=''; card.style.top=''; return true; }
   const r=frame.getBoundingClientRect();
   const cw=card.offsetWidth, ch=card.offsetHeight, gap=10;
   let x=r.left+p.x-cw/2;
@@ -16334,6 +16540,16 @@ function demoNotice(text){
    read the way a live board reads), browse state resets to the
    defaults, and the demo home opens. */
 function enterDemo(){
+  /* MOBILEFIX items 6+9 (Hayden, 2026-12-15): entering the demo
+     from a signed-in session snapshots that session first. The
+     demo used to overwrite user/tenants outright and exit threw
+     the session away, so the chooser afterwards listed only the
+     demo tenant (and tapping it dead-ended on the error screen).
+     The snapshot restores the session exactly on exit; a
+     signed-out entry snapshots nothing and exits to login. */
+  state.demoReturn=(ACCESS_TOKEN&&state.user)
+    ? {user:state.user, tenants:state.tenants, tenant:state.tenant, orbView:state.orbView}
+    : null;
   state.demoMode=true;
   state.tenant=DEMO_SLUG;
   state.user=null;
@@ -16358,15 +16574,30 @@ function enterDemo(){
    notifications, selection, browse state) and the login screen
    returns, so a real sign-in afterwards starts from the same
    clean state a cold load has. */
-function exitDemo(){
+/* Clear demo state (MOBILEFIX items 6+9, Hayden, 2026-12-15):
+   the ONE teardown every demo exit path runs, the Exit demo
+   buttons and the chooser guard in go() alike. Every piece of
+   demo state goes: the mode, the sample dataset, lists,
+   notifications, the orb and floor state built from the sample
+   data, the feed scopes, the popup stack, and the field itself.
+   When the demo was entered from a signed-in session, the
+   snapshot enterDemo took is restored, so the session comes
+   back exactly as it was; otherwise the session fields clear.
+   Returns true when a signed-in session was restored. */
+function clearDemoState(){
+  const ret=state.demoReturn;
   state.demoMode=false;
+  state.demoReturn=null;
   state.demoNotifs=null;
   DATA=null;
   /* The demo's orb state goes with the dataset (2026-12-14):
      the sample records and the payload built from them clear,
      so a later sign-in's first mount never feeds sample dots. */
   state.orbRecords=null; orbPayload=null;
-  state.tenant=null; state.tenants=[]; state.user=null;
+  stopOrb();
+  state.floorItems=null; state.floorSync=null; state.floorTenant=null;
+  state.floorFamily='all'; state.floorStreamOpen=false; state.floorQueueOpen=false;
+  state.feedSetIds=null; state.feedSetLabel=''; state.pfeedSetIds=null; state.pfeedSetLabel=''; state.pfeedSetTenant=null; state.homeFeedOpen=false;
   state.selected=null; state.oppView=null; state.county=null; state.lastSearch='';
   state.lists=null; state.listsTenant=null; state.editListId=null; state.editItems=null;
   state.detailList=null; state.detailItems=[];
@@ -16374,6 +16605,20 @@ function exitDemo(){
   state.hubPage='profile';
   state.undoActions=null; state.undoOpen=false;
   closeAllPopups();
+  if(ret&&ACCESS_TOKEN){
+    state.user=ret.user; state.tenants=ret.tenants; state.tenant=null; state.orbView=ret.orbView;
+    return true;
+  }
+  state.tenant=null; state.tenants=[]; state.user=null;
+  return false;
+}
+/* Exit demo: the whole mode is cleared (dataset, lists,
+   notifications, selection, browse state). A signed-out exit
+   returns to the login screen, as always; an exit from a demo
+   entered while signed in returns to the HQ chooser with the
+   real tenant list restored (MOBILEFIX item 9). */
+function exitDemo(){
+  if(clearDemoState()){ enterPicker(); return; }
   go('login');
 }
 document.addEventListener('input',e=>{
