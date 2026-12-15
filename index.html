@@ -2016,7 +2016,7 @@ const info=()=>DATA[state.tenant];
 const leads=()=> (DATA[state.tenant].leads||[]);
 const fresh=l=>l.status==='new'&&l.age<12;
 const strength=l=>({A:4,B:3,C:2,D:1}[l.tier]||0)*10+(l.type==='direct'?5:0)-Math.min(l.age/24,5);
-const typeLabel=l=>l.type==='direct'?'Direct lead':'Project trigger';
+const typeLabel=l=>l.type==='direct'?'Direct lead':l.type==='equity'?'Equity/Referral':'Project trigger';
 const statusLabel=s=>({new:'New',reviewing:'Reviewing',contact_planned:'Contact planned',interested:'Interested',outreach_attempted:'Outreach attempted',outreach_sent:'Outreach sent',engaged:'Engaged',qualified:'Qualified',application_started:'Application started',submitted_to_provider:'Submitted to provider',funded:'Funded',funded_elsewhere:'Funded elsewhere',nurture:'Follow up',passed:'Passed',disqualified:'Disqualified',closed_lost:'Closed lost',closed:'Closed',expired:'Expired'})[s]||s;
 const ageLabel=l=>l.age<1?'Just now':l.age<24?l.age+'h ago':Math.round(l.age/24)+'d ago';
 const postedLabel=l=>l.age<24?ageLabel(l):new Date(Date.now()-l.age*3600000).toLocaleDateString(undefined,{month:'short',day:'numeric'});
@@ -10448,7 +10448,7 @@ function vFeed(){
   const title=state.feedStatus==='hot'?'Hot Opportunities':'All Opportunities';
   const areas=[...new Set(leads().map(l=>l.area))];
   if(state.feedArea!=='all'&&!areas.includes(state.feedArea)) state.feedArea='all';
-  const typeOpts=[['all','All'],['direct','Direct leads'],['trigger','Project triggers']]
+  const typeOpts=[['all','All'],['direct','Direct leads'],['trigger','Project triggers'],['equity','Equity/Referral']]
     .map(([v,n])=>`<option value="${v}"${state.feedType===v?' selected':''}>${n}</option>`).join('');
   const statusOpts=[['all','All'],['hot','Hot'],['new','New']]
     .map(([v,n])=>`<option value="${v}"${state.feedStatus===v?' selected':''}>${n}</option>`).join('');
@@ -10581,7 +10581,9 @@ function vDetail(){
 }
 function insightRows(view){
   const ls=leads();
-  const direct=ls.filter(l=>l.type==='direct').length, trig=ls.length-direct;
+  /* Equity/Referral is its own class (2026-12-15): counted on its
+     own line, never folded into the trigger total. */
+  const direct=ls.filter(l=>l.type==='direct').length, trig=ls.filter(l=>l.type==='trigger').length, equity=ls.filter(l=>l.type==='equity').length;
   const counties={}; ls.forEach(l=>{counties[l.area]=(counties[l.area]||0)+1});
   if(view==='county') return Object.entries(counties).map(([c,n])=>`<div class="row"><span>${esc(c)}</span><b>${n}</b></div>`).join('')||'<div class="empty">Nothing here yet.</div>';
   if(view==='direct') return `<div class="row"><span>Direct leads</span><b>${direct}</b></div><div class="row"><span>New direct leads</span><b>${ls.filter(l=>l.type==='direct'&&fresh(l)).length}</b></div>`;
@@ -10592,6 +10594,7 @@ function insightRows(view){
      vInsights at display size and is not repeated as a row. */
   return `<div class="row"><span>Direct leads</span><b>${direct}</b></div>
           <div class="row"><span>Project triggers</span><b>${trig}</b></div>
+          ${equity?`<div class="row"><span>Equity/Referral</span><b>${equity}</b></div>`:''}
           <div class="row"><span>Being reviewed</span><b>${ls.filter(l=>l.status==='reviewing').length}</b></div>`;
 }
 function vInsights(){
@@ -17934,7 +17937,8 @@ function isPhoneTier(){ return window.matchMedia('(max-width:480px)').matches; }
    Standard 14 Section 5; Hayden, 2026-12-15): the card
    carries exactly the item's name, ONE label, ONE status,
    and the View more button. For a lead the label is its
-   type (typeLabel: Direct lead / Project trigger) and the
+   type (typeLabel: Direct lead / Project trigger /
+   Equity/Referral) and the
    status is its status in words (statusLabel). For a
    partner item the label is its inventory group in words
    (INV_GROUPS: Working list / Approved / Archived) and the
