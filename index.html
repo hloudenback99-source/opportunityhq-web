@@ -1560,6 +1560,14 @@ function toLead(row){
     status: row.operator_status||'new',
     amount: row.amount||null,
     age, contacts,
+    /* The record's source, carried for the detail rows
+       (CONTACTROUTES, 2026-12-15): the platform label, the source
+       link itself, and the posted stamp, so the lead detail can
+       show Source, Posted, and Updated from the record rather
+       than leaving them to the advanced list only. */
+    sourcePlatform: row.source_platform||null,
+    sourceUrl: row.source_url||null,
+    postedAt: row.source_posted_at||null,
     updatedAt: row.source_updated_at||null,
     pendingSync: false
   };
@@ -8299,9 +8307,10 @@ function feedListQueue(q){
 /* The full field set for one lead, with the same labels the
    expanded card renders: County, Type, Provider Fit (only when
    the lead carries one), Amount (only when the lead carries
-   one), Contact, Status, Posted, Updated (only when present).
-   Advanced list rows show these under the basic row; absent
-   values are skipped, never filled in. */
+   one), Contact, Source (only when the record carries one,
+   CONTACTROUTES 2026-12-15), Status, Posted, Updated (only
+   when present). Advanced list rows show these under the basic
+   row; absent values are skipped, never filled in. */
 function leadFieldRows(l){
   const amt=amountText(l.amount);
   /* The unified shape's overrides (Adapter build, 2026-12-12):
@@ -8331,6 +8340,7 @@ function leadFieldRows(l){
         ${l.providerFit?`<div class="row" data-comp-field="providerFit"><span>Provider Fit</span><b>${esc(l.providerFit)}</b></div>`:''}
         ${amt?`<div class="row" data-comp-field="amount"><span>Amount</span><b>${esc(amt)}</b></div>`:''}
         <div class="row" data-comp-field="profile"><span>Contact</span><b>${esc(l.route)}</b></div>${contactValueRows(l)}
+        ${l.sourcePlatform||l.sourceUrl?`<div class="row"><span>Source</span><b>${esc(l.sourcePlatform||l.sourceUrl)}</b></div>`:''}
         <div class="row"><span>Status</span><b>${esc(l.statusText||statusLabel(l.status))}${l.pendingSync?' · Saving':''}</b></div>
         ${postedRow}
         ${l.updatedAt?`<div class="row" data-comp-field="updated"><span>Updated</span><b>${esc(new Date(l.updatedAt).toLocaleDateString(undefined,{month:'short',day:'numeric'}))}</b></div>`:''}
@@ -8342,10 +8352,17 @@ function leadFieldRows(l){
    row idiom as the rest of the record. Platform and link routes
    carry no raw value to show (their label is the route), so
    they add no row: a lead with no email or phone route renders
-   exactly as before. */
+   exactly as before. Social Media routes (DEC-0206,
+   CONTACTROUTES, 2026-12-15) DO carry their raw values: each
+   link of the pair renders as its own labeled row, Post/Comment
+   and Profile, with the URL itself as the value, so the detail
+   shows both links the board holds. */
 function contactValueRows(l){
-  return (l.contacts||[]).filter(c=>(c.kind==='email'||c.kind==='phone')&&c.value)
+  const direct=(l.contacts||[]).filter(c=>(c.kind==='email'||c.kind==='phone')&&c.value)
     .map(c=>`<div class="row" data-comp-field="${c.kind}"><span>${c.kind==='email'?'Email':'Phone'}</span><b>${esc(c.value)}</b></div>`).join('');
+  const social=(l.contacts||[]).filter(c=>c.kind==='social'&&c.url)
+    .map(c=>`<div class="row" data-comp-field="profile"><span>${c.role==='profile'?'Profile':'Post/Comment'}</span><b>${esc(c.url)}</b></div>`).join('');
+  return direct+social;
 }
 /* One list-view row: the basic fields on the tappable row
    (title, area, type, strength word, freshness with age, amount
@@ -9004,7 +9021,10 @@ function vDetail(){
     <div class="row"><span>Type</span><b>${typeLabel(l)}</b></div>
     ${l.providerFit?`<div class="row"><span>Provider Fit</span><b>${esc(l.providerFit)}</b></div>`:''}
     <div class="row"><span>Contact</span><b>${esc(l.route)}</b></div>${contactValueRows(l)}
+    ${l.sourcePlatform||l.sourceUrl?`<div class="row"><span>Source</span><b>${esc(l.sourcePlatform||l.sourceUrl)}</b></div>`:''}
     <div class="row"><span>Status</span><b>${esc(statusLabel(l.status))}${l.pendingSync?' · Saving':''}</b></div>
+    ${l.postedAt?`<div class="row"><span>Posted</span><b>${esc(new Date(l.postedAt).toLocaleDateString(undefined,{month:'short',day:'numeric'}))}</b></div>`:''}
+    ${l.updatedAt?`<div class="row"><span>Updated</span><b>${esc(new Date(l.updatedAt).toLocaleDateString(undefined,{month:'short',day:'numeric'}))}</b></div>`:''}
   </div>
   <div class="stack" style="margin-top:16px">
     <button class="bigbtn primary" id="contactBtn" data-mission-target="contact">Contact</button>
@@ -10187,6 +10207,9 @@ document.addEventListener('click',e=>{
 function contactLabel(c){
   if(c.kind==='email') return 'Email';
   if(c.kind==='phone') return 'Call';
+  /* Social Media routes (DEC-0206): the type word leads, then the
+     link's own role, so the pair reads as two labeled routes. */
+  if(c.kind==='social') return (c.label||'Social Media')+' — '+(c.role==='profile'?'Profile':'Post/Comment');
   if(c.kind==='link') return c.label||'Link';
   return c.label||'Open';
 }
@@ -10218,9 +10241,12 @@ function renderContactPopup(){
       /* The route's own value under its action (2026-12-08): an
          email or phone route shows the exact address or number
          being contacted, in the split and unsplit states alike.
-         Platform and link routes carry no raw value; their label
-         is the route, unchanged. */
-      const val=splittable&&c.value?`<div class="contactval">${esc(c.value)}</div>`:'';
+         URL routes show the exact URL the same way
+         (CONTACTROUTES, 2026-12-15): a social, platform, or link
+         route's label alone left the user opening a route they
+         could not see, which is how a Facebook post link read as
+         a bare "Website" button. */
+      const val=splittable&&c.value?`<div class="contactval">${esc(c.value)}</div>`:(c.url?`<div class="contactval">${esc(c.url)}</div>`:'');
       if(splittable&&state.contactSplit===i){
         /* The act-now half is a real anchor carrying the tel: /
            mailto: href (CONTACTDIALOG, 2026-12-15), the partner
@@ -10244,7 +10270,7 @@ function renderContactPopup(){
         return `<a class="bigbtn primary" href="${esc(href)}" data-contact-now="${i}">${c.kind==='phone'?'Call now':'Email now'}</a><button class="bigbtn" data-contact-list="${i}">Add to ${c.kind==='phone'?'call':'email'} list</button>${val}`;
       }
       if(splittable) return `<button class="bigbtn" data-contact-split="${i}">${esc(contactLabel(c))}</button>${val}`;
-      return `<button class="bigbtn" data-contact="${i}">${esc(contactLabel(c))}</button>`;
+      return `<button class="bigbtn" data-contact="${i}">${esc(contactLabel(c))}</button>${val}`;
     }).join('');
   }
   openPopup(`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Contact">
@@ -16213,7 +16239,10 @@ function completenessGroups(l){
   const contacts=(l&&l.contacts)||[];
   const hasPhone=contacts.some(c=>c.kind==='phone'&&c.value);
   const hasEmail=contacts.some(c=>c.kind==='email'&&c.value);
-  const hasProfile=contacts.some(c=>c.kind!=='phone'&&c.kind!=='email'&&c.value);
+  /* A profile-side route carries its target as a value (email/phone
+     style) or as a url (link, platform, and the Social Media pair,
+     CONTACTROUTES 2026-12-15); either one is a route on file. */
+  const hasProfile=contacts.some(c=>c.kind!=='phone'&&c.kind!=='email'&&(c.value||c.url));
   const st=(carried, has)=>!carried?'unavailable':(has?'have':'missing');
   if(kind==='territory'){
     const t=l.territory||{};
