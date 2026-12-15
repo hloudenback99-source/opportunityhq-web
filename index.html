@@ -433,10 +433,13 @@ button.row:hover{border-color:rgba(31,226,255,.55)}
   font-size:14px; font-weight:700; cursor:pointer;
 }
 /* Notifications bell (Hayden, 2026-12-01): a fixed top-right
-   float on the signed-in home screens (Choose HQ and HQ Home),
-   in the same idiom as the other floats, with the unread count
-   as a small badge in the feed's archive red. Below the popups
-   (z-index 50), level with the other floats (40). */
+   float on the home screens (Choose HQ and HQ Home), in the
+   same idiom as the other floats, with the unread count as a
+   small badge in the feed's archive red. Below the popups
+   (z-index 50), level with the other floats (40). Since the
+   one-button ruling (Hayden, 2026-12-14) the signed-in cluster
+   renders the profile medallion instead; this button remains
+   the demo's cluster button, unchanged. */
 .bell-float{
   position:fixed; right:16px; top:calc(16px + env(safe-area-inset-top, 0px)); z-index:40;
   width:52px; height:52px; border-radius:50%;
@@ -450,12 +453,15 @@ button.row:hover{border-color:rgba(31,226,255,.55)}
   font-size:12px; font-weight:800; display:grid; place-items:center;
 }
 .badge.late{background:var(--glow-archive); color:#fff}
-/* The profile button (MissionHQ package, 2026-12-14): the bell's
-   cluster mate, same chrome, parked to the bell's LEFT so the bell
-   keeps its top-right corner. Initials from the login email; the
-   person glyph when no initials can be derived. */
+/* The profile button (MissionHQ package, 2026-12-14; one-button
+   ruling, Hayden 2026-12-14): the cluster's only button, so it
+   takes the top-right corner the bell held, and it carries the
+   bell's badges (the .bell-badge count and the .bell-dot mission
+   dot anchor to it; it is a positioned element, as the bell was).
+   Initials from the login email; the person glyph when no
+   initials can be derived. */
 .profile-float{
-  position:fixed; right:76px; top:calc(16px + env(safe-area-inset-top, 0px)); z-index:40;
+  position:fixed; right:16px; top:calc(16px + env(safe-area-inset-top, 0px)); z-index:40;
   width:52px; height:52px; border-radius:50%;
   background:rgba(22,35,58,.92); border:1px solid var(--line); color:var(--ink);
   font-size:15px; font-weight:700; display:grid; place-items:center;
@@ -463,7 +469,7 @@ button.row:hover{border-color:rgba(31,226,255,.55)}
 }
 .notifdot{display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--cyan); margin-right:8px; vertical-align:1px}
 /* MissionHQ (Hayden, 2026-12-14): the bell panel's three tabs,
-   the current-step pulse, the bell nudge and completion flash,
+   the current-step pulse, the medallion nudge and completion flash,
    and the Sphere of Achievements. Color language: GOLD
    (#d9b45c) is the current target and the nudge; NEON BLUE
    (#57c8ff) marks what unlocks next; NEON PURPLE (#9a86c4) is
@@ -515,6 +521,90 @@ button.row:hover{border-color:rgba(31,226,255,.55)}
 .sphere-legend{display:flex; gap:14px; flex-wrap:wrap; justify-content:center; font-size:13px; color:var(--muted)}
 .sphere-legend i{display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px}
 .achviewrow{display:flex; gap:8px; margin:10px 0 4px}
+/* Profile overhaul (2026-12-14; design PROFILE-OVERHAUL-DESIGN-
+   2026-12-14.md): the hero identity card, the disclosure cards,
+   the segmented Appearance control, the switch toggles, and the
+   cursor hue warp on the Profile screens' panel. Presentation
+   only: every control inside keeps its existing handler and
+   write. Token-driven (Standard 9 sizing, Standard 12 roles);
+   the light overrides ride the same roles, never literals
+   scattered per component. */
+.pfhero{display:flex; gap:16px; align-items:flex-start; padding:18px; background:rgba(22,35,58,.55); border:1px solid var(--line); border-radius:14px; margin:0 0 6px; text-align:left}
+.pfmedal{position:relative; flex:none; width:76px; height:76px}
+.pfmedal svg{position:absolute; inset:0; width:76px; height:76px}
+.pfarc-bg{fill:none; stroke:rgba(140,170,200,.18); stroke-width:5}
+.pfarc{fill:none; stroke:#d9b45c; stroke-width:5; stroke-linecap:round}
+.pfini{position:absolute; inset:0; display:grid; place-items:center; font-size:23px; font-weight:800; letter-spacing:.5px}
+.pfhero-main{flex:1; min-width:0}
+.pfname{font-size:21px; font-weight:760; line-height:1.2}
+.pfmail{color:var(--muted); font-size:14.5px; margin-top:2px; overflow-wrap:anywhere}
+.pfchips{display:flex; flex-wrap:wrap; gap:7px; margin-top:9px}
+.pfchip{padding:3px 11px; border-radius:999px; border:1px solid var(--line); font-size:13px; font-weight:650; color:var(--ink)}
+.pfstand{display:flex; align-items:center; gap:9px; margin-top:13px}
+.lvlbadge.sm{min-width:34px; height:34px; padding:0 7px; font-size:13.5px; border-width:1.5px}
+.pftitle{font-size:16.5px; font-weight:750}
+.pfxp{color:var(--muted); font-size:14.5px}
+.pfnext{color:var(--muted); font-size:13.5px}
+.pfcard{background:rgba(22,35,58,.55); border:1px solid var(--line); border-radius:14px; margin-top:14px; text-align:left; overflow:hidden}
+.pfcard-h{margin:0}
+.pfcard-toggle{display:flex; align-items:center; gap:10px; width:100%; padding:15px 16px; background:none; border:none; font:inherit; color:inherit; cursor:pointer; text-align:left}
+.pfcard-name{font-size:17.5px; font-weight:720}
+.pfcard-state{margin-left:auto; color:var(--muted); font-size:14.5px; font-weight:550; text-align:right}
+.pfcard-toggle .chev{flex:none; display:inline-block; font-size:14px; color:var(--muted); transition:transform var(--dur-micro) var(--ease-micro)}
+.pfcard-toggle[aria-expanded="true"] .chev{transform:rotate(180deg)}
+.pfcard-sum{padding:0 16px 15px}
+.pfcard-body{padding:0 16px 16px}
+.pfcard-body[hidden]{display:none}
+.pfcard-body.pfopen-anim{animation:pfopen var(--dur-expand) var(--ease-expand) both}
+.pfcard-body.pfclosing{animation:pfclose var(--dur-exit) var(--ease-exit) both}
+@keyframes pfopen{from{opacity:0; transform:translateY(-5px)}to{opacity:1; transform:translateY(0)}}
+@keyframes pfclose{from{opacity:1; transform:translateY(0)}to{opacity:0; transform:translateY(-5px)}}
+@media (prefers-reduced-motion: reduce){
+  .pfcard-body.pfopen-anim,.pfcard-body.pfclosing{animation:none}
+  .pfcard-toggle .chev{transition:none}
+}
+.pfdesc{color:var(--muted); font-size:15px; line-height:1.5; margin:0 0 12px}
+/* The hub sub-menu (Profile hub, 2026-12-14): the bell panel's
+   tab row, evolved into the hub's page switcher in the card
+   idiom. The current page is named by weight and the gold
+   border, never color alone; the Notifications item carries
+   the unread count and the Missions item the gold pending dot,
+   the same indicators the entry buttons carry. */
+.hubtabs{display:flex; flex-wrap:wrap; gap:6px; margin:0 0 16px}
+.hubtab{position:relative; padding:8px 14px; border-radius:999px; background:rgba(22,35,58,.55); border:1px solid var(--line); color:var(--muted); font-size:14.5px; font-weight:650; cursor:pointer; transition:transform var(--dur-micro) var(--ease-micro), border-color var(--dur-micro) var(--ease-micro)}
+.hubtab.on{color:var(--ink); border-color:rgba(217,180,92,.65); font-weight:750}
+.hubtab:focus-visible{outline:2px solid var(--cyan); outline-offset:2px}
+.hubbadge{display:inline-grid; place-items:center; min-width:19px; height:19px; padding:0 5px; border-radius:999px; background:#e5484d; color:#fff; font-size:11.5px; font-weight:800; vertical-align:2px}
+html[data-theme="light"] .hubtab{background:rgba(255,255,255,.72)}
+.pfswitchrow{display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:15.5px; font-weight:650; cursor:pointer}
+.pfswitch{appearance:none; -webkit-appearance:none; flex:none; width:50px; height:30px; border-radius:999px; background:rgba(140,170,200,.25); border:1px solid var(--line); position:relative; cursor:pointer; margin:0; transition:background var(--dur-micro) var(--ease-micro)}
+.pfswitch::after{content:''; position:absolute; top:3px; left:3px; width:22px; height:22px; border-radius:50%; background:#dfe8f4; transition:transform var(--dur-micro) var(--ease-micro)}
+.pfswitch:checked{background:#c9a24d; border-color:rgba(217,180,92,.7)}
+.pfswitch:checked::after{transform:translateX(20px)}
+.pfswitch:focus-visible{outline:2px solid var(--cyan); outline-offset:2px}
+.pfseg{display:flex; gap:4px; padding:4px; border-radius:999px; background:rgba(22,35,58,.55); border:1px solid var(--line)}
+.pfseg-btn{flex:1; padding:9px 8px; border-radius:999px; background:transparent; border:1px solid transparent; color:var(--muted); font-size:15px; font-weight:650; cursor:pointer; transition:transform var(--dur-micro) var(--ease-micro), border-color var(--dur-micro) var(--ease-micro)}
+.pfseg-btn.on{background:linear-gradient(180deg,var(--btn2),var(--btn)); color:var(--ink); border-color:var(--line); font-weight:750}
+.pfseg-btn:focus-visible{outline:2px solid var(--cyan); outline-offset:2px}
+/* The hue warp: a soft warm radial wash on the panel GROUND
+   only (a background layer under the content, so text contrast
+   never rides on it; RES-0001 rule 12). The pointer handler
+   moves --pfwx/--pfwy and raises --pfwo; reduced motion and
+   coarse pointers never raise it, so the panel rests plain. */
+.panel-profile{
+  background:
+    radial-gradient(360px circle at var(--pfwx,50%) var(--pfwy,42%), rgba(217,179,106,calc(.14 * var(--pfwo,0))), rgba(217,179,106,calc(.05 * var(--pfwo,0))) 55%, rgba(217,179,106,0) 72%),
+    var(--card);
+}
+html[data-theme="light"] .pfhero,
+html[data-theme="light"] .pfcard{background:rgba(255,255,255,.72)}
+html[data-theme="light"] .pfarc{stroke:#b8933d}
+html[data-theme="light"] .pfseg{background:rgba(255,255,255,.72)}
+html[data-theme="light"] .panel-profile{
+  background:
+    radial-gradient(360px circle at var(--pfwx,50%) var(--pfwy,42%), rgba(184,147,61,calc(.17 * var(--pfwo,0))), rgba(184,147,61,calc(.06 * var(--pfwo,0))) 55%, rgba(184,147,61,0) 72%),
+    var(--card);
+}
 /* Engine leg cards (Phase 2B, 2026-12-03): compact leg cards
    mirroring the engine map's state treatments (endpoint contract
    Section 5) in the shell's own idiom. Each leg card carries its
@@ -1090,7 +1180,7 @@ html[data-theme="light"] .pstateline{border-color:rgba(31,120,168,.4)}
   .feed-back-float{padding:10px 16px; font-size:15px}
   .panel-back-float{padding:10px 16px; font-size:15px}
   .bell-float{width:44px; height:44px; font-size:19px}
-  .profile-float{width:44px; height:44px; font-size:13px; right:68px}
+  .profile-float{width:44px; height:44px; font-size:13px; right:16px}
   .undo-main,.undo-chev{min-height:40px; font-size:14px}
   .undo-main{padding:8px 12px}
   .undo-chev{width:40px; padding:8px 0}
@@ -1190,6 +1280,18 @@ const state={
      view, and the session-only nudge bookkeeping
      (sessionStepDone is runtime only, never persisted). */
   bellTab:'notifs', missionState:null, missionProfile:null, missionDailyDef:null,
+  /* Profile hub (2026-12-14): the Profile screen is a personal
+     hub with four pages (profile, notifs, missions,
+     achievements); hubPage names the page the hub shows.
+     bellTab above is the retired bell panel's field, kept in
+     state for shape compatibility; the hub reads hubPage. */
+  hubPage:'profile',
+  /* Profile overhaul (2026-12-14): the Profile cards' expansion
+     state, keyed by card, runtime only (never persisted): a
+     render that follows a control inside a card lands with the
+     card as the user left it. Absent key = the card's default
+     (the partner record card open, the rest closed). */
+  pfOpen:null,
   missionFocus:null, sessionStepDone:false, missionNudgeDone:false,
   bellAch:null, bellAchLoaded:false, achView:'sphere', sphereSel:null,
   floorItems:null, floorTenant:'all', floorFamily:'all', floorErr:'', floorStreamOpen:false,
@@ -1488,6 +1590,11 @@ const ARCHIVE_STATUSES=Object.freeze(['passed','disqualified','closed_lost','clo
 const NAV_NO_HISTORY=new Set(['login','create','forgot','setpassword','loading','error']);
 let navStack=[];
 function go(screen,fromPop){
+  /* Profile hub redirect (2026-12-14): the 'notifs' screen
+     retired into the Profile hub; any caller still aiming at
+     it (including a history step) lands on the hub's
+     Notifications page instead of breaking. */
+  if(screen==='notifs'){ state.hubPage='notifs'; screen=isPartnerTenant()?'pprofile':'profile'; }
   const prev=state.screen;
   state.screen=screen;state.savedMsg=false;state.undoOpen=false;
   /* A popup belongs to the screen that opened it (2026-12-08):
@@ -1563,6 +1670,7 @@ function renderPanelBack(){
 function panel(html,cornersHtml,concierge){
   $('panel').className='panel enter'+(panelClassNext?' '+panelClassNext:'');
   panelClassNext='';
+  if(!$('panel').classList.contains('panel-profile')) clearPfWarp();
   $('panel').innerHTML=html+(cornersHtml||'');
   renderPanelBack();
   renderConcierge(concierge);
@@ -1580,6 +1688,7 @@ function panel(html,cornersHtml,concierge){
    plain positioning wrapper that carries no box styling at all. */
 function bare(html,cornersHtml,concierge){
   $('panel').className='feedwrap enter';
+  clearPfWarp();
   $('panel').innerHTML=html+(cornersHtml||'');
   panelClassNext='';
   panelBackTarget=null;
@@ -1908,7 +2017,7 @@ async function loadHwfeedSettings(){
     if(feed.state&&feed.state.uiTheme) adoptUiTheme(feed.state.uiTheme);
     /* MissionHQ (2026-12-14): the mission state, the derived
        profile, and today's assignment ride this same read;
-       adopting them starts the bell nudge for the session. */
+       adopting them starts the medallion nudge for the session. */
     if(feed.state){ adoptMissionState(feed.state); startMissionNudge(); }
   }catch(e){ state.hwFeedState=null; }
   try{
@@ -1927,6 +2036,143 @@ async function toggleHwfeedEnabled(){
   hwfeedRemount();
   if(state.screen==='pprofile'||state.screen==='profile') render();
 }
+/* ---- Profile overhaul (2026-12-14; design
+   PROFILE-OVERHAUL-DESIGN-2026-12-14.md) ----
+   Presentation and interaction only: the hero identity card,
+   the settings stack as disclosure cards, the controls in the
+   app's standard idioms. Every renderer below keeps its data
+   path, handler, and write exactly as before; what changes is
+   the shape the user meets. The card chrome lives here, shared
+   by every section, so the sections cannot drift apart. */
+/* A card's expansion: the stored choice when the user has made
+   one, else the card's own default. */
+function pfCardOpen(key, dflt){
+  if(state.pfOpen&&Object.prototype.hasOwnProperty.call(state.pfOpen,key)) return !!state.pfOpen[key];
+  return !!dflt;
+}
+/* One disclosure card: a header row (section name + its current
+   state in words + chevron) and a body that expands in place.
+   opts.summary renders between the header and the body (the
+   Achievements standing summary: always visible, with the full
+   record behind the disclosure); opts.attrs rides the section
+   element (the Connections mission target). Demo renders no
+   card chrome at all (Standard 7), like the sections inside. */
+function pfCardHtml(key, name, stateWords, bodyHtml, opts={}){
+  if(state.demoMode) return '';
+  const open=pfCardOpen(key, opts.open);
+  return `<section class="pfcard" data-pfcard="${key}"${opts.attrs||''}>
+  <h2 class="pfcard-h"><button type="button" class="pfcard-toggle" data-pfcard-toggle="${key}" aria-expanded="${open?'true':'false'}" aria-controls="pfBody-${key}"><span class="pfcard-name">${esc(name)}</span>${stateWords?`<span class="pfcard-state">${esc(stateWords)}</span>`:''}<span class="chev" aria-hidden="true">▾</span></button></h2>
+  ${opts.summary?`<div class="pfcard-sum">${opts.summary}</div>`:''}
+  <div class="pfcard-body" id="pfBody-${key}"${open?'':' hidden'}>${bodyHtml}</div>
+</section>`;
+}
+/* The header tap: flip the stored state, then move the DOM in
+   place (no re-render, so nothing else on the screen moves).
+   Opening animates on the expand token; closing on the exit
+   token; reduced motion swaps instantly. A later render reads
+   the same stored state, so the card lands as it was left. */
+function togglePfCard(btn){
+  const key=btn.dataset.pfcardToggle;
+  const open=!pfCardOpen(key, btn.getAttribute('aria-expanded')==='true');
+  state.pfOpen=state.pfOpen||{};
+  state.pfOpen[key]=open;
+  btn.setAttribute('aria-expanded', open?'true':'false');
+  const body=$('pfBody-'+key);
+  if(!body) return;
+  if(open){
+    body.hidden=false;
+    if(!REDUCED_MOTION()){
+      body.classList.remove('pfopen-anim');
+      void body.offsetWidth;
+      body.classList.add('pfopen-anim');
+    }
+  }else if(REDUCED_MOTION()){
+    body.hidden=true;
+  }else{
+    body.classList.add('pfclosing');
+    setTimeout(()=>{ body.hidden=true; body.classList.remove('pfclosing'); }, 200);
+  }
+}
+/* Initials for the hero medallion, from a display name when the
+   surface carries one; the email-derived profileInitials is the
+   fallback, exactly as the profile button derives them. */
+function pfInitials(name){
+  const toks=String(name||'').split(/[^a-zA-Z]+/).filter(Boolean);
+  if(!toks.length) return '';
+  if(toks.length>1) return (toks[0][0]+toks[1][0]).toUpperCase();
+  return (toks[0][0]+(toks[0][1]||'')).toUpperCase();
+}
+/* Ladder completion for the medallion's gold arc: missions
+   completed over the ladder's five, from the same mission
+   state the bell panel reads. */
+function missionLadderFraction(){
+  const done=MISSION_DEFS.filter(d=>missionDone(d.key)).length;
+  return {done, total:MISSION_DEFS.length, frac:MISSION_DEFS.length?done/MISSION_DEFS.length:0};
+}
+/* The standing line (hero and Achievements summary share it):
+   level badge, title, XP, the progress bar, and the distance
+   to the next title. Level, title, and XP are the SERVER's
+   derivation from the hwfeed state read (state.missionProfile,
+   adopted by adoptMissionState); the bar's fraction is the
+   same display math the Achievements tab uses, over the same
+   numbers, so the two surfaces can never disagree. */
+function pfStandingHtml(){
+  const prof=state.missionProfile||{xp:0, level:1, title:'Newcomer', nextLevelXp:100};
+  const row=missionLevelRow(prof.level);
+  const next=missionLevelRow(prof.level+1);
+  const pct=next&&row?Math.max(0, Math.min(100, Math.round(((prof.xp-row[2])/(next[2]-row[2]))*100))):100;
+  const nextLine=next?`${next[2]-prof.xp} XP to ${next[1]}`:'Top level reached';
+  return `<div class="pfstand"><span class="lvlbadge sm">L${prof.level}</span><span class="pftitle">${esc(prof.title)}</span><span class="pfxp">${prof.xp} XP</span></div>
+  <div class="xpbar"><i style="width:${pct}%"></i></div>
+  <div class="pfnext">${esc(nextLine)}</div>`;
+}
+/* The hero identity card: medallion (initials inside a gold
+   arc showing ladder completion), name, login email, chips,
+   and the standing line. o = { name, email, chips:[{label,
+   val}] }. Demo renders no hero (Standard 7). */
+function profileHeroHtml(o){
+  if(state.demoMode) return '';
+  const fr=missionLadderFraction();
+  const C=(2*Math.PI*26).toFixed(1);
+  const arc=(fr.frac*Number(C)).toFixed(1);
+  const ini=pfInitials(o.name)||profileInitials()||'👤';
+  const chips=(o.chips||[]).filter(c=>c&&c.val);
+  return `<div class="pfhero">
+    <div class="pfmedal" role="img" aria-label="${fr.done} of ${fr.total} missions complete">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><circle class="pfarc-bg" cx="32" cy="32" r="26"></circle><circle class="pfarc" cx="32" cy="32" r="26" stroke-dasharray="${arc} ${C}" transform="rotate(-90 32 32)"></circle></svg>
+      <span class="pfini">${esc(ini)}</span>
+    </div>
+    <div class="pfhero-main">
+      ${o.name?`<div class="pfname">${esc(o.name)}</div>`:''}
+      ${o.email?`<div class="pfmail">${esc(o.email)}</div>`:''}
+      ${chips.length?`<div class="pfchips">${chips.map(c=>`<span class="pfchip">${esc(c.label)} · ${esc(c.val)}</span>`).join('')}</div>`:''}
+      ${pfStandingHtml()}
+    </div>
+  </div>`;
+}
+/* One achievements record row: the exact row the Profile list
+   has always rendered (headline, subject label and date, lane),
+   shared by the card's latest-three summary and its full
+   record so the two can never drift. */
+function achRowHtml(a){
+  return `<div class="row"><span>${esc(a.headline||'')}<br><span style="color:var(--muted);font-size:15px">${esc(a.subjectLabel||'')}${a.createdAt?` · ${esc(appStatusWhen(a.createdAt)||'')}`:''}</span></span><b>${esc(a.lane||'')}</b></div>`;
+}
+/* The FULL achievements record, the existing renderer: every
+   item the achievements read returned, in its served order. */
+function achievementsListHtml(){
+  const ach=state.hwAchievements;
+  if(!Array.isArray(ach)||!ach.length) return '';
+  return `<div class="rows">${ach.map(achRowHtml).join('')}</div>`;
+}
+/* The Appearance segmented control (Light | Dark | System):
+   three real buttons in the app's pill idiom, the current
+   choice marked in words and weight, not color alone. A tap
+   runs the one write path (setUiTheme, with its read-back
+   confirmation) through the delegated click handler. */
+function themeSegHtml(cur){
+  const seg=(v,label)=>`<button type="button" class="pfseg-btn${cur===v?' on':''}" data-theme-choice="${v}" aria-pressed="${cur===v?'true':'false'}">${label}</button>`;
+  return `<div class="pfseg" role="group" aria-label="Theme" data-mission-target="theme">${seg('light','Light')}${seg('dark','Dark')}${seg('system','System')}</div>`;
+}
 /* The Profile screen's HWFeed block (2026-12-11): the on/off
    toggle (the ONLY way back after Ignore Feed, per the spec) and
    Your achievements, the permanent record of the partner's own
@@ -1941,18 +2187,28 @@ function hwfeedSettingsHtml(){
      lines below are reserved for a load that finished and
      failed, which hwSettingsDone distinguishes. */
   const loading=!state.hwSettingsDone;
+  /* Profile overhaul (2026-12-14): the toggle is a switch in
+     the app's toggle idiom now, same handler and write
+     (toggleHwfeedEnabled, through the delegated change
+     listener); the card header carries the state in words. */
   const toggle=loading?`<div class="empty">Loading your feed settings…</div>`
     :!st?`<div class="empty">HWFeed is not available right now.</div>`
-    :`<div class="row"><span>HWFeed<br><span style="color:var(--muted);font-size:15px">The collective feed of finished HaydenWorks activity, in every HaydenWorks app. Turning it off here turns it off everywhere; the feed's own Ignore Feed control does the same.</span></span><button class="bigbtn" style="width:auto" data-hwfeed-toggle="1">${enabled?'On — turn off':'Off — turn on'}</button></div>`;
+    :`<p class="pfdesc">The collective feed of finished HaydenWorks activity, in every HaydenWorks app. Turning it off here turns it off everywhere; the feed's own Ignore Feed control does the same.</p><label class="pfswitchrow"><span>HWFeed</span><input type="checkbox" class="pfswitch" data-hwfeed-toggle="1"${enabled?' checked':''} aria-label="HWFeed on or off"></label>`;
+  const feedCard=pfCardHtml('hwfeed', 'HWFeed', loading?'Loading':!st?'Unavailable':enabled?'On':'Off', toggle);
+  /* Your achievements as a card: the standing summary (level,
+     XP bar, latest three with dates) always in view, and the
+     disclosure opens the FULL record through the existing
+     renderer (achievementsListHtml). Nothing is shortened;
+     it is disclosed. */
   const ach=state.hwAchievements;
-  const achHtml=loading?`<div class="empty">Loading your achievements…</div>`
+  const achBody=loading?`<div class="empty">Loading your achievements…</div>`
     :ach===null?`<div class="empty">Your achievements could not load right now.</div>`
     :!ach.length?`<div class="empty">No achievements yet. Your finished milestones will be recorded here.</div>`
-    :`<div class="rows">${ach.map(a=>`<div class="row"><span>${esc(a.headline||'')}<br><span style="color:var(--muted);font-size:15px">${esc(a.subjectLabel||'')}${a.createdAt?` · ${esc(appStatusWhen(a.createdAt)||'')}`:''}</span></span><b>${esc(a.lane||'')}</b></div>`).join('')}</div>`;
-  return `<h2 class="sect">HWFeed</h2>
-  <div class="rows">${toggle}</div>
-  <h2 class="sect">Your achievements</h2>
-  ${achHtml}`;
+    :achievementsListHtml();
+  const achSummary=loading?'':`${pfStandingHtml()}${Array.isArray(ach)&&ach.length?`<div class="rows" style="margin-top:12px">${ach.slice(0,3).map(achRowHtml).join('')}</div>`:''}`;
+  const achCard=pfCardHtml('achievements', 'Your achievements', loading?'Loading':ach===null?'Unavailable':!ach.length?'None yet':`${ach.length} recorded`, achBody, {summary:achSummary});
+  return `${feedCard}
+  ${achCard}`;
 }
 /* ---- Orb Intro widget + Legacy view (Hayden, 2026-12-12;
    brief ORB-INTRO-BRIEF) ----
@@ -2220,7 +2476,7 @@ function missionEvent(name, detail={}){
   if(completed) missionFlash();
   refreshMissionPulse();
   renderBell();
-  if(state.screen==='notifs'&&state.bellTab==='missions') render();
+  if((state.screen==='profile'||state.screen==='pprofile')&&state.hubPage==='missions') render();
 }
 
 /* The current step's highlight: a pulsing gold outline on the
@@ -2237,23 +2493,25 @@ function refreshMissionPulse(){
   if(el) el.classList.add('mission-pulse');
 }
 
-/* The bell nudge: while nudges are on, no step has completed
-   this session, and a current step exists, the bell button
-   pulses gold for two beats every ~45 seconds. It stops
-   permanently for the session when any step completes, the
-   bell panel opens, or nudges turn off. */
+/* The medallion nudge: while nudges are on, no step has
+   completed this session, and a current step exists, the
+   profile medallion (the cluster's one button since Hayden's
+   2026-12-14 ruling; it was the bell before) pulses gold for
+   two beats every ~45 seconds. It stops permanently for the
+   session when any step completes, the hub opens, or nudges
+   turn off. */
 let missionNudgeTimer=null;
 function missionNudgeLive(){
   if(state.demoMode||!missionNudgesOn()) return false;
   if(state.sessionStepDone||state.missionNudgeDone) return false;
-  if(state.screen==='notifs') return false;
+  if(state.screen==='profile'||state.screen==='pprofile') return false;
   return !!missionCurrent();
 }
 function startMissionNudge(){
   if(missionNudgeTimer) return;
   missionNudgeTimer=setInterval(()=>{
     if(!missionNudgeLive()){ stopMissionNudge(); return; }
-    const btn=document.querySelector('.bell-float');
+    const btn=document.querySelector('.profile-float');
     if(!btn) return;
     btn.classList.add('bell-nudge');
     setTimeout(()=>btn.classList.remove('bell-nudge'), 2450);
@@ -2261,13 +2519,13 @@ function startMissionNudge(){
 }
 function stopMissionNudge(){
   if(missionNudgeTimer){ clearInterval(missionNudgeTimer); missionNudgeTimer=null; }
-  const btn=document.querySelector('.bell-float');
+  const btn=document.querySelector('.profile-float');
   if(btn) btn.classList.remove('bell-nudge');
 }
-/* One purple pulse across the bell button and the panel when a
+/* One purple pulse across the medallion and the panel when a
    mission completes. */
 function missionFlash(){
-  for(const el of [document.querySelector('.bell-float'), $('panel'), document.querySelector('.belltabs')]){
+  for(const el of [document.querySelector('.profile-float'), $('panel'), document.querySelector('.belltabs')]){
     if(!el) continue;
     el.classList.remove('bell-flash');
     void el.offsetWidth;
@@ -2305,20 +2563,31 @@ function missionShowMe(mkey, skey){
 
 /* The bell panel's tab header. Demo shows Notifications only:
    missions and the personal record are signed-in features. */
-function bellTabsHtml(){
+/* The hub sub-menu (Profile hub, 2026-12-14): the Profile
+   screen's four pages. This row is the bell panel's tab row
+   (bellTabsHtml) evolved: the same three signed-in pages, plus
+   the Profile page itself, in the hub's card idiom. Demo
+   renders no sub-menu: its pages stay as they are today
+   (Notifications over the sample store, the rest signed-in
+   only). Indicators ride the items: the unread count on
+   Notifications, the gold dot on Missions while a step is
+   pending and nudges are on. */
+function hubMenuHtml(){
   if(state.demoMode) return '';
-  const tab=state.bellTab||'notifs';
+  const page=state.hubPage||'profile';
+  const unread=state.notifUnread||0;
   const dot=missionCurrent()&&missionNudgesOn()?'<span class="bell-tabdot"></span>':'';
-  return `<div class="belltabs" role="tablist">
-    <button class="belltab${tab==='notifs'?' on':''}" data-bell-tab="notifs" role="tab">Notifications</button>
-    <button class="belltab${tab==='missions'?' on':''}" data-bell-tab="missions" role="tab">Missions${dot}</button>
-    <button class="belltab${tab==='achievements'?' on':''}" data-bell-tab="achievements" role="tab">Achievements</button>
+  return `<div class="hubtabs" role="tablist">
+    <button class="hubtab${page==='profile'?' on':''}" data-hub-page="profile" role="tab">Profile</button>
+    <button class="hubtab${page==='notifs'?' on':''}" data-hub-page="notifs" role="tab">Notifications${unread?` <span class="hubbadge">${unread}</span>`:''}</button>
+    <button class="hubtab${page==='missions'?' on':''}" data-hub-page="missions" role="tab">Missions${dot}</button>
+    <button class="hubtab${page==='achievements'?' on':''}" data-hub-page="achievements" role="tab">Achievements</button>
   </div>`;
 }
 
 function missionsTabHtml(){
   const ms=state.missionState;
-  const tabs=bellTabsHtml();
+  const tabs=hubMenuHtml();
   if(!ms){ loadHwfeedSettings(); return `<h1 class="title">MissionHQ</h1>${tabs}<div class="empty">Loading your missions…</div>`; }
   const prof=state.missionProfile||{level:1, title:'Newcomer'};
   const card=missionCardDef();
@@ -2381,7 +2650,7 @@ async function loadBellAchievements(){
     const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/hwfeed/achievements');
     state.bellAch=(r&&r.items)||[];
   }catch(e){ state.bellAch=[]; }
-  if(state.screen==='notifs'&&state.bellTab==='achievements') render();
+  if((state.screen==='profile'||state.screen==='pprofile')&&state.hubPage==='achievements') render();
 }
 function achievementsTabHtml(){
   if(!state.missionProfile) loadHwfeedSettings();
@@ -2412,7 +2681,7 @@ function achievementsTabHtml(){
     </div>`;
   }
   return `<div class="mhead"><h1 class="title">Achievements</h1><span class="lvlbadge">L${prof.level}</span></div>
-  ${bellTabsHtml()}
+  ${hubMenuHtml()}
   <div style="margin-top:6px"><span style="font-size:17px;font-weight:750">${esc(prof.title)}</span> <span style="color:var(--muted)">${prof.xp} XP</span></div>
   <div class="xpbar"><i style="width:${pct}%"></i></div>
   <div style="color:var(--muted);font-size:14px">${esc(nextLine)}</div>
@@ -2485,7 +2754,7 @@ function startSphere(){
   const draw=(ts)=>{
     if(sphereRun!==S) return;
     S.raf=requestAnimationFrame(draw);
-    if(!document.body.contains(cv)||state.screen!=='notifs'||state.bellTab!=='achievements'){ stopSphere(); return; }
+    if(!document.body.contains(cv)||(state.screen!=='profile'&&state.screen!=='pprofile')||state.hubPage!=='achievements'){ stopSphere(); return; }
     if(document.hidden) return;
     if(!S.pointers.size){
       S.rot.x+=S.vel.x; S.rot.y+=S.vel.y;
@@ -2662,11 +2931,13 @@ function orbViewSettingsHtml(){
   const loading=!state.hwSettingsDone;
   const st=state.hwFeedState;
   const cur=state.orbView==='legacy'?'legacy':'orb';
+  /* Profile overhaul (2026-12-14): a switch in the app's toggle
+     idiom, same handler and write (toggleOrbView, through the
+     delegated change listener); the state rides the header. */
   const row=loading?`<div class="empty">Loading your view settings…</div>`
     :(!st&&!state.orbViewFor)?`<div class="empty">View settings are not available right now.</div>`
-    :`<div class="row"><span>Orb View<br><span style="color:var(--muted);font-size:15px">The orb home and Floor Feed. Off shows the classic home and list layouts instead. The choice follows your account in every HaydenWorks app.</span></span><button class="bigbtn" style="width:auto" data-orbview-toggle="1">${cur==='legacy'?'Off · Turn on':'On · Turn off'}</button></div>`;
-  return `<h2 class="sect">Orb View</h2>
-  <div class="rows">${row}</div>`;
+    :`<p class="pfdesc">The orb home and Floor Feed. Off shows the classic home and list layouts instead. The choice follows your account in every HaydenWorks app.</p><label class="pfswitchrow"><span>Orb View</span><input type="checkbox" class="pfswitch" data-orbview-toggle="1"${cur==='legacy'?'':' checked'} aria-label="Orb View on or off"></label>`;
+  return pfCardHtml('orbview', 'Orb View', loading?'Loading':(!st&&!state.orbViewFor)?'Unavailable':cur==='legacy'?'Off':'On', row);
 }
 /* ---- Effects intensity (HWOrb 1.7.0, Hayden, 2026-12-13) ----
    Every particle and intensity effect on the orb surfaces is
@@ -2717,8 +2988,10 @@ function effectsSettingsHtml(){
   const row=loading?`<div class="empty">Loading your effects settings…</div>`
     :(!st&&!state.orbViewFor)?`<div class="empty">Effects settings are not available right now.</div>`
     :`<div class="row"><span>Effects intensity<br><span style="color:var(--muted);font-size:15px">Particles, glow, pulse, and the plasma beam on the orb views. Slide it down for a calmer field, or to zero for a clean static orb; the orb and every control work the same at any setting. The choice follows your account in every HaydenWorks app.</span></span><span style="display:flex;align-items:center;gap:10px"><input type="range" id="fxSlider" min="0" max="100" step="1" value="${pct}" data-fx-slider="1" aria-label="Effects intensity"><b data-fx-pct="1">${pct}%</b></span></div>`;
-  return `<h2 class="sect">Effects</h2>
-  <div class="rows">${row}</div>`;
+  /* Profile overhaul (2026-12-14): the slider row is untouched
+     (same input, same live-apply and persist); the card header
+     carries the percentage, tabular via the row idiom. */
+  return pfCardHtml('effects', 'Effects', loading?'Loading':(!st&&!state.orbViewFor)?'Unavailable':`${pct}%`, `<div class="rows">${row}</div>`);
 }
 /* ---- Connections catalog (Standard 11, Hayden, 2026-12-12;
    Hub DEC-0195 as corrected by DEC-0196) ----
@@ -2877,8 +3150,19 @@ function connectionsSettingsHtml(){
   const loading=!state.connDone||!state.hwSettingsDone;
   const bodyHtml=loading?`<div class="empty">Loading your connections…</div>`
     :`<div class="rows">${connEntries().map(e=>`<div class="row connrow${e.degraded?' degraded':''}" data-conn="${esc(e.key)}"><span>${esc(e.name)}<br><span style="color:var(--muted);font-size:15px">${esc(e.desc)}</span><br><span style="font-size:15px">${esc(e.status)}</span></span><span class="connside"><b class="connchip ${e.state==='connected'?'on':e.state==='available'?'avail':'off'}">${e.state==='connected'?'Connected':e.state==='available'?'Available':'Unavailable'}</b>${e.action||''}</span></div>`).join('')}</div>`;
-  return `<div data-mission-target="connections"><h2 class="sect">Connections</h2>
-  ${bodyHtml}</div>`;
+  /* Profile overhaul (2026-12-14): the catalog content is
+     unchanged (same entries, same states in words, same real
+     controls); it renders as the rows of the Connections card,
+     whose header carries the counts in words. */
+  return pfCardHtml('connections', 'Connections', loading?'Loading':connStateWords(), bodyHtml, {attrs:' data-mission-target="connections"'});
+}
+/* The Connections card's header state: the catalog's own counts
+   in words ("3 connected · 1 unavailable"), from the same
+   connEntries computation the rows render. */
+function connStateWords(){
+  const es=connEntries();
+  const n=s=>es.filter(e=>e.state===s).length;
+  return [`${n('connected')} connected`, n('available')?`${n('available')} available`:'', n('unavailable')?`${n('unavailable')} unavailable`:''].filter(Boolean).join(' · ');
 }
 /* ---- Standard 12 theme (GUI P3, 2026-12-13; DEC-0198) ----
    The shell's dual theme. The CHOICE is the person-state field
@@ -2957,21 +3241,22 @@ async function setUiTheme(choice){
    control (Light / Dark / System) beside the HWFeed, Orb View,
    and Effects blocks, in the same rows idiom and on the same
    loaded hwfeed state; while that load is in flight it reads
-   as loading, never as failure. The control is a select, the
-   shell's established one-of-three control (CLIENTOS-0019). */
+   as loading, never as failure. The control was a select until
+   the Profile overhaul (2026-12-14): it is a three-way
+   segmented control now (themeSegHtml), same one write path
+   (setUiTheme) with the same read-back confirmation and the
+   same device-only note. */
 function appearanceSettingsHtml(){
   if(state.demoMode) return '';
   loadHwfeedSettings();
   const loading=!state.hwSettingsDone;
   const st=state.hwFeedState;
   const cur=normalizeUiTheme(state.uiTheme);
-  const opt=(v,label)=>`<option value="${v}"${cur===v?' selected':''}>${label}</option>`;
   const note=state.themeNote==='device'?`<div class="empty">That choice is saved on this device only for now.</div>`:'';
   const row=loading?`<div class="empty">Loading your appearance settings…</div>`
     :(!st&&!state.orbViewFor)?`<div class="empty">Appearance settings are not available right now.</div>`
-    :`<div class="row"><span>Theme<br><span style="color:var(--muted);font-size:15px">Light, dark, or follow your device. The choice follows your account in every HaydenWorks app.</span></span><select class="field" id="themeSel" data-theme-select="1" data-mission-target="theme" aria-label="Theme" style="width:auto;margin:0">${opt('light','Light')}${opt('dark','Dark')}${opt('system','System')}</select></div>${note}`;
-  return `<h2 class="sect">Appearance</h2>
-  <div class="rows">${row}</div>`;
+    :`<p class="pfdesc">Light, dark, or follow your device. The choice follows your account in every HaydenWorks app.</p>${themeSegHtml(cur)}${note}`;
+  return pfCardHtml('appearance', 'Appearance', loading?'Loading':(!st&&!state.orbViewFor)?'Unavailable':cur==='light'?'Light':cur==='dark'?'Dark':'System', row);
 }
 /* The Feed tab live dot's truth (Hayden, 2026-12-12): live
    means this surface's feed loaded successfully and its
@@ -3050,28 +3335,40 @@ async function sendBugReport(){
 function tenantEntry(slug){ return (state.tenants||[]).find(t=>t.tenant===slug)||null; }
 function listsOnFor(slug){ const t=tenantEntry(slug); return !t||t.lists!==false; }
 function notifsOnFor(slug){ const t=tenantEntry(slug); return !t||t.notifications!==false; }
-/* Notifications bell (Hayden, 2026-12-01): rendered by panel() and
-   bare() on every render, but it only appears on the signed-in
-   home screens (Choose HQ, HQ Home) and only when at least one
-   relevant HQ has notifications on. The badge is the unread count
-   from the last fetch; opening the center clears it. */
+/* Top-right cluster (Hayden, 2026-12-01; one-button ruling
+   2026-12-14): rendered by panel() and bare() on every render,
+   but it only appears on the signed-in home screens (Choose HQ,
+   HQ Home) and the hub screens, and only when at least one
+   relevant HQ has notifications on. Signed in, the cluster is
+   ONE button: the profile medallion, carrying the unread badge
+   (the count from the last fetch; opening the center clears
+   it). In demo the bell renders instead, exactly as it always
+   has: the sample center's door, badge and all, and the
+   fictional identity gets no profile surface. */
 function renderBell(){
   const root=$('bellRoot'); if(!root) return;
   let show=false;
   if(state.screen==='choose') show=(state.tenants||[]).some(t=>notifsOnFor(t.tenant));
   else if(state.screen==='home') show=notifsOnFor(state.tenant);
-  else if(state.screen==='notifs') show=!!state.user||state.demoMode;
+  /* Profile hub (2026-12-14): the cluster rides the hub screens
+     too, so the hub's entry point (and its badges) stays in
+     reach while the hub is open. */
+  else if(state.screen==='profile'||state.screen==='pprofile') show=!!state.user||state.demoMode;
   if(!show){ root.innerHTML=''; return; }
   const n=state.notifUnread||0;
-  /* The profile button rides the same conditions as the bell
-     (MissionHQ package, 2026-12-14), except in demo, where the
-     fictional identity gets no profile surface. */
-  const profBtn=state.demoMode?'':`<button class="profile-float" id="profileBtn" aria-label="Profile">${esc(profileInitials()||'👤')}</button>`;
-  /* MissionHQ: the static gold dot rides the bell while a step
-     is pending and nudges are on (hidden in demo and when
-     nudges are off). */
-  const dot=!state.demoMode&&missionCurrent()&&missionNudgesOn()?'<span class="bell-dot"></span>':'';
-  root.innerHTML=`${profBtn}<button class="bell-float" id="bellBtn" aria-label="Notifications">${dot}🔔${n>0?`<span class="bell-badge">${n}</span>`:''}</button>`;
+  /* Demo (unchanged): the bell is the demo's only cluster
+     button, with its unread badge; no medallion, no mission
+     dot, no hub door beyond the sample center it opens. */
+  if(state.demoMode){
+    root.innerHTML=`<button class="bell-float" id="bellBtn" aria-label="Notifications">🔔${n>0?`<span class="bell-badge">${n}</span>`:''}</button>`;
+    return;
+  }
+  /* One button (Hayden, 2026-12-14): the medallion carries the
+     bell's badges, the unread count and the MissionHQ gold dot
+     (while a step is pending and nudges are on). Its tap opens
+     the hub at Profile. */
+  const dot=missionCurrent()&&missionNudgesOn()?'<span class="bell-dot"></span>':'';
+  root.innerHTML=`<button class="profile-float" id="profileBtn" aria-label="Profile">${dot}${esc(profileInitials()||'👤')}${n>0?`<span class="bell-badge">${n}</span>`:''}</button>`;
 }
 /* Profile cluster helpers (MissionHQ package, 2026-12-14):
    initials derive from the login email (the /api/me payload
@@ -3093,11 +3390,24 @@ function profileRoleLabel(role){
    section stack the partner profile renders, called through the
    same renderers so the sections cannot drift. */
 function vProfile(){
+  /* Profile hub (2026-12-14): the hub's pages share this
+     route; the Profile page is the fall-through below. */
+  if(state.hubPage==='notifs'){ vNotifs(); return; }
+  if(!state.demoMode&&state.hubPage==='missions'){ hubMissionsPage(); return; }
+  if(!state.demoMode&&state.hubPage==='achievements'){ hubAchievementsPage(); return; }
   const t=tenantEntry(state.tenant);
-  const row=(label,val)=>val?`<div class="row"><span>${esc(label)}</span><b>${esc(val)}</b></div>`:'';
-  const rows=[row('Name', t?t.name:''), row('Email', state.user), row('HQ', t?chooseTenantName(t):''), row('Role', t?profileRoleLabel(t.role):'')].join('');
+  /* Profile overhaul (2026-12-14): the identity fields are the
+     same four the screen has always carried (name and role
+     from /api/me, the login email, the HQ display name); they
+     render as the hero now, name and email as its lines and
+     HQ and role as its chips. */
+  const row=(label,val)=>val?{label, val}:null;
+  const fields=[row('Name', t?t.name:''), row('Email', state.user), row('HQ', t?chooseTenantName(t):''), row('Role', t?profileRoleLabel(t.role):'')].filter(Boolean);
+  const field=label=>(fields.find(f=>f.label===label)||{}).val||'';
+  panelClass('panel-profile');
   panel(`<h1 class="title">Profile</h1>
-  <div class="rows">${rows}</div>
+  ${hubMenuHtml()}
+  ${profileHeroHtml({name:field('Name'), email:field('Email'), chips:fields.filter(f=>f.label==='HQ'||f.label==='Role')})}
   ${hwfeedSettingsHtml()}
   ${orbViewSettingsHtml()}
   ${effectsSettingsHtml()}
@@ -7203,10 +7513,20 @@ function openPartnerItem(key){
    Read-only: no edit affordance exists here (self-service contact
    editing is a later, separately ruled increment). */
 function vPartnerProfile(){
+  /* Profile hub (2026-12-14): the hub's pages share this
+     route; the Profile page is the fall-through below. */
+  if(state.hubPage==='notifs'){ vNotifs(); return; }
+  if(!state.demoMode&&state.hubPage==='missions'){ hubMissionsPage(); return; }
+  if(!state.demoMode&&state.hubPage==='achievements'){ hubAchievementsPage(); return; }
   const v=info();
   const p=v.partner;
+  panelClass('panel-profile');
   if(!p){
-    panel(`<h1 class="title">Profile</h1><div class="empty">Your record will appear here once it is connected.</div>
+    const hdr=(v.surface&&v.surface.header)||{};
+    panel(`<h1 class="title">Profile</h1>
+  ${hubMenuHtml()}
+  ${profileHeroHtml({name:hdr.name||'', email:state.user, chips:[]})}
+  <div class="empty">Your record will appear here once it is connected.</div>
   ${hwfeedSettingsHtml()}
   ${orbViewSettingsHtml()}
   ${effectsSettingsHtml()}
@@ -7221,8 +7541,17 @@ function vPartnerProfile(){
     row('Last AI model', p.lastAiModel),row('Last AI task', p.lastAiTask),lanes,
     row('Onboarded', pDateText(p.onboarded)),row('Last meeting', pDateText(p.lastMeeting)),
     p.liveNotes?`<div class="row"><span>Live notes</span><b>${esc(p.liveNotes)}</b></div>`:''].join('');
+  /* Profile overhaul (2026-12-14): the hero takes the record's
+     name, the login email, and Partner ID and lane chips (the
+     lane from the surface header this HQ already renders);
+     the record rows keep their fields and order, presented as
+     the "Your record" card, the one card that starts expanded
+     because it is this screen's primary content. */
+  const hdr=(v.surface&&v.surface.header)||{};
   panel(`<h1 class="title">Profile</h1>
-  <div class="rows">${rows}</div>
+  ${hubMenuHtml()}
+  ${profileHeroHtml({name:p.name||'', email:state.user, chips:[{label:'Partner ID', val:p.partnerId||''}, {label:'Lane', val:hdr.lane||''}]})}
+  ${pfCardHtml('record', 'Your record', p.status||'', `<div class="rows">${rows}</div>`, {open:true})}
   ${hwfeedSettingsHtml()}
   ${orbViewSettingsHtml()}
   ${effectsSettingsHtml()}
@@ -9026,7 +9355,7 @@ async function attemptLogout(){
   state.lastSearch=''; state.ticketId=null; state.loginErr=''; state.createMsg='';
   state.undoActions=null; state.undoOpen=false; state.undoBusy=false;
   state.lists=null; state.listsTenant=null; state.editListId=null; state.confirmDeleteListId=null;
-  state.runList=null; state.runItems=[]; state.notifItems=null; state.notifUnread=0; state.picker=null; state.contactSplit=null;
+  state.runList=null; state.runItems=[]; state.notifItems=null; state.notifUnread=0; state.hubPage='profile'; state.picker=null; state.contactSplit=null;
   state.hdData=null; state.hdTenant=null; state.hdFlow=null; state.hdErr=''; state.hdNotice=''; state.hdCancelArm=null; state.hdCancelLateFor=null;
   state.orbView='orb'; state.orbViewFor=null; state.feedOk=false; state.feedAt=0;
   applyEffectsIntensity(0.5); /* a signed-out surface never keeps the last user's slider */
@@ -9092,9 +9421,11 @@ document.addEventListener('click',e=>{
   if(b.id==='appReportBtn'){openBugReport(); return}
   if(b.id==='helpReportBtn'){openBugReport(); return}
   if(b.id==='bugSend'){sendBugReport(); return}
-  if(b.id==='bellBtn'){openNotifs(state.screen); return}
-  if(b.id==='profileBtn'){ if(state.demoMode) return; go(isPartnerTenant()?'pprofile':'profile'); return }
+  if(b.id==='bellBtn'){openHub('notifs'); return}
+  if(b.id==='profileBtn'){ if(state.demoMode) return; openHub('profile'); return }
   if(b.dataset.hwfeedToggle){toggleHwfeedEnabled(); return}
+  if(b.dataset.pfcardToggle){togglePfCard(b); return}
+  if(b.dataset.themeChoice){setUiTheme(b.dataset.themeChoice); return}
   if(b.dataset.orbIntro){openOrbIntro(); return}
   if(b.id==='orbIntroSend'){sendOrbIntroFeedback(); return}
   if(b.id==='orbIntroOff'){setOrbView('legacy'); return}
@@ -9213,7 +9544,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.qlead){ state.qsel=b.dataset.qlead; return go('qdetail'); }
   if(b.dataset.materials!==undefined){ openMaterials(b.dataset.materials||'all'); return }
   if(b.dataset.rate){ submitRating(b.dataset.rate); return }
-  if(b.dataset.bellTab){ state.bellTab=b.dataset.bellTab; if(state.bellTab==='achievements') loadBellAchievements(); else stopSphere(); render(); return; }
+  if(b.dataset.hubPage){ setHubPage(b.dataset.hubPage); return; }
   if(b.dataset.achView){ state.achView=b.dataset.achView; state.sphereSel=null; render(); return; }
   if(b.dataset.missionShow){ const [mk, sk]=b.dataset.missionShow.split(':'); missionShowMe(mk, sk); return; }
   if(b.dataset.missionOpen){ state.missionFocus=b.dataset.missionOpen; render(); return; }
@@ -14731,12 +15062,59 @@ function vFloor(){
    their unread dot from the fetched state for this view. */
 const NOTIF_TYPE_LABELS={system_update:'System update',new_leads:'New leads',list_deadline:'List deadline',help_desk_call:'Help Desk',concierge_response:'Concierge',payment_term:'Payments & terms',stale_lead:'Going stale',partner_records:'New records',partner_receipt:'Receipt',partner_gate:'Gate',county_signal:'County signal',partner_onboarding:'Onboarding'};
 const NOTIF_TYPE_FILTERS=[['all','All types'],['system_update','System updates'],['new_leads','New leads'],['list_deadline','List deadlines'],['help_desk_call','Help Desk'],['concierge_response','Concierge'],['payment_term','Payments & terms'],['stale_lead','Going stale'],['partner_records','New records'],['partner_receipt','Receipts'],['partner_gate','Gates'],['county_signal','County signals'],['partner_onboarding','Onboarding']];
+/* The hub entry (Profile hub, 2026-12-14): the medallion
+   calls this at Profile (Hayden's one-button ruling,
+   2026-12-14: the medallion is the cluster's only button and
+   carries the badges). openHub('notifs') still serves the
+   center's own callers (openNotifs below, the partner home's
+   notifications entry, the demo bell), landing on the hub's
+   Notifications page. The hub route is the Profile form of
+   the current context (partner tenants keep their partner
+   form). */
+function hubRoute(){ return isPartnerTenant()?'pprofile':'profile'; }
+function openHub(page){
+  const target=page||'profile';
+  if(target==='notifs'){ openNotifs(state.screen); return; }
+  state.hubPage=target;
+  if(target==='achievements') loadBellAchievements();
+  go(hubRoute());
+}
+/* A sub-menu tap: switch the hub's page in place. Entering
+   Achievements starts its record load (as the bell tab did);
+   leaving it stills the Sphere; entering Notifications with
+   nothing loaded yet runs the center's load (which marks the
+   fetched unread as read, as opening the center does). */
+function setHubPage(page){
+  if(state.demoMode) return;
+  state.hubPage=page;
+  if(page==='achievements') loadBellAchievements();
+  else stopSphere();
+  if(page==='notifs'&&state.notifItems===null) loadNotifs(true);
+  render();
+}
+/* The hub's Missions and Achievements pages: the existing tab
+   renderers on the hub's panel, with the bell panel's back
+   rule (back to where the hub was opened from). */
+function hubMissionsPage(){
+  panelClass('panel-profile');
+  panel(missionsTabHtml(), cornersLite(state.notifFrom==='home'?'home':'choose'), true);
+}
+function hubAchievementsPage(){
+  panelClass('panel-profile');
+  panel(achievementsTabHtml(), cornersLite(state.notifFrom==='home'?'home':'choose'), true);
+  loadBellAchievements();
+  if(state.achView!=='list') startSphere();
+}
 async function openNotifs(from){
   loadHwfeedSettings();
   state.notifFrom=from||'choose';
   state.notifTenant='all'; state.notifType='all'; state.notifView='active'; state.confirmReportId=null;
   state.notifItems=null;
-  go('notifs');
+  /* Profile hub (2026-12-14): opening the center lands in the
+     hub on its Notifications page; the retired 'notifs' route
+     redirects here too (see go()). */
+  state.hubPage='notifs';
+  go(hubRoute());
   await loadNotifs(true);
 }
 async function loadNotifs(markRead){
@@ -14748,7 +15126,7 @@ async function loadNotifs(markRead){
     state.notifFetchedUnread=new Set(state.notifItems.filter(n=>n.state==='unread').map(n=>n.id));
     if(markRead){ state.notifUnread=0; } else { state.notifUnread=state.notifItems.filter(n=>n.state==='unread').length; }
     renderBell();
-    if(state.screen==='notifs') render();
+    if(state.screen==='profile'||state.screen==='pprofile') render();
     return;
   }
   try{
@@ -14762,24 +15140,18 @@ async function loadNotifs(markRead){
       state.notifUnread=r.unreadCount||0; renderBell();
     }
   }catch(e){ if(state.notifItems===null) state.notifItems=[]; }
-  if(state.screen==='notifs') render();
+  if(state.screen==='profile'||state.screen==='pprofile') render();
 }
 function vNotifs(){
-  /* MissionHQ tabs (2026-12-14): the bell panel is a three-tab
-     home — Notifications (the content below, unchanged),
-     Missions, Achievements — inside the existing bell surface,
-     so the popup census stays 12. Demo shows Notifications
-     only. */
-  if(!state.demoMode&&state.bellTab==='missions'){
-    panel(missionsTabHtml(), cornersLite(state.notifFrom==='home'?'home':'choose'), true);
-    return;
-  }
-  if(!state.demoMode&&state.bellTab==='achievements'){
-    panel(achievementsTabHtml(), cornersLite(state.notifFrom==='home'?'home':'choose'), true);
-    loadBellAchievements();
-    if(state.achView!=='list') startSphere();
-    return;
-  }
+  /* Profile hub, Notifications page (2026-12-14): the bell
+     screen retired into the hub, and this is its Notifications
+     page now, rendered by either Profile form when the hub is
+     on this page (the router still maps the retired 'notifs'
+     route here, and go() redirects that route into the hub).
+     The content is the center's own, unchanged: the filters,
+     the rows, the actions, and the tenant scope of the HQ the
+     hub was opened from. Missions and Achievements are their
+     own hub pages (hubMissionsPage, hubAchievementsPage). */
   /* Filter dropdowns (cut pass, 2026-12-03): the canonical filter
      standard makes every multi-option filter a select, so the HQ,
      type, and Active/Archived filters are selects now; Archive,
@@ -14808,8 +15180,9 @@ function vNotifs(){
     </div>`;
     }).join('');
   }
+  panelClass('panel-profile');
   panel(`<h1 class="title">Notifications</h1>
-  ${bellTabsHtml()}
+  ${hubMenuHtml()}
   <div class="notiffilters">
     <select class="field notifselect" id="notifTenantSel" aria-label="HQ filter">${tenantOpts}</select>
     <select class="field notifselect" id="notifTypeSel" aria-label="Type filter">${typeOpts}</select>
@@ -15090,6 +15463,7 @@ function enterDemo(){
   state.notifItems=null;
   state.notifUnread=state.demoNotifs.filter(n=>n.state==='unread').length;
   state.notifTenant='all'; state.notifType='all'; state.notifView='active'; state.confirmReportId=null;
+  state.hubPage='profile';
   state.selected=null; state.oppView=null; state.county=null; state.lastSearch='';
   state.feedStatus='all'; state.feedStrength='all'; state.feedType='all'; state.feedArea='all';
   state.feedIndex=0; state.feedExpanded=false; state.feedErr=''; state.feedView='cards';
@@ -15110,6 +15484,7 @@ function exitDemo(){
   state.lists=null; state.listsTenant=null; state.editListId=null; state.editItems=null;
   state.detailList=null; state.detailItems=[];
   state.notifItems=null; state.notifUnread=0; state.notifFetchedUnread=null; state.confirmReportId=null;
+  state.hubPage='profile';
   state.undoActions=null; state.undoOpen=false;
   closeAllPopups();
   go('login');
@@ -15122,7 +15497,13 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
   if(e.target.id==='fxSlider'){ applyEffectsIntensity(Math.max(0,Math.min(100,Number(e.target.value)||0))/100); persistEffectsIntensity(); }
-  if(e.target.id==='themeSel'){ setUiTheme(e.target.value); }
+  /* Profile overhaul switches (2026-12-14): the HWFeed and Orb
+     View switches are checkboxes in the toggle idiom; a change
+     runs the same handlers the buttons ran. (The Connections
+     catalog's HWFeed control stays a button on the click path
+     above, same handler.) */
+  if(e.target.dataset&&e.target.dataset.hwfeedToggle!==undefined){ toggleHwfeedEnabled(); return; }
+  if(e.target.dataset&&e.target.dataset.orbviewToggle!==undefined){ toggleOrbView(); return; }
   if(e.target.id==='notifTenantSel'){state.notifTenant=e.target.value; loadNotifs(false);}
   if(e.target.id==='notifTypeSel'){state.notifType=e.target.value; loadNotifs(false);}
   if(e.target.id==='floorTenantSel'){state.floorTenant=e.target.value; if(e.target.value!=='all') missionEvent('floor-filter'); loadFloor();}
@@ -15163,6 +15544,41 @@ document.addEventListener('change',e=>{
     return;
   }
 });
+/* Profile hue warp driver (Profile overhaul, 2026-12-14):
+   while a Profile panel is on screen, the pointer's position
+   on the panel feeds the warp layer's custom properties (the
+   .panel-profile background). One delegated listener, passive,
+   two style writes per move, no layout reads beyond the
+   panel's own rect. Reduced motion and coarse (touch)
+   pointers never raise the warp; leaving the Profile screens
+   clears the properties (panel and bare call clearPfWarp), so
+   nothing of the effect survives the screen. */
+function pfWarpProp(p, name, val){
+  if(!p||!p.style) return;
+  if(val===null){
+    if(p.style.removeProperty) p.style.removeProperty(name);
+    else if(p.style.setProperty) p.style.setProperty(name, '');
+  }else if(p.style.setProperty){
+    p.style.setProperty(name, val);
+  }
+}
+function clearPfWarp(){
+  const p=$('panel');
+  pfWarpProp(p, '--pfwx', null);
+  pfWarpProp(p, '--pfwy', null);
+  pfWarpProp(p, '--pfwo', null);
+}
+document.addEventListener('pointermove',e=>{
+  const p=$('panel');
+  if(!p||!p.classList.contains('panel-profile')) return;
+  if(REDUCED_MOTION()) return;
+  if(window.matchMedia('(pointer: coarse)').matches) return;
+  const r=p.getBoundingClientRect();
+  if(!r.width||!r.height) return;
+  pfWarpProp(p, '--pfwx', (((e.clientX-r.left)/r.width)*100).toFixed(1)+'%');
+  pfWarpProp(p, '--pfwy', (((e.clientY-r.top)/r.height)*100).toFixed(1)+'%');
+  pfWarpProp(p, '--pfwo', '1');
+},{passive:true});
 document.addEventListener('click',e=>{ if(e.target.id==='overlay'){ if(state.paletteOpen) closePalette(); else closePopup(); } });
 document.addEventListener('keydown',e=>{
   /* Command palette keys (GUI P4): while the palette is open it
