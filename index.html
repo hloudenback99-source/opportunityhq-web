@@ -946,6 +946,17 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
 .floorseg{flex:none; background:rgba(12,22,38,.88)}
 .chiprail{display:flex; gap:6px; flex-wrap:wrap}
 .chiprail .chip{background:rgba(12,22,38,.88); min-height:36px; padding:6px 12px; font-size:14px}
+/* PARTNERORB (2026-12-15): the partner orb homes' additions.
+   The legend swatch (a hue chip beside its words, Standard 13
+   / rule 12: never colour alone), Tyler's level line and his
+   level Back/profile row, all riding the header stack. The
+   band bar inside .homeorb-top centers its rows like the
+   stack it rides in. */
+.legendsw{display:inline-block; width:10px; height:10px; border-radius:50%; vertical-align:-1px}
+.tylerlevel{margin:6px 0 0; font-size:15px; font-weight:650; color:var(--ink)}
+.tylerback{display:flex; gap:14px; justify-content:center; margin-top:2px}
+#partnerBandBar{display:flex; flex-direction:column; gap:6px; align-items:center; margin-top:10px}
+#partnerBandBar .floorbandrow{justify-content:center}
 .orbtab.right{left:auto; right:0; border-radius:12px 0 0 12px; border:1px solid var(--line); border-right:0}
 .orbqueue{
   position:absolute; right:0; top:0; bottom:0; z-index:7; width:min(400px,86%);
@@ -1535,6 +1546,15 @@ const state={
   floorLens:{dimension:'status', lit:[]}, floorQueueOpen:false,
   feedSetIds:null, feedSetLabel:'',
   pfeedSetIds:null, pfeedSetLabel:'', pfeedSetTenant:null,
+  /* PARTNERORB (2026-12-15): the partner orb homes' lens map
+     (per partner slug: dimension + lit band keys + Tyler's
+     phase word), restored from the HWFeed state's
+     filter_prefs.partnerLens and written back on every change
+     (the floorLens pattern, one entry per lane); Tyler's orb
+     drill state (phase + the drilled territory / industry /
+     auction) and his orb data cache (seat leads + auctions
+     from the last home load), both session-only. */
+  partnerLens:{}, tylerOrb:null, tylerOrbData:null,
   orbFailed:false, orbLastTap:null, orbRecords:{}, orbHoverId:null, orbHoverTouch:false, homeFeedOpen:false, orbCardId:null,
   /* GUI P4: the keyboard-walked orb selection (orbKbdId), the
      home field's state snapshot for home-cluster round trips
@@ -1757,6 +1777,10 @@ async function selectTenant(slug){
      taken on; switching HQ clears both scopes. */
   state.feedSetIds=null; state.feedSetLabel='';
   state.pfeedSetIds=null; state.pfeedSetLabel=''; state.pfeedSetTenant=null;
+  /* PARTNERORB: Tyler's orb drill belongs to his HQ alone;
+     entering any HQ starts his field at its top level (his
+     phase restores from his lens). */
+  state.tylerOrb=null; state.tylerOrbData=null;
   state.orbHomeSnap=null; /* a field snapshot belongs to the HQ it was taken on (GUI P4) */
   go('loading');
   try{
@@ -2322,6 +2346,10 @@ async function loadHwfeedSettings(){
        filter_prefs floorLens the state read carries) restores
        the Floor's banding exactly as the user left it. */
     if(feed.state&&feed.state.filterPrefs) adoptFloorLens(feed.state.filterPrefs.floorLens);
+    /* PARTNERORB lens memory: the stored partner lens map
+       restores each partner home's banding (and Tyler's
+       phase) the same way, per lane. */
+    if(feed.state&&feed.state.filterPrefs) adoptPartnerLens(feed.state.filterPrefs.partnerLens);
   }catch(e){ state.hwFeedState=null; }
   try{
     const ach=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/hwfeed/achievements');
@@ -4628,6 +4656,14 @@ function vHome(){
       <button class="quiet" data-nav="choose" data-mission-target="switch-hq">Switch HQ</button>`, null, true);
       return;
     }
+    /* PARTNERORB (2026-12-15): in the orb posture a partner
+       home is an orb home (vPartnerOrbHome, below): the
+       full-window field over the partner's own pipeline, the
+       partner's own menu preserved in the header row, the
+       lane's band bar under it. The legacy posture renders
+       the Start shapes below exactly as before, so Orb View
+       off restores this home byte for byte. */
+    if(state.orbView!=='legacy') return vPartnerOrbHome(s,p,v);
     /* The OppHQ-shaped Start (2026-12-08, migration 036): a
        tenant whose home row's screen is 'ohq' lands on the
        standard OppHQ home menu instead of the console pattern;
@@ -4876,6 +4912,887 @@ function vPartnerOppHome(s,p,v){
     </div>
   ${stateHtml}${waitHtml}${onboardHtml}
   <button class="quiet" data-nav="choose" data-mission-target="switch-hq">Switch HQ</button>`, null, true);
+}
+/* ============================================================
+   PARTNER ORB HOMES (PARTNERORB, 2026-12-15; the Partner Orb
+   Homes note's items 1-12)
+   ============================================================
+   Every PartnerHQ home leads with the full-window orb field,
+   fed by the same pipeline read and the same adapter the
+   Floor Feed uses, so a partner home's counts are the Floor
+   Feed's per-tenant counts by construction. The header row
+   is the partner's own Start stack (partnerStartStack: his
+   menu buttons, order, format, and styling exactly, with any
+   Help Desk map entry already standing down for the
+   concierge Help door, the Standard 5 amendment). Under it
+   rides the lane's Standard 13 band bar: Stage, the lane's
+   own split dimension, and Freshness, with the band label
+   popup the library's bandAt serves. A lit band is the
+   review working set (the Feed overlay names it and lists
+   exactly it); approval stays per-record through the partner
+   Lead Profile's existing audited actions. NO bulk approval
+   exists anywhere in this section.
+
+   The lane switchers (items 8-10, 12) ARE the split
+   dimension's Show rail: the All chip is the collective view
+   (Collective for Austin and Michael, All for Regene), a lit
+   chip is the focused view. In the collective view the field
+   is colour-coordinated by the split family (HWOrb 1.13.0
+   per-dot tints, with the legend in words under the field);
+   in a focused view the dots return to standard status
+   colouring and the verdict line carries that family's own
+   counts. The lens (dimension + lit + Tyler's phase) is
+   remembered per user per lane in filter_prefs.partner_lens.
+   ============================================================ */
+/* The tint palette the partner mounts pass to the library
+   (HWOrb 1.13.0): ParkOS's warm earth green, the Non-Gator
+   PML violet, and Regene's four ICP hues. Keys the shell
+   never assigns render nothing. */
+const PARTNER_ORB_TINTS={parkos:'#7d9b4e', pmls:'#9a86c4', trucker:'#4a90c2', courier:'#2ea8a0', w2:'#8a6fc9', w1099:'#c98f2e'};
+/* Each lane's split dimension (Standard 13): the bands, their
+   order (outermost to innermost), their ring tints, and the
+   fallback band a record with no classifiable evidence takes.
+   Tyler's dimensions are stage/freshness plus his territory
+   dimension, built from his data (below), so he stands apart. */
+const PARTNER_SPLIT_DIMS={
+  austin:{key:'track', label:'Product track', fallback:'reistacked', bands:[
+    {key:'reistacked', label:'REIStacked', tint:'#6fa8bf'},
+    {key:'parkos', label:'ParkOS', tint:'#7d9b4e'},
+  ]},
+  michael:{key:'stream', label:'Stream', fallback:'pmls', bands:[
+    {key:'gators', label:'Gators', tint:'#6fa8bf'},
+    {key:'pmls', label:'Non-Gator PMLs', tint:'#9a86c4'},
+  ]},
+  regene:{key:'icp', label:'ICP', fallback:'trucker', bands:[
+    {key:'trucker', label:'Trucker', tint:'#4a90c2'},
+    {key:'courier', label:'Courier', tint:'#2ea8a0'},
+    {key:'w2', label:'W-2 Employee', tint:'#8a6fc9'},
+    {key:'w1099', label:'1099 Worker', tint:'#c98f2e'},
+  ]},
+};
+/* One classification per lane, the single source the dots'
+   band keys, the chip counts, and the verdict line all read,
+   so they can never disagree. Austin rides evidence.icp when
+   the lane stamps it (anything but the ParkOS stamp is
+   REIStacked: his book today, and ParkOS reads an honest 0
+   until his lane stamps its first). Michael rides the
+   inventory lane his own browser groups by (evidence.lane:
+   gator / pml; anything else reads as a Non-Gator PML for
+   banding, and the verdict counts only true lanes, below).
+   Regene rides evidence.icp from the queue's ICP property
+   (the queue-sync mapping, PARTNERORB); an absent or unknown
+   value reads Trucker, the queue's founding class, which the
+   Dec 12 backfill made true of every record standing today. */
+function partnerSplitKeyFor(slug, it){
+  const ev=(it&&it.evidence)||{};
+  if(slug==='austin') return ev.icp==='parkos'?'parkos':'reistacked';
+  if(slug==='michael') return ev.lane==='gator'?'gators':'pmls';
+  if(slug==='regene'){
+    const v=String(ev.icp||'').trim().toLowerCase();
+    if(v==='courier') return 'courier';
+    if(v==='w-2 employee'||v==='w-2'||v==='w2') return 'w2';
+    if(v==='1099 worker'||v==='1099') return 'w1099';
+    return 'trucker';
+  }
+  return null;
+}
+/* The lane's dimensions in bar order: Stage first (the
+   partner orbState IS the stage group), the split dimension,
+   Freshness last. Tyler: Territory, Stage, Freshness. */
+function partnerDimensionsFor(slug){
+  if(slug==='tyler') return [['territory','Territory'],['status','Stage'],['freshness','Freshness']];
+  const split=PARTNER_SPLIT_DIMS[slug];
+  const dims=[['status','Stage']];
+  if(split) dims.push([split.key, split.label]);
+  dims.push(['freshness','Freshness']);
+  return dims;
+}
+function partnerBandsByDim(slug){
+  const out={status:ORB_BANDS, freshness:FLOOR_BANDS_BY_DIM.freshness};
+  const split=PARTNER_SPLIT_DIMS[slug];
+  if(split) out[split.key]=split.bands;
+  if(slug==='tyler') out.territory=tylerTerritoryBands();
+  return out;
+}
+/* The library dimension config for a partner home mount:
+   every non-status dimension of the lane, with its fallback
+   (the split dimension's own fallback; Freshness falls to
+   stale, the Floor's convention; Territory falls to its
+   first band). A dimension with no bands (a territory list
+   not yet loaded) is not configured at all. */
+function partnerOrbDimensions(){
+  const slug=state.tenant;
+  const bandsByDim=partnerBandsByDim(slug);
+  const dims={};
+  for(const [k] of partnerDimensionsFor(slug)){
+    if(k==='status') continue;
+    const bands=bandsByDim[k];
+    if(!bands||!bands.length) continue;
+    const split=PARTNER_SPLIT_DIMS[slug];
+    dims[k]={bands, fallback:(split&&split.key===k)?split.fallback:(k==='freshness'?'stale':bands[0].key)};
+  }
+  return dims;
+}
+/* Tyler's territory bands derive from his territory list
+   itself (tenant data, loaded before his home renders): one
+   band per territory, in the served order. */
+function tylerTerritoryBands(){
+  return seatTerritories().map(t=>({key:t.sourceId, label:t.name||t.sourceId}));
+}
+/* One record's band key in one dimension on a partner home. */
+function partnerBandKeyFor(rec, dim){
+  if(!rec) return null;
+  if(dim==='freshness') return floorBandKeyFor(rec,'freshness');
+  if(dim==='status') return rec.state;
+  if(dim==='territory') return rec.terrSourceId||null;
+  const split=PARTNER_SPLIT_DIMS[state.tenant];
+  if(split&&dim===split.key){
+    if(rec.kind==='partner') return partnerSplitKeyFor(state.tenant, rec.item);
+    return split.fallback;
+  }
+  return rec.state;
+}
+/* The band keys a partner-home library record carries: the
+   freshness key every record has, the split key on partner
+   records, the territory key on Tyler's records. Status
+   resolves from the record's state inside the library. */
+function partnerBandKeysFor(rec){
+  const keys={freshness:floorBandKeyFor(rec,'freshness')};
+  const slug=rec.tenant||state.tenant;
+  const split=PARTNER_SPLIT_DIMS[slug];
+  if(split&&rec.kind==='partner') keys[split.key]=partnerSplitKeyFor(slug, rec.item);
+  if(slug==='tyler'&&rec.terrSourceId) keys.territory=rec.terrSourceId;
+  return keys;
+}
+/* The record's family tint (HWOrb 1.13.0), assigned only in
+   the collective view: the split dimension active and no band
+   lit. A focused (lit) view returns every dot to standard
+   status colouring. Austin tints only ParkOS (REIStacked IS
+   the standard hues); Michael tints only the Non-Gator PMLs;
+   Regene tints every record by its ICP family, Trucker
+   included, because in his All view hue means ICP. */
+function partnerTintFor(rec){
+  const slug=rec.tenant||state.tenant;
+  const split=PARTNER_SPLIT_DIMS[slug];
+  if(!split||rec.kind!=='partner') return null;
+  const lens=partnerLensOf(slug);
+  if(lens.dimension!==split.key||(lens.lit&&lens.lit.length)) return null;
+  const k=partnerSplitKeyFor(slug, rec.item);
+  if(slug==='austin') return k==='parkos'?'parkos':null;
+  if(slug==='michael') return k==='pmls'?'pmls':null;
+  if(slug==='regene') return k;
+  return null;
+}
+/* Lens memory (the floorLens pattern, per lane): the stored
+   entry is validated against the lane's own vocabularies
+   before it is adopted (a dimension outside the lane's set,
+   or a band key outside that dimension's bands, drops out),
+   so a stale stored lens can never put a partner home into a
+   state its own controls cannot show. Tyler's territory
+   dimension is the one exception: its bands derive from his
+   data, which is not loaded when the stored map is adopted,
+   so its lit keys pass through as strings and the bar and the
+   library each light only the bands that exist. */
+function normalizePartnerLens(slug, v){
+  const split=PARTNER_SPLIT_DIMS[slug];
+  const out={dimension:split?split.key:'status', lit:[]};
+  if(slug==='tyler') out.phase='building';
+  if(!v||typeof v!=='object') return out;
+  const dims=partnerDimensionsFor(slug);
+  if(dims.some(([k])=>k===v.dimension)){
+    out.dimension=v.dimension;
+    if(slug==='tyler'&&v.dimension==='territory'){
+      out.lit=[...new Set((Array.isArray(v.lit)?v.lit:[]).filter(k=>typeof k==='string'&&k))];
+    }else{
+      const keys=new Set((partnerBandsByDim(slug)[v.dimension]||[]).map(b=>b.key));
+      out.lit=[...new Set((Array.isArray(v.lit)?v.lit:[]).filter(k=>keys.has(k)))];
+    }
+  }
+  if(slug==='tyler'&&['building','auctioning','operating'].includes(v.phase)) out.phase=v.phase;
+  return out;
+}
+function partnerLensOf(slug){
+  return normalizePartnerLens(slug, (state.partnerLens||{})[slug]);
+}
+function adoptPartnerLens(v){
+  if(v&&typeof v==='object'&&!Array.isArray(v)) state.partnerLens=v;
+}
+/* Persist this lane's lens through the HWFeed state write,
+   alongside the feed prefs the write already carries (mine
+   and lanes ride through untouched; the floor lens is not
+   named, so the repo carries it forward, and the repo merges
+   this entry per slug, so another lane's lens stands). Demo
+   never writes (Standard 7). */
+async function persistPartnerLens(){
+  if(state.demoMode||!state.user||!state.tenant) return;
+  const slug=state.tenant;
+  const lens=partnerLensOf(slug);
+  const entry={dimension:lens.dimension, lit:[...(lens.lit||[])]};
+  if(slug==='tyler') entry.phase=lens.phase||'building';
+  const prefs=(state.hwFeedState&&state.hwFeedState.filterPrefs)||{};
+  try{
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/hwfeed/state',{method:'POST', body:JSON.stringify({filter_prefs:{
+      mine:prefs.mine===true, lanes:Array.isArray(prefs.lanes)?prefs.lanes:[],
+      partner_lens:{[slug]:entry},
+    }})});
+    if(r&&r.state) state.hwFeedState=r.state;
+  }catch(e){ /* the lens keeps for the session */ }
+}
+function setPartnerLens(slug, lens){
+  state.partnerLens={...(state.partnerLens||{}), [slug]:lens};
+}
+/* Apply the lens to the live orb and the controls: the
+   library re-bands and re-lights, the bar, the feed rows,
+   the verdict, and the legend refresh in place, and the
+   payload re-feeds so a tint the lens change turns on or off
+   lands with it. The orb selection is never touched. */
+function applyPartnerLens(){
+  const lens=partnerLensOf(state.tenant);
+  if(orbInst){
+    if(orbInst.setBandDimension) orbInst.setBandDimension(lens.dimension);
+    if(orbInst.setSpotlight) orbInst.setSpotlight(lens.lit&&lens.lit.length?lens.lit:null);
+  }
+  refreshPartnerBandBar();
+  retintPartnerPayload();
+}
+function retintPartnerPayload(){
+  if(!orbPayload||!Array.isArray(orbPayload.records)||!orbInst) return;
+  for(const lr of orbPayload.records){
+    const rec=(state.orbRecords||{})[lr.id];
+    if(!rec) continue;
+    lr.bands=partnerBandKeysFor(rec);
+    const t=partnerTintFor(rec);
+    if(t) lr.tint=t; else delete lr.tint;
+  }
+  orbInst.setData(orbPayload);
+}
+function setPartnerDimension(dim){
+  const slug=state.tenant;
+  const lens=partnerLensOf(slug);
+  if(dim===lens.dimension||!partnerDimensionsFor(slug).some(([k])=>k===dim)) return;
+  /* Lit keys are per-dimension: a dimension switch starts
+     unlit, the standard field under the new meaning. */
+  setPartnerLens(slug, {...lens, dimension:dim, lit:[]});
+  applyPartnerLens();
+  persistPartnerLens();
+}
+function togglePartnerBand(key){
+  const slug=state.tenant;
+  const lens=partnerLensOf(slug);
+  const lit=new Set(lens.lit||[]);
+  if(lit.has(key)) lit.delete(key); else lit.add(key);
+  setPartnerLens(slug, {...lens, lit:[...lit]});
+  applyPartnerLens();
+  persistPartnerLens();
+}
+function clearPartnerBands(){
+  const slug=state.tenant;
+  const lens=partnerLensOf(slug);
+  if(!lens.lit||!lens.lit.length) return;
+  setPartnerLens(slug, {...lens, lit:[]});
+  applyPartnerLens();
+  persistPartnerLens();
+}
+/* Live counts per band of one dimension over THIS home's
+   records (the home load scopes state.orbRecords to the
+   tenant on screen; the tenant filter keeps a stale prior
+   load from ever counting into this home's chips). */
+function partnerBandCounts(dim){
+  const bands=partnerBandsByDim(state.tenant)[dim]||[];
+  const counts={};
+  for(const b of bands) counts[b.key]=0;
+  for(const rec of Object.values(state.orbRecords||{})){
+    if(rec.tenant!==state.tenant) continue;
+    const k=partnerBandKeyFor(rec, dim);
+    if(k!=null&&k in counts) counts[k]++;
+  }
+  return bands.map(b=>({key:b.key, label:b.label, count:counts[b.key]}));
+}
+/* The working set: with bands lit, exactly the records in the
+   lit bands of the active dimension; with nothing lit, the
+   lane's whole field. */
+function partnerSetSpec(){
+  const slug=state.tenant;
+  const lens=partnerLensOf(slug);
+  const all=Object.values(state.orbRecords||{}).filter(r=>r.tenant===slug);
+  const lit=lens.lit||[];
+  if(lit.length){
+    const keys=new Set(lit);
+    const recs=all.filter(r=>keys.has(partnerBandKeyFor(r, lens.dimension)));
+    const label=(partnerBandsByDim(slug)[lens.dimension]||[]).filter(b=>keys.has(b.key)).map(b=>b.label).join(' + ');
+    return {dim:lens.dimension, lit:true, recs, label};
+  }
+  return {dim:lens.dimension, lit:false, recs:all, label:''};
+}
+/* The band bar: the "Band by" segmented control and the
+   "Show" chip rail, the floor bar's idiom exactly. The All
+   chip is the lane switcher's collective position
+   (Collective for Austin and Michael, All for Regene and
+   Tyler), so the switcher and the lens are one control. */
+function partnerBandBarHtml(){
+  const slug=state.tenant;
+  const lens=partnerLensOf(slug);
+  const lit=new Set(lens.lit||[]);
+  const seg=partnerDimensionsFor(slug).map(([k,l])=>`<button class="pfseg-btn${lens.dimension===k?' on':''}" data-pband-dim="${esc(k)}" aria-pressed="${lens.dimension===k}">${esc(l)}</button>`).join('');
+  const chips=partnerBandCounts(lens.dimension).map(c=>`<button class="chip${lit.has(c.key)?' on':''}" data-pband-band="${esc(c.key)}" aria-pressed="${lit.has(c.key)}">${esc(c.label)} · ${c.count}</button>`).join('');
+  const allLabel=(slug==='austin'||slug==='michael')?'Collective':'All';
+  return `<div class="floorbandrow"><span class="floorbandlab">Band by</span><div class="pfseg floorseg">${seg}</div></div>
+  <div class="floorbandrow"><span class="floorbandlab">Show</span><div class="chiprail"><button class="chip${lit.size===0?' on':''}" data-pband-all aria-pressed="${lit.size===0}">${allLabel}</button>${chips}</div></div>`;
+}
+/* The split counts behind the verdict line. Michael's words
+   count only true lanes (an item whose evidence names no
+   lane is counted in the total and named as other, never
+   silently folded into the PML count). */
+function partnerSplitCounts(slug, recs){
+  const split=PARTNER_SPLIT_DIMS[slug];
+  const counts={};
+  for(const b of split.bands) counts[b.key]=0;
+  let other=0;
+  for(const r of recs){
+    if(r.kind!=='partner') continue;
+    if(slug==='michael'){
+      const lane=(r.item&&r.item.evidence||{}).lane;
+      if(lane==='gator') counts.gators++;
+      else if(lane==='pml') counts.pmls++;
+      else other++;
+    }else{
+      const k=partnerSplitKeyFor(slug, r.item);
+      if(k in counts) counts[k]++;
+    }
+  }
+  return {counts, other};
+}
+/* The verdict line: one composed sentence in words (never
+   colour alone, RES-0001 rule 12). Collective: the lane
+   total and the family counts. Focused (one band of the
+   split dimension lit): that family's own stage counts.
+   Tyler's phases carry their own verdicts (below). */
+function partnerVerdictLine(){
+  const slug=state.tenant;
+  if(slug==='tyler') return tylerVerdictLine();
+  const recs=Object.values(state.orbRecords||{}).filter(r=>r.tenant===slug);
+  const split=PARTNER_SPLIT_DIMS[slug];
+  if(!split) return recs.length+' in the lane';
+  const lens=partnerLensOf(slug);
+  const lit=lens.lit||[];
+  if(lens.dimension===split.key&&lit.length===1){
+    const fam=split.bands.find(b=>b.key===lit[0]);
+    const mine=recs.filter(r=>r.kind==='partner'&&partnerSplitKeyFor(slug, r.item)===lit[0]);
+    const byGroup={working:0, approved:0, archived:0};
+    for(const r of mine) byGroup[invGroupOf(r.item)]++;
+    return `${fam?fam.label:lit[0]} · ${mine.length} in the lane · ${byGroup.working} working · ${byGroup.approved} approved · ${byGroup.archived} archived`;
+  }
+  const {counts, other}=partnerSplitCounts(slug, recs);
+  const parts=split.bands.map(b=>`${counts[b.key]} ${b.label}`);
+  if(other) parts.push(`${other} other`);
+  return `${recs.length} in the lane · ${parts.join(' · ')}`;
+}
+/* The collective legend, in words beside the hues (rule 12):
+   rendered only while the collective tint is actually on the
+   field (the split dimension active, nothing lit). */
+function partnerLegendHtml(){
+  const slug=state.tenant;
+  const split=PARTNER_SPLIT_DIMS[slug];
+  if(!split) return '';
+  const lens=partnerLensOf(slug);
+  if(lens.dimension!==split.key||(lens.lit&&lens.lit.length)) return '';
+  if(slug==='austin') return `<p class="muted" style="margin:4px 0 0">REIStacked in the standard colours · <span class="legendsw" style="background:#7d9b4e"></span> ParkOS in warm earth green</p>`;
+  if(slug==='michael') return `<p class="muted" style="margin:4px 0 0">Gators in the standard colours · <span class="legendsw" style="background:#9a86c4"></span> Non-Gator PMLs in violet</p>`;
+  return `<p class="muted" style="margin:4px 0 0">${split.bands.map(b=>`<span class="legendsw" style="background:${b.tint}"></span> ${esc(b.label)}`).join(' · ')}</p>`;
+}
+/* The Feed overlay's rows: the working set when bands are
+   lit (named in the header line), else the lane's records,
+   working group first. A row routes like its dot: partner
+   records open the partner Lead Profile; Tyler's structural
+   records drill or open their profiles. Below the rows, the
+   console sections (waiting, onboarding) ride the overlay,
+   so nothing the legacy home carried is unreachable here. */
+function partnerFeedRowsHtml(){
+  const spec=partnerSetSpec();
+  const recs=[...spec.recs];
+  const rank=r=>r.kind==='partner'?(invGroupOf(r.item)==='working'?0:invGroupOf(r.item)==='approved'?1:2):3;
+  recs.sort((a,b)=>(rank(a)-rank(b))||String(a.title||'').localeCompare(String(b.title||'')));
+  const head=spec.lit?`<p class="fqset">Working set: ${esc(spec.label)} · ${recs.length} record${recs.length===1?'':'s'}</p>`:'';
+  if(!recs.length){
+    const empty=(state.tenant==='tyler'&&tylerLevel()==='seats')?'No seat leads here yet.':'Nothing here right now.';
+    return head+`<div class="empty">${empty}</div>`;
+  }
+  return head+`<div class="rows">${recs.map(r=>`<button class="row leadbtn" data-porb-row="${esc(r.id)}"><span class="lt">${esc(r.title||'')}</span><span class="lm">${esc(r.area||'')} · ${esc(r.statusText||r.status||'')}</span></button>`).join('')}</div>`;
+}
+/* The console sections for the orb home's Feed overlay: the
+   waiting summaries and the onboarding card, built exactly as
+   vPartnerOppHome builds them (the same surface data, the
+   same collapse idiom), so the orb home loses nothing the
+   Start home carries below its stack. */
+function partnerConsoleSectionsHtml(s){
+  const w=s.waiting||{onYou:[],onHaydenWorks:[]};
+  const waitRow=(it,withOwner)=>{
+    const sub=[it.blocker?('Blocked: '+it.blocker):'', withOwner?'With HaydenWorks':''].filter(Boolean).join(' · ');
+    const inner=`<span class="lt">${esc(it.label)}</span>${sub?`<span class="lm">${esc(sub)}</span>`:''}`;
+    return it.target?`<button class="row leadbtn" data-pnav="${esc(it.target)}">${inner}</button>`:`<div class="row leadbtn">${inner}</div>`;
+  };
+  const waitHtml=(w.onYou.length||w.onHaydenWorks.length)?`
+    ${w.onYou.length?`<h2 class="sect"><button type="button" class="secttoggle" data-collapse aria-expanded="false" aria-controls="waitYouBody">Waiting on you (${w.onYou.length})<span class="chev" aria-hidden="true">▾</span></button></h2><div class="rows collbody" id="waitYouBody" hidden>${w.onYou.map(it=>waitRow(it,false)).join('')}</div>`:''}
+    ${w.onHaydenWorks.length?`<h2 class="sect"><button type="button" class="secttoggle" data-collapse aria-expanded="false" aria-controls="waitHwBody">Waiting on HaydenWorks (${w.onHaydenWorks.length})<span class="chev" aria-hidden="true">▾</span></button></h2><div class="rows collbody" id="waitHwBody" hidden>${w.onHaydenWorks.map(it=>waitRow(it,true)).join('')}</div>`:''}`:'';
+  const ob=s.onboarding||{steps:[],done:0,total:0};
+  const stepWord={done:'Done',current:'Current',blocked:'Blocked',not_started:'Not started'};
+  const stepRows=(ob.steps||[]).map(st=>{
+    const sub=st.state==='blocked'&&st.blocker?('Blocked: '+st.blocker+(st.blockerOwner==='haydenworks'?' (HaydenWorks)':st.blockerOwner==='partner'?' (you)':'')):st.state==='done'&&st.completedAt?('Done '+pDateText(st.completedAt)):'';
+    return `<div class="row"><span>${esc(st.label)}${sub?`<br><span style="color:var(--muted);font-size:15px">${esc(sub)}</span>`:''}</span><b>${esc(stepWord[st.state]||'')}</b></div>`;
+  }).join('');
+  const training=(ob.steps||[]).find(st=>st.key==='training');
+  const pilotHtml=!(training&&training.state==='done')?`<p class="consoleintro" style="margin:14px 0 0">30-day pilot: not started. The counter starts when your engine is confirmed operational end to end for your use.</p>`:'';
+  const onboardHtml=ob.total?`<h2 class="sect"><button type="button" class="secttoggle" data-collapse aria-expanded="false" aria-controls="onboardBody">Onboarding<span class="sectsum">${ob.done} of ${ob.total} steps done</span><span class="chev" aria-hidden="true">▾</span></button></h2><div class="collbody" id="onboardBody" hidden><div class="rows">${stepRows}</div></div>${pilotHtml}`:'';
+  return waitHtml+onboardHtml;
+}
+/* Refresh the partner home's chrome in place after a lens
+   change or a data load: DOM-only, like the floor bar's
+   refresh, so the field never restarts under the user's hand. */
+function refreshPartnerBandBar(){
+  const bar=$('partnerBandBar');
+  if(bar) bar.innerHTML=partnerBandBarHtml();
+  const body=$('partnerFeedBody');
+  if(body) body.innerHTML=partnerFeedRowsHtml();
+  refreshPartnerChrome();
+}
+function refreshPartnerChrome(){
+  const vEl=$('partnerVerdict');
+  if(vEl) vEl.textContent=partnerVerdictLine();
+  const lg=$('partnerLegend');
+  if(lg) lg.innerHTML=partnerLegendHtml();
+  const tb=$('partnerTylerBar');
+  if(tb) tb.innerHTML=tylerBarHtml();
+}
+/* The partner orb home: the field, the partner's own header
+   (his name, his lane line, his surface state line, the
+   verdict, his Start stack preserved exactly, the band bar),
+   the Feed overlay with his lane's rows and console sections,
+   and the caption with the freshness line, the thinning note,
+   and the collective legend. */
+function vPartnerOrbHome(s,p,v){
+  panelClass('panel-dash');
+  panel(partnerOrbHtml(s,p,v), null, true);
+  mountOrb();
+  ensureOrbTimer();
+  loadOrbData();
+}
+function partnerOrbHtml(s,p,v){
+  const hdr=s.header||{};
+  const name=hdr.name||p.name||v.name;
+  const laneLine=[hdr.lane, hdr.partnerId?('Partner ID '+hdr.partnerId):''].filter(Boolean).join(' · ');
+  const stateHtml=s.stateLine?`<div class="pstateline">${esc(s.stateLine.text)}${s.stateLine.source?`<span class="psrc">${esc(s.stateLine.source)}</span>`:''}</div>`:'';
+  const open=!!state.homeFeedOpen;
+  const stage=state.orbFailed
+    ?`<p class="err">The orb module could not load. The Feed tab still has your lane.</p>`
+    :`<canvas id="orbCanvas" class="orbcanvas" aria-label="Your lane orb"></canvas>`;
+  return `<div class="orbdash homeorb">
+    <div id="orbStage" data-mission-target="orb">${stage}<div class="orbpulseframe" aria-hidden="true"></div></div>
+    <div id="orbHoverRoot"></div>
+    <div id="orbCardRoot"></div>
+    ${orbIntroWidgetHtml()}
+    <button class="orbtab" id="homeFeedTab" aria-expanded="${open?'true':'false'}" aria-controls="homeFeedPanel"><span class="feeddot${feedLive()?' live':''}" data-feeddot="1" aria-hidden="true"></span>Feed</button>
+    <div class="orbstream${open?' open':''}" id="homeFeedPanel" aria-hidden="${open?'false':'true'}">
+      <div class="orbstream-head">
+        <span class="strong">Your lane</span>
+        <button class="quiet orbstream-x" id="homeFeedClose" aria-label="Close feed">✕</button>
+      </div>
+      <div class="orbstream-body"><div id="partnerFeedBody">${partnerFeedRowsHtml()}</div>${partnerConsoleSectionsHtml(s)}</div>
+    </div>
+    <div class="orbdash-cap">
+      ${freshnessHtml(v.sync)}
+      <p class="muted" id="orbThinNote" style="margin:0"></p>
+      <div id="partnerLegend">${partnerLegendHtml()}</div>
+    </div>
+  </div>
+  <div class="homeorb-top">
+    <h1 class="homeorb-title">${esc(name)}</h1>
+    ${laneLine?`<p class="consoleintro">${esc(laneLine)}</p>`:''}
+    ${stateHtml}
+    <p class="homeorb-verdict" id="partnerVerdict">${esc(partnerVerdictLine())}</p>
+    <div id="partnerTylerBar">${tylerBarHtml()}</div>
+    <div class="homeorb-actions">
+      ${partnerStartStack(s)}
+    </div>
+    <div id="partnerBandBar">${partnerBandBarHtml()}</div>
+    <button class="quiet" data-nav="choose" data-mission-target="switch-hq">Switch HQ</button>
+  </div>`;
+}
+/* ============================================================
+   TYLER (TerritoryHQ PartnerHQ): the phase field
+   ============================================================
+   One field, three phases, switched in place from the header
+   (the main object never leaves, RES-0001 rule 2). Building
+   drills territories -> industries -> seat leads; Auctioning
+   drills auctions -> participants; Operating shows the live
+   TerritoryHQs. The drill state is session state
+   (state.tylerOrb); the phase word rides his partner lens,
+   so it restores with his banding. Auction dots and their
+   participants come from GET /api/partner/auctions (the
+   member-gated read with ids, endsAt, and bids), never from
+   the territories payload's embedded auction shape. The seat
+   leads level is honestly empty until the seat-lead writer
+   exists: the field shows no dots and the words say so.
+   ============================================================ */
+const TYLER_PHASES=[['building','Building'],['auctioning','Auctioning'],['operating','Operating']];
+/* The seven canonical territory stages onto the six canonical
+   bands, outermost to innermost (the data audit's mapping):
+   the two hottest stages share the booked band. A territory
+   carrying the auction exception (stage null) bands archived,
+   its coldest honest reading, and its status line names the
+   exception. */
+const TERRITORY_STAGE_BAND={Scanned:'archived', Ranked:'staged', Locked:'approved', 'Candidates Built':'contacted', 'Demo Building':'replied', 'Demo Live':'booked', 'Bids Open':'booked'};
+function tylerOrbState(){
+  if(!state.tylerOrb) state.tylerOrb={phase:partnerLensOf('tyler').phase||'building', terrId:null, industry:null, auctionId:null};
+  return state.tylerOrb;
+}
+function tylerLevel(){
+  const t=tylerOrbState();
+  if(t.phase==='building') return t.industry?'seats':(t.terrId?'industries':'territories');
+  if(t.phase==='auctioning') return t.auctionId?'participants':'auctions';
+  return 'operating';
+}
+function tylerAgeHours(ts){
+  if(!ts) return null;
+  const t=new Date(ts).getTime();
+  return isFinite(t)?Math.max(0,(Date.now()-t)/3600000):null;
+}
+function tylerAuctionEnded(a){
+  if(!a) return false;
+  if(a.auctionState==='ended') return true;
+  if(a.endsAt&&new Date(a.endsAt).getTime()<=Date.now()) return true;
+  return false;
+}
+function tylerAuctionActive(a){
+  if(!a||tylerAuctionEnded(a)) return false;
+  return a.auctionState==='active'||a.status==='active';
+}
+function tylerAuctionIndustry(a){
+  return (a&&a.industry)||((a&&a.market)||[])[0]||'';
+}
+function tylerTerritoryName(sourceId){
+  const terr=seatTerritories().find(x=>x.sourceId===sourceId);
+  return terr?(terr.name||''):'';
+}
+/* Industries for one territory, ranked by seat-lead volume on
+   COMBINED tri-county demand (a seat lead matches the
+   territory by its source id or its county, the standing
+   seatLeadFor contract, summed across the territory's whole
+   footprint). The top five become dots; the rest fold into
+   the caption count, never a sixth dot. With no seat leads
+   the order is the territory's own markets order. */
+function tylerRankedIndustries(terr, seatItems){
+  const names=seatIndustries(terr, seatItems);
+  const counted=names.map((name, i)=>({name, count:(seatItems||[]).filter(it=>seatLeadFor(it, terr, name)).length, order:i}));
+  counted.sort((a,b)=>(b.count-a.count)||(a.order-b.order));
+  return {dots:counted.slice(0,5), folded:Math.max(0, counted.length-5), total:counted.length};
+}
+/* A territory-industry pair's lifecycle stage, in the words
+   its profile names: an ended auction for the pair means the
+   TerritoryHQ is Operating; a live auction or a Bids Open
+   stage means Auctioning; a demo stage means Demoing; else
+   the pair is still Building. */
+function tylerPairLifecycle(terr, industry, auctions, seatItems){
+  const pair=(auctions||[]).filter(a=>a.territorySourceId===terr.sourceId&&tylerAuctionIndustry(a)===industry);
+  if(pair.some(a=>tylerAuctionEnded(a))) return 'Operating';
+  if(pair.some(a=>tylerAuctionActive(a))) return 'Auctioning';
+  if(terr.stage==='Bids Open') return 'Auctioning';
+  if(terr.stage==='Demo Building'||terr.stage==='Demo Live') return 'Demoing';
+  return 'Building';
+}
+function tylerTerritoryLifecycleWords(terr){
+  const d=state.tylerOrbData||{seatItems:[], auctions:[]};
+  const stages=new Set(seatIndustries(terr, d.seatItems).map(ind=>tylerPairLifecycle(terr, ind, d.auctions, d.seatItems)));
+  if(stages.has('Operating')) return 'Operating';
+  if(stages.has('Auctioning')) return 'Auctioning';
+  if(stages.has('Demoing')) return 'Demoing';
+  return 'Building';
+}
+/* Build the current level's records (the home load's Tyler
+   branch calls this with the pipeline items and the auctions
+   read). Every record carries its territory key for the
+   Territory dimension and a minimal partner stamp so the
+   freshness machinery reads it like any other record. */
+function buildTylerOrbRecords(items, auctions){
+  const t=tylerOrbState();
+  const terrs=seatTerritories();
+  const seatItems=(items||[]).filter(it=>it.sourceKind==='sales_candidate');
+  const dots=[]; const records={};
+  const push=(rec)=>{
+    dots.push({id:rec.id, state:rec.state});
+    rec.orbBands=partnerBandKeysFor(rec);
+    records[rec.id]=rec;
+  };
+  const level=tylerLevel();
+  if(t.phase==='building'&&level==='territories'){
+    for(const terr of terrs){
+      const band=terr.stage?(TERRITORY_STAGE_BAND[terr.stage]||'archived'):'archived';
+      push({id:'terr:'+terr.sourceId, tenant:'tyler', kind:'tyler-territory', title:terr.name||'Territory', state:band, status:terr.stage||'', statusText:terr.exception?'Auction exception':(terr.stage||''), area:[terr.county, terr.state].filter(Boolean).join(', '), type:'territory', amount:terr.seatValueCurrent!=null?terr.seatValueCurrent:null, intent:'', terr, terrSourceId:terr.sourceId, terrName:terr.name||'', partner:{age:null, updatedAt:terr.updatedAt||null}, events:[]});
+    }
+  }else if(t.phase==='building'&&level==='industries'){
+    const terr=terrs.find(x=>x.sourceId===t.terrId);
+    if(terr){
+      for(const ind of tylerRankedIndustries(terr, seatItems).dots){
+        push({id:'ind:'+terr.sourceId+':'+ind.name, tenant:'tyler', kind:'tyler-industry', title:ind.name, state:'staged', status:'', statusText:ind.count+' seat lead'+(ind.count===1?'':'s'), area:terr.name||'', type:'industry', amount:null, intent:'', terr, industry:ind.name, terrSourceId:terr.sourceId, terrName:terr.name||'', partner:{age:null, updatedAt:null}, events:[]});
+      }
+    }
+  }else if(t.phase==='building'&&level==='seats'){
+    const terr=terrs.find(x=>x.sourceId===t.terrId);
+    if(terr){
+      for(const it of seatItems){
+        if(!seatLeadFor(it, terr, t.industry)||records[it.id]) continue;
+        const ad=partnerItemAdapter(it); ad.tenant='tyler';
+        push({id:it.id, tenant:'tyler', kind:'partner', sourceKind:ad.sourceKind||'', title:ad.title||'', state:ad.orbState, status:ad.status||'', statusText:ad.statusText||'', area:ad.area||'', type:ad.type||'', amount:null, intent:ad.intent||'', item:it, partner:ad, terrSourceId:terr.sourceId, terrName:terr.name||'', events:[]});
+      }
+    }
+  }else if(t.phase==='auctioning'&&level==='auctions'){
+    for(const a of (auctions||[])){
+      const st=tylerAuctionActive(a)?'approved':'archived';
+      push({id:'auct:'+a.id, tenant:'tyler', kind:'tyler-auction', title:a.name||'Auction', state:st, status:a.auctionState||a.status||'', statusText:`Current bid ${a.currentBid!=null?moneyText(a.currentBid):'$0'} · ${a.bidCount||0} bid${a.bidCount===1?'':'s'}`, area:tylerTerritoryName(a.territorySourceId), type:'auction', amount:a.currentBid!=null?a.currentBid:null, intent:'', auction:a, terrSourceId:a.territorySourceId||null, terrName:tylerTerritoryName(a.territorySourceId), partner:{age:tylerAgeHours(a.recentBidDate), updatedAt:a.recentBidDate||null}, events:[]});
+    }
+  }else if(t.phase==='auctioning'&&level==='participants'){
+    const a=(auctions||[]).find(x=>String(x.id)===String(t.auctionId));
+    if(a){
+      const bids=a.bids||[];
+      const top=Math.max(...bids.map(b=>b.amount||0), 0);
+      bids.forEach((b, i)=>{
+        const opening=b.bidderName==='Opening bid on record';
+        const st=opening?'staged':((b.amount||0)>=top&&top>0?'booked':'approved');
+        push({id:'part:'+a.id+':'+i, tenant:'tyler', kind:'tyler-participant', title:b.bidderName||'Bidder', state:st, status:'', statusText:`${b.amount!=null?moneyText(b.amount):''}${opening?' · Opening bid on record':''}`, area:a.name||'', type:'bid', amount:b.amount!=null?b.amount:null, intent:'', bid:b, opening, auctionId:a.id, auctionName:a.name||'', terrSourceId:a.territorySourceId||null, terrName:tylerTerritoryName(a.territorySourceId), partner:{age:tylerAgeHours(b.createdAt), updatedAt:b.createdAt||null}, events:[]});
+      });
+    }
+  }else if(t.phase==='operating'){
+    for(const terr of terrs){
+      for(const ind of seatIndustries(terr, seatItems)){
+        if(tylerPairLifecycle(terr, ind, auctions, seatItems)!=='Operating') continue;
+        push({id:'hq:'+terr.sourceId+':'+ind, tenant:'tyler', kind:'tyler-hq', title:ind+' · '+(terr.name||'Territory'), state:'booked', status:'Operating', statusText:'Operating', area:[terr.county, terr.state].filter(Boolean).join(', '), type:'territoryhq', amount:null, intent:'', terr, industry:ind, terrSourceId:terr.sourceId, terrName:terr.name||'', partner:{age:null, updatedAt:terr.updatedAt||null}, events:[]});
+      }
+    }
+  }
+  return {dots, records};
+}
+/* Tyler's phase verdicts, real counts at read time. */
+function tylerVerdictLine(){
+  const t=tylerOrbState();
+  const d=state.tylerOrbData||{seatItems:[], auctions:[]};
+  const terrs=seatTerritories();
+  const level=tylerLevel();
+  if(t.phase==='building'){
+    if(level==='seats'){
+      const n=Object.values(state.orbRecords||{}).filter(r=>r.kind==='partner').length;
+      return n?`${t.industry||'Seat'} leads: ${n} placed`:'0 seat leads placed';
+    }
+    if(level==='industries'){
+      const terr=terrs.find(x=>x.sourceId===t.terrId);
+      if(!terr) return 'Territory not found';
+      const ranked=tylerRankedIndustries(terr, d.seatItems);
+      return `${terr.name||'Territory'}: ${ranked.total} industries · top ${ranked.dots.length} shown${ranked.folded?` · ${ranked.folded} more beyond the five`:''}`;
+    }
+    return `${terrs.length} territories in build · ${d.seatItems.length} seat leads placed`;
+  }
+  if(t.phase==='auctioning'){
+    if(level==='participants'){
+      const a=d.auctions.find(x=>String(x.id)===String(t.auctionId));
+      if(!a) return 'Auction not found';
+      const n=(a.bids||[]).length;
+      return `${a.name||'Auction'}: ${n} bid${n===1?'':'s'} · current bid ${a.currentBid!=null?moneyText(a.currentBid):'$0'}`;
+    }
+    const open=d.auctions.filter(a=>tylerAuctionActive(a)).length;
+    const top=d.auctions.reduce((m,a)=>Math.max(m, a.currentBid||0), 0);
+    return `${d.auctions.length} auction${d.auctions.length===1?'':'s'} · ${open} open${top?` · top bid ${moneyText(top)}`:''}`;
+  }
+  const n=Object.values(state.orbRecords||{}).filter(r=>r.kind==='tyler-hq').length;
+  return `${n} TerritoryHQ${n===1?'':'s'} live`;
+}
+function tylerLevelLine(){
+  const t=tylerOrbState();
+  const phase=(TYLER_PHASES.find(([k])=>k===t.phase)||[])[1]||'Building';
+  const level=tylerLevel();
+  if(t.phase==='building'){
+    if(level==='territories') return phase+' · Territories';
+    const terr=seatTerritories().find(x=>x.sourceId===t.terrId);
+    if(level==='industries') return `${phase} · ${terr?terr.name:'Territory'} · Industries`;
+    return `${phase} · ${terr?terr.name:'Territory'} · ${t.industry||''} · Seat leads`;
+  }
+  if(t.phase==='auctioning'){
+    if(level==='auctions') return phase+' · Auctions';
+    const a=((state.tylerOrbData||{}).auctions||[]).find(x=>String(x.id)===String(t.auctionId));
+    return `${phase} · ${a?(a.name||'Auction'):'Auction'} · Participants`;
+  }
+  return phase+' · TerritoryHQs';
+}
+/* Tyler's header block: the phase switcher, the level line,
+   and the level's Back and profile buttons. Refreshed in
+   place by refreshPartnerChrome; empty for every other lane. */
+function tylerBarHtml(){
+  if(state.tenant!=='tyler') return '';
+  const t=tylerOrbState();
+  const seg=TYLER_PHASES.map(([k,l])=>`<button class="pfseg-btn${t.phase===k?' on':''}" data-tyler-phase="${k}" aria-pressed="${t.phase===k}">${l}</button>`).join('');
+  const level=tylerLevel();
+  let back='';
+  if(level==='industries') back=`<button class="quiet" data-tyler-back="territories">← Territories</button> <button class="quiet" data-tyler-profile="${esc(t.terrId||'')}">Territory profile</button>`;
+  else if(level==='seats') back=`<button class="quiet" data-tyler-back="industries">← Industries</button> <button class="quiet" data-tyler-profile="${esc(t.terrId||'')}">Territory profile</button>`;
+  else if(level==='participants') back=`<button class="quiet" data-tyler-back="auctions">← Auctions</button> <button class="quiet" data-tyler-auction-profile="${esc(t.auctionId||'')}">Auction profile</button>`;
+  return `<div class="floorbandrow"><span class="floorbandlab">Phase</span><div class="pfseg floorseg">${seg}</div></div>
+  <p class="tylerlevel">${esc(tylerLevelLine())}</p>${back?`<div class="tylerback">${back}</div>`:''}`;
+}
+/* Phase switching re-populates the same field in place (the
+   load rebuilds the level's records; the canvas and the panel
+   never move). The drilled territory stands across phases:
+   entering Auctioning with a territory selected selects that
+   territory's auction when one exists, and Operating focuses
+   through the same selection. The phase word persists in his
+   lens. */
+function setTylerPhase(phase){
+  const t=tylerOrbState();
+  if(t.phase===phase||!TYLER_PHASES.some(([k])=>k===phase)) return;
+  t.phase=phase;
+  if(phase==='auctioning'){
+    const a=((state.tylerOrbData||{}).auctions||[]).find(x=>x.territorySourceId===t.terrId);
+    t.auctionId=a?a.id:null;
+  }else{
+    t.auctionId=null;
+  }
+  clearOrbSelection();
+  const lens=partnerLensOf('tyler');
+  setPartnerLens('tyler', {...lens, phase});
+  persistPartnerLens();
+  refreshPartnerChrome();
+  loadOrbData();
+}
+function tylerGoBack(to){
+  const t=tylerOrbState();
+  if(to==='territories'){ t.terrId=null; t.industry=null; }
+  else if(to==='industries'){ t.industry=null; }
+  else if(to==='auctions'){ t.auctionId=null; }
+  else return;
+  clearOrbSelection();
+  loadOrbData();
+}
+function drillTylerTerritory(id){
+  const rec=orbRecord(id); if(!rec||rec.kind!=='tyler-territory') return;
+  const t=tylerOrbState();
+  t.terrId=rec.terrSourceId; t.industry=null;
+  clearOrbSelection();
+  loadOrbData();
+}
+function drillTylerIndustry(id){
+  const rec=orbRecord(id); if(!rec||rec.kind!=='tyler-industry') return;
+  const t=tylerOrbState();
+  t.industry=rec.industry;
+  clearOrbSelection();
+  loadOrbData();
+}
+function drillTylerAuction(id){
+  const rec=orbRecord(id); if(!rec||rec.kind!=='tyler-auction') return;
+  const t=tylerOrbState();
+  t.auctionId=rec.auction?rec.auction.id:null;
+  clearOrbSelection();
+  loadOrbData();
+}
+/* A Feed overlay row routes like its dot. */
+function partnerFeedRowTap(id){
+  const rec=orbRecord(id); if(!rec) return;
+  if(rec.kind==='tyler-territory') return drillTylerTerritory(id);
+  if(rec.kind==='tyler-industry') return drillTylerIndustry(id);
+  if(rec.kind==='tyler-auction') return drillTylerAuction(id);
+  return openOrbCard(id);
+}
+/* A territory dot's profile: the territory's own record
+   through the one adapter, plus the rows the orb profile
+   adds: the stage in words, its three counties by name, the
+   seat value, and the lifecycle stage in words. */
+function openTylerTerritoryProfile(sourceId){
+  const terr=seatTerritories().find(x=>x.sourceId===sourceId); if(!terr) return;
+  hideOrbHover();
+  clearOrbSelection();
+  const ad=territoryAdapter(terr);
+  const rows=[
+    evRow('Stage', terr.exception?'Auction exception':(terr.stage||'')),
+    evRow('Counties', (terr.countyState||[]).join(', ')),
+    evRow('Seat value', terr.seatValueCurrent!=null?moneyText(terr.seatValueCurrent):null),
+    evRow('Lifecycle', tylerTerritoryLifecycleWords(terr)),
+  ].join('');
+  openPopup(`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Territory profile">
+    <button class="xbtn" id="popupX" aria-label="Close">✕</button>
+    ${leadProfileHtml(ad,{tenantName:null, events:[]})}
+    ${rows?`<div class="rows" style="margin-top:12px">${rows}</div>`:''}
+    <button class="bigbtn" id="popupBack" style="margin-top:14px">← Back</button>
+    <div class="toast" id="toast"></div></div></div>`, 'lead-profile');
+  mountCompletenessOrbs();
+}
+/* An auction's profile: its facts in words. Placing a bid is
+   NOT offered here or anywhere in the orb home; bidding lives
+   on the bidder page and the Manage Auctions surface, exactly
+   as before. */
+function openTylerAuctionProfile(auctionId){
+  const a=((state.tylerOrbData||{}).auctions||[]).find(x=>String(x.id)===String(auctionId)); if(!a) return;
+  hideOrbHover();
+  clearOrbSelection();
+  const terr=seatTerritories().find(x=>x.sourceId===a.territorySourceId);
+  const rows=[
+    evRow('Status', tylerAuctionEnded(a)?'Ended':(tylerAuctionActive(a)?'Open':'Not open')),
+    evRow('Industry', tylerAuctionIndustry(a)),
+    evRow('Current bid', a.currentBid!=null?moneyText(a.currentBid):null),
+    evRow('Bids', a.bidCount!=null?String(a.bidCount):String((a.bids||[]).length)),
+    evRow('Ends', a.endsAt?pDateText(a.endsAt):null),
+    evRow('Territory', terr?(terr.name||''):null),
+    evRow('Counties', terr?(terr.countyState||[]).join(', '):null),
+  ].join('');
+  openPopup(`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Auction profile">
+    <button class="xbtn" id="popupX" aria-label="Close">✕</button>
+    <h2>${esc(a.name||'Auction')}</h2>
+    <div class="rows" style="margin-top:12px">${rows||'<div class="empty">No further detail recorded.</div>'}</div>
+    <button class="bigbtn" id="popupBack" style="margin-top:14px">← Back</button>
+    <div class="toast" id="toast"></div></div></div>`, 'partner-detail');
+}
+/* A participant dot's profile: the bidder's name, the amount,
+   and when it landed. The bidder's CONTACT is deliberately
+   not rendered here: contact details ride only the
+   member-gated Manage Auctions surface, and the orb field is
+   a floor-visible surface, so the profile names the bid and
+   nothing more. */
+function openTylerParticipant(id){
+  const rec=orbRecord(id); if(!rec||rec.kind!=='tyler-participant') return;
+  hideOrbHover();
+  clearOrbSelection();
+  const b=rec.bid||{};
+  const rows=[
+    evRow('Bid', b.amount!=null?moneyText(b.amount):null),
+    evRow('Placed', b.createdAt?pDateText(b.createdAt):null),
+    evRow('Auction', rec.auctionName||null),
+    rec.opening?evRow('Kind', 'Opening bid on record'):'',
+  ].join('');
+  openPopup(`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Bid">
+    <button class="xbtn" id="popupX" aria-label="Close">✕</button>
+    <h2>${esc(b.bidderName||'Bidder')}</h2>
+    <div class="rows" style="margin-top:12px">${rows||'<div class="empty">No further detail recorded.</div>'}</div>
+    <button class="bigbtn" id="popupBack" style="margin-top:14px">← Back</button>
+    <div class="toast" id="toast"></div></div></div>`, 'partner-detail');
+}
+/* An operating TerritoryHQ's profile: the pair's record,
+   naming its lifecycle stage in words and its territory's
+   three counties. */
+function openTylerHqProfile(id){
+  const rec=orbRecord(id); if(!rec||rec.kind!=='tyler-hq') return;
+  hideOrbHover();
+  clearOrbSelection();
+  const terr=rec.terr||{};
+  const ad=territoryAdapter(terr);
+  ad.title=(rec.industry||'TerritoryHQ')+' · '+(terr.name||'Territory');
+  ad.statusText='Operating';
+  const rows=[
+    evRow('Lifecycle', 'Operating'),
+    evRow('Industry', rec.industry||null),
+    evRow('Territory', terr.name||null),
+    evRow('Counties', (terr.countyState||[]).join(', ')),
+  ].join('');
+  openPopup(`<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="TerritoryHQ profile">
+    <button class="xbtn" id="popupX" aria-label="Close">✕</button>
+    ${leadProfileHtml(ad,{tenantName:null, events:[]})}
+    ${rows?`<div class="rows" style="margin-top:12px">${rows}</div>`:''}
+    <button class="bigbtn" id="popupBack" style="margin-top:14px">← Back</button>
+    <div class="toast" id="toast"></div></div></div>`, 'lead-profile');
+  mountCompletenessOrbs();
 }
 /* Surface-map hub screens (PartnerHQ menu restructure,
    2026-12-09): a hub renders the items parented to it as its
@@ -10312,6 +11229,18 @@ document.addEventListener('click',e=>{
   if(b.dataset.floorAll!==undefined){clearFloorBands(); return}
   if(b.dataset.floorQueueRec){openOrbCard(b.dataset.floorQueueRec); return}
   if(b.dataset.floorReview){reviewFloorSet(b.dataset.floorReview); return}
+  /* PARTNERORB: the partner orb home's band bar (lens changes
+     apply in place, no render), Tyler's phase switcher, level
+     Back and profile buttons, and the Feed overlay's rows
+     (a row routes like its dot). */
+  if(b.dataset.pbandDim){setPartnerDimension(b.dataset.pbandDim); return}
+  if(b.dataset.pbandBand){togglePartnerBand(b.dataset.pbandBand); return}
+  if(b.dataset.pbandAll!==undefined){clearPartnerBands(); return}
+  if(b.dataset.tylerPhase){setTylerPhase(b.dataset.tylerPhase); return}
+  if(b.dataset.tylerBack){tylerGoBack(b.dataset.tylerBack); return}
+  if(b.dataset.tylerProfile){missionEvent('lead-profile'); openTylerTerritoryProfile(b.dataset.tylerProfile); return}
+  if(b.dataset.tylerAuctionProfile){missionEvent('lead-profile'); openTylerAuctionProfile(b.dataset.tylerAuctionProfile); return}
+  if(b.dataset.porbRow){partnerFeedRowTap(b.dataset.porbRow); return}
   if(b.dataset.feedsetClear!==undefined){state.feedSetIds=null; state.feedSetLabel=''; state.feedIndex=0; render(); return}
   if(b.dataset.pfeedsetClear!==undefined){state.pfeedSetIds=null; state.pfeedSetLabel=''; state.pfeedSetTenant=null; state.pfeedIndex=0; render(); return}
   if(b.id==='homeFeedTab'){setHomeFeedOpen(!state.homeFeedOpen); return}
@@ -11387,6 +12316,24 @@ async function runMark(nextState){
    no ring is up. A host that never calls it gets the 1.11.0
    field byte for byte.
 
+   The family tint (library 1.13.0, PARTNERORB): a host whose
+   field carries two populations told apart by hue family (a
+   partner lane's two product tracks, a queue's ICP types)
+   passes options.tints, a { key: color } palette, and names
+   a palette key on a record as rec.tint. A tinted dot's
+   rendered color is its state color mixed toward the tint
+   color by TINT_MIX: the dot keeps its band (state stays
+   readable by position) while its hue family shifts. The mix
+   is the dot's one color everywhere the dot paints: disc,
+   glow, flare, beams, the dwell cue, and the nested model's
+   center. A record naming no key, or a key the palette does
+   not carry, renders its state color exactly. A tint that
+   changes on a data refresh cross-fades on the standing
+   travel ease (instant under reduced motion); a tint never
+   moves a dot, re-bands it, or touches its alpha. A host
+   that passes no palette gets the 1.12.0 field byte for
+   byte.
+
    Loading: a plain script tag sets window.HWOrb; in Node the
    same guard fills module.exports under CommonJS, and the repo's
    suites (ESM packages) evaluate the file in a vm context and
@@ -11412,6 +12359,12 @@ async function runMark(nextState){
   var GUIDE_PULSE_OFF_MS = 1000;
   /* The guide ring's gold, as an rgb triplet for rgba(). */
   var GUIDE_RGB = '217,180,92';
+  /* The family tint mix (1.13.0, PARTNERORB): a tinted dot's
+     color is its state color lerped this far toward the tint
+     color. Half keeps the state hue legible while the family
+     reads at a glance; it is a mechanism constant, shared by
+     both themes like the geometry. */
+  var TINT_MIX = 0.5;
   /* Under reduced motion the ring holds this steady strength. */
   var GUIDE_STEADY = 0.6;
 
@@ -11933,6 +12886,31 @@ async function runMark(nextState){
     Object.keys(opts.families || {}).forEach(function (k) {
       familyColors[k] = parseColor(opts.families[k]) || parseColor(D.FALLBACK_COLOR);
     });
+    /* The family tint palette (1.13.0): options.tints names
+       { key: color }; an entry whose color does not parse is
+       dropped, so a bad palette entry can never paint a dot
+       the fallback grey. A record's tint resolves against
+       this table only (see sanitizeTint). */
+    var tintColors = {};
+    Object.keys(opts.tints || {}).forEach(function (k) {
+      var c = parseColor(opts.tints[k]);
+      if (c) tintColors[k] = c;
+    });
+    function sanitizeTint(v) {
+      if (typeof v !== 'string' || !v) return { key: null, rgb: null };
+      var rgb = tintColors[v];
+      return rgb ? { key: v, rgb: rgb } : { key: null, rgb: null };
+    }
+    /* A dot's target color: its state color, mixed toward
+       its family tint when it carries one (1.13.0). Every
+       place a dot's own color is painted reads this or
+       baseColor (which lerps toward it), so the tint is the
+       dot's color everywhere, never a second overlay. */
+    function targetColor(stateKey, tintRGB) {
+      var sd = stateDefs[stateKey];
+      if (!sd) return fallbackRGB;
+      return tintRGB ? lerpColor(sd.color, tintRGB, TINT_MIX) : sd.color;
+    }
     var eventFamilies = opts.eventFamilies || {};
     var fallbackRGB = parseColor(D.FALLBACK_COLOR);
 
@@ -12167,17 +13145,18 @@ async function runMark(nextState){
       var idx = set.bandIndexByKey[bandKeys ? bandKeys[activeDim] : undefined];
       return typeof idx === 'number' ? idx : dimFallback[activeDim];
     }
-    function makeDot(id, stateKey, bandKeys) {
+    function makeDot(id, stateKey, bandKeys, tint) {
       var p = placement(id);
-      var sd = stateDefs[stateKey];
       var band = dimBandFor(stateKey, bandKeys);
       var r = targetRadius(band, p.jitter);
+      var tc = targetColor(stateKey, tint && tint.rgb);
       return {
         id: id, state: stateKey, band: band, bandKeys: bandKeys || {},
+        tintKey: tint ? tint.key : null, tintRGB: tint ? tint.rgb : null,
         angle: p.angle, jitter: p.jitter, sfactor: p.sfactor, ssign: p.ssign,
         size: p.size, twPhase: p.twPhase, twSpeed: p.twSpeed,
         radius: r, radiusFrom: r, radiusTo: r, travel: 1,
-        colFrom: { r: sd.color.r, g: sd.color.g, b: sd.color.b },
+        colFrom: { r: tc.r, g: tc.g, b: tc.b },
         alpha: 0, alphaTarget: 1, leaving: false, flare: 0,
         engageT: 0, engagedUntil: -1, dockSlot: 0,
         beamAge: 0, beamPhase: 0, selAccum: 0, engAccum: 0,
@@ -12190,8 +13169,7 @@ async function runMark(nextState){
       };
     }
     function baseColor(d) {
-      var sd = stateDefs[d.state];
-      return lerpColor(d.colFrom, sd.color, smoothstep(d.travel));
+      return lerpColor(d.colFrom, targetColor(d.state, d.tintRGB), smoothstep(d.travel));
     }
     function stateAlpha(d) { return stateDefs[d.state].alpha; }
 
@@ -12383,6 +13361,7 @@ async function runMark(nextState){
           statusLine: typeof rec.statusLine === 'string' ? rec.statusLine : '',
           events: Array.isArray(rec.events) ? rec.events.slice() : [],
           bandKeys: sanitizeBandKeys(rec.bands),
+          tintKey: sanitizeTint(rec.tint).key,
         };
       });
 
@@ -12407,8 +13386,26 @@ async function runMark(nextState){
             var nb = dimBandFor(st, d.bandKeys);
             if (nb !== d.band) retargetBand(d, nb);
           }
+          /* The record's family tint refreshes with its data
+             (1.13.0): the target color changes under the dot.
+             A settled dot re-bases its color origin to the
+             color it renders now and cross-fades on the
+             travel ease; a dot mid-travel simply bends its
+             flight toward the new target. The radius is
+             re-based too, so the color travel cannot move
+             the dot. */
+          var nt = sanitizeTint(rec.tint);
+          if (nt.key !== d.tintKey) {
+            var colNow = baseColor(d);
+            d.tintKey = nt.key; d.tintRGB = nt.rgb;
+            if (d.travel >= 1) {
+              d.colFrom = colNow;
+              d.radiusFrom = d.radius;
+              d.travel = reduced ? 1 : 0;
+            }
+          }
         } else {
-          d = makeDot(id, st, sanitizeBandKeys(rec.bands));
+          d = makeDot(id, st, sanitizeBandKeys(rec.bands), sanitizeTint(rec.tint));
           if (reduced) d.alpha = 1;
           dots.push(d);
           dotsById[id] = d;
@@ -13803,10 +14800,9 @@ async function runMark(nextState){
       var d = dotsById[press.id];
       if (!d) return;
       var prog = clamp(candTime / dwellS, 0, 1);
-      var sd = stateDefs[d.state];
       ctx.beginPath();
       ctx.arc(candSpot.x, candSpot.y, 15 - 3 * prog, 0, TAU);
-      ctx.strokeStyle = rgba(sd.color, 0.10 + 0.25 * prog);
+      ctx.strokeStyle = rgba(baseColor(d), 0.10 + 0.25 * prog);
       ctx.lineWidth = 1.5;
       ctx.stroke();
     }
@@ -13815,7 +14811,9 @@ async function runMark(nextState){
       var meta = recordsMeta[expandedId];
       if (!meta) return;
       var c = center(), R = fieldRadius();
-      var sd = stateDefs[meta.state] || { color: fallbackRGB, alpha: 1 };
+      /* The nested center wears the record's own color,
+         family tint included (1.13.0), like its dot does. */
+      var sd = { color: targetColor(meta.state, meta.tintKey ? tintColors[meta.tintKey] : null), alpha: 1 };
       var sprite = glowSprite(sd.color);
       ctx.save();
       ctx.globalCompositeOperation = D.GLOW_OP;
@@ -14690,7 +15688,7 @@ async function runMark(nextState){
     };
   }
 
-  return { create: create, createCompleteness: createCompleteness, DEFAULTS: DEFAULTS, THEMES: THEMES, VERSION: '1.12.0',
+  return { create: create, createCompleteness: createCompleteness, DEFAULTS: DEFAULTS, THEMES: THEMES, VERSION: '1.13.0',
     GUIDE_PULSE_ON_MS: GUIDE_PULSE_ON_MS, GUIDE_PULSE_OFF_MS: GUIDE_PULSE_OFF_MS };
 });
 /* ==== END HW ORB LIBRARY ==== */
@@ -15785,21 +16783,26 @@ function stopOrb(){
   clearOrbSelection();
   destroyOrb();
 }
-/* The orb's two surfaces (Build B, 2026-12-12): the Floor Feed
-   screen, and an OpportunityHQ tenant's home. One lifecycle
-   serves both: orbSurface() names the live surface or null,
-   render() stops the orb when neither is live, and the refresh
-   timer and the data loader key off the surface instead of the
-   screen alone. Partner homes never surface (their branch of
-   vHome returns before the orb home). The demo surfaces exactly
-   as a client tenant does (Hayden, 2026-12-14): Demo Funding
-   Co is an opportunity tenant, so its home and its Floor Feed
-   carry the field, fed from the sample store by loadOrbData's
-   demo branch; the legacy posture still closes the gate. */
+/* The orb's surfaces (Build B, 2026-12-12; partner homes
+   added by PARTNERORB, 2026-12-15): the Floor Feed screen,
+   and a tenant's home, OpportunityHQ and PartnerHQ alike.
+   One lifecycle serves all: orbSurface() names the live
+   surface or null, render() stops the orb when none is live,
+   and the refresh timer and the data loader key off the
+   surface instead of the screen alone. A partner home
+   surfaces only in the orb posture: vHome's partner branch
+   renders the legacy Start shapes when orb_view is 'legacy',
+   and orbSurface stands down with it, so Orb View off
+   restores the partner home exactly. The demo surfaces
+   exactly as a client tenant does (Hayden, 2026-12-14): Demo
+   Funding Co is an opportunity tenant, so its home and its
+   Floor Feed carry the field, fed from the sample store by
+   loadOrbData's demo branch; the legacy posture still closes
+   the gate. */
 function orbSurface(){
   if(state.orbView==='legacy') return null;
   if(state.screen==='floor') return 'floor';
-  if(state.screen==='home'&&state.tenant&&tenantEntry(state.tenant)?.type!=='partner') return 'home';
+  if(state.screen==='home'&&state.tenant) return 'home';
   return null;
 }
 function ensureOrbTimer(){
@@ -15828,6 +16831,13 @@ function startOrb(){
 function orbCoreLabel(){
   if(orbSurface()==='home'){
     const t=tenantEntry(state.tenant);
+    /* PARTNERORB: a partner home's core names the partner and
+       carries his surface header's lane line (falling back to
+       the plain PartnerHQ word), not the lead-engine line. */
+    if(t&&t.type==='partner'){
+      const s=(info()||{}).surface;
+      return {label:(t&&t.name)||tenantMeta(state.tenant).name||state.tenant, sublabel:(s&&s.header&&s.header.lane)||'PartnerHQ'};
+    }
     return {label:(t&&t.name)||tenantMeta(state.tenant).name||state.tenant, sublabel:'Lead engine'};
   }
   if(state.floorTenant==='all') return {label:'All tenants', sublabel:'Lead engines'};
@@ -15896,11 +16906,24 @@ function mountOrb(){
       families:orbFamiliesFor(), eventFamilies:ORB_EVENT_FAMILIES,
       core:{label:core.label, sublabel:core.sublabel},
       engagementTypes:ORB_ENGAGE_TYPES,
+      /* PARTNERORB (partner homes only): the lane's banding
+         dimensions, the ring self-labels and band label popup,
+         the restored per-lane lens, and the family tint
+         palette (HWOrb 1.13.0). A separate spread from the
+         Floor's: the client home mount passes none of it, so
+         the client home field is the standing field exactly. */
+      ...(orbSurface()==='home'&&(tenantEntry(state.tenant)||{}).type==='partner'?{
+        dimensions:partnerOrbDimensions(),
+        bandLabels:true,
+        bandDimension:partnerLensOf(state.tenant).dimension,
+        spotlight:partnerLensOf(state.tenant).lit&&partnerLensOf(state.tenant).lit.length?partnerLensOf(state.tenant).lit:null,
+        tints:PARTNER_ORB_TINTS,
+      }:{}),
       onSelect:(id,info)=>{
         if(id) missionEvent('orb-select');
         state.orbLastTap=id||null;
         try{ console.debug('Floor Feed orb: dot tapped', state.orbLastTap); }catch(_){ }
-        handleOrbTap({id, kind:info&&info.kind?info.kind:'mouse', x:info?info.x:0, y:info?info.y:0});
+        routeOrbTap({id, kind:info&&info.kind?info.kind:'mouse', x:info?info.x:0, y:info?info.y:0});
       },
       onEmptyTap:()=>{
         /* A tap on empty space dismisses the hover card
@@ -16079,13 +17102,50 @@ async function loadOrbData(){
            the floor record's tenant is the item's own HQ. */
         const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/pipeline?tenant='+encodeURIComponent(slug));
         slugOk[slug]=true;
+        /* PARTNERORB (Tyler's home): his field is not his
+           pipeline (0 items by design) but his phase drill:
+           territories, industries, seat leads, auctions,
+           participants, operating pairs, built from the same
+           pipeline read (his seat leads ride it) plus the
+           auctions read. On the Floor Feed Tyler contributes
+           his pipeline items exactly as before (the generic
+           loop below): the drill lives on his home alone. */
+        if(slug==='tyler'&&surface==='home'){
+          let auctions=[];
+          try{
+            const ar=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/auctions?tenant='+encodeURIComponent(slug));
+            auctions=ar.auctions||[];
+          }catch(e){ auctions=[]; }
+          const seatItems=(r.items||[]).filter(it=>it.sourceKind==='sales_candidate');
+          state.tylerOrbData={seatItems, auctions};
+          const built=buildTylerOrbRecords(r.items||[], auctions);
+          for(const d of built.dots){
+            if(seen.has(d.id)) continue;
+            seen.add(d.id);
+            dots.push(d);
+            records[d.id]=built.records[d.id];
+          }
+          return;
+        }
         for(const it of (r.items||[])){
           if(!it.id||seen.has(it.id)) continue;
           seen.add(it.id);
           const ad=partnerItemAdapter(it);
           ad.tenant=slug;
           dots.push({id:it.id, state:ad.orbState});
-          records[it.id]={id:it.id, tenant:slug, kind:'partner', sourceKind:ad.sourceKind||'', title:ad.title||'', state:ad.orbState, status:ad.status||'', statusText:ad.statusText||'', area:ad.area||'', type:ad.type||'', amount:null, intent:ad.intent||'', item:it, partner:ad, events:[]};
+          const rec={id:it.id, tenant:slug, kind:'partner', sourceKind:ad.sourceKind||'', title:ad.title||'', state:ad.orbState, status:ad.status||'', statusText:ad.statusText||'', area:ad.area||'', type:ad.type||'', amount:null, intent:ad.intent||'', item:it, partner:ad, events:[]};
+          /* PARTNERORB: on a partner HOME the record carries
+             its lane band keys and its collective tint, so the
+             home field bands and tints by the lane's own
+             dimensions. The Floor Feed's records are built
+             exactly as before (the floor keys ride the shared
+             libRecords mapping below). */
+          if(surface==='home'){
+            rec.orbBands=partnerBandKeysFor(rec);
+            const tint=partnerTintFor(rec);
+            if(tint) rec.tint=tint;
+          }
+          records[it.id]=rec;
         }
         return;
       }
@@ -16140,11 +17200,15 @@ async function loadOrbData(){
      history ({type, at}) from the same read. */
   const libRecords=dots.map(d=>{
     const rec=records[d.id]||{};
-    return {id:d.id, state:d.state, label:rec.title||'', statusLine:`${d.state} · ${rec.area||''}`, events:(rec.events||[]).map(e=>({type:e.type, at:e.at})), bands:floorBandKeysFor(rec)};
+    return {id:d.id, state:d.state, label:rec.title||'', statusLine:`${d.state} · ${rec.area||''}`, events:(rec.events||[]).map(e=>({type:e.type, at:e.at})), bands:rec.orbBands||floorBandKeysFor(rec), ...(rec.tint?{tint:rec.tint}:{})};
   });
   orbPayload={records:libRecords, events, volume};
   if(orbInst){ orbInst.setData(orbPayload); updateOrbThinNote(); }
   refreshFloorBandBar();
+  /* PARTNERORB: the partner home's bar, rows, verdict, and
+     legend refresh with the same load (a no-op off the
+     partner home: none of its elements exist there). */
+  refreshPartnerBandBar();
   /* The liveness stamp lands only for a load that still
      belongs to the surface on screen (the checks above have
      already dropped stale loads): the outcome, and the time
@@ -16417,6 +17481,22 @@ function handleOrbTap(d){
   hideOrbHover();
   openOrbHoverCard(id);
 }
+/* PARTNERORB: the tap router both tap entry points (the
+   library's onSelect and the keyboard walk's Enter) pass
+   through. Tyler's structural dots drill on tap (his design's
+   rule: tap a territory for its industries, an industry for
+   its seat leads, an auction for its participants) and never
+   open the selection card; every other dot, the seat leads at
+   the drill's end included, takes the standing two-step in
+   handleOrbTap, which is unchanged. */
+function routeOrbTap(d){
+  const id=d&&d.id||null;
+  const rec=id?orbRecord(id):null;
+  if(rec&&rec.kind==='tyler-territory'){ drillTylerTerritory(id); return; }
+  if(rec&&rec.kind==='tyler-industry'){ drillTylerIndustry(id); return; }
+  if(rec&&rec.kind==='tyler-auction'){ drillTylerAuction(id); return; }
+  handleOrbTap(d);
+}
 /* The selection hover card (HWOrb 1.6.0, Hayden, 2026-12-12):
    the minimized replacement for the 1.4.0 modal HUD. A tap on
    an orb dot keeps the dot in place, the library marks it
@@ -16510,7 +17590,9 @@ function clearOrbSelection(){
    the hover card open, the walk moves the card to the new
    dot, exactly as tapping another dot does; with it closed,
    the selection presentation alone marks the dot until Enter
-   opens its card through handleOrbTap, the tap's own path. */
+   opens its card through routeOrbTap, the tap's own path
+   (PARTNERORB: the router handleOrbTap sits behind, so a
+   drill dot drills for the keyboard exactly as for a tap). */
 function orbCycle(dir){
   if(!orbInst||typeof orbInst.cycleSelection!=='function') return;
   const id=orbInst.cycleSelection(dir);
@@ -16840,6 +17922,14 @@ function leadProfileHtml(l, ctx={}){
 function openOrbCard(id){
   const rec=orbRecord(id); if(!rec) return;
   missionEvent('lead-profile');
+  /* PARTNERORB: Tyler's structural records open their own
+     profiles (a territory names its three counties; an
+     operating pair names its lifecycle stage; a participant
+     names the bid and never the bidder's contact). */
+  if(rec.kind==='tyler-territory') return openTylerTerritoryProfile(rec.terrSourceId);
+  if(rec.kind==='tyler-hq') return openTylerHqProfile(id);
+  if(rec.kind==='tyler-participant') return openTylerParticipant(id);
+  if(rec.kind==='tyler-auction') return openTylerAuctionProfile(rec.auction?rec.auction.id:null);
   if(rec.kind==='partner') return openOrbPartnerCard(id);
   hideOrbHover();
   clearOrbSelection();
@@ -17778,7 +18868,7 @@ document.addEventListener('keydown',e=>{
       }
       if(e.key==='Enter'&&state.orbKbdId&&orbRecord(state.orbKbdId)){
         e.preventDefault();
-        handleOrbTap({id:state.orbKbdId});
+        routeOrbTap({id:state.orbKbdId});
         return;
       }
     }
