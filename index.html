@@ -440,6 +440,28 @@ button.row:hover{border-color:rgba(31,226,255,.55)}
   background:rgba(18,28,46,.94); border:1px solid var(--line); color:var(--ink);
   font-size:14px; font-weight:700; cursor:pointer;
 }
+/* Admin View banner (Hayden, 2026-12-15): while an admin views
+   another owner's HQ, a slim operator strip is pinned at the
+   very top of the app on EVERY screen, naming the mode and the
+   HQ. Distinct from the demo banner above (gold, in-panel):
+   this one is a fixed full-width strip with a cyan rule, and
+   the app offsets beneath it (body.adminview) so the panel,
+   the orb stage's header stack, and the top-fixed floats all
+   sit below it instead of sliding under it. The two banners
+   never co-occur: the demo has no admin view. */
+.adminbanner{
+  position:fixed; top:0; left:0; right:0; z-index:60;
+  display:flex; align-items:center; justify-content:center; gap:8px;
+  min-height:36px; padding:6px 12px;
+  background:rgba(9,28,44,.97); border-bottom:1px solid var(--cyan);
+  color:var(--ink); font-size:13.5px; font-weight:650; text-align:center;
+}
+.adminbanner b{color:var(--cyan); font-weight:800; letter-spacing:.05em; text-transform:uppercase; font-size:12.5px}
+body.adminview{padding-top:58px}
+body.adminview :is(.profile-float, .bell-float){top:calc(52px + env(safe-area-inset-top, 0px))}
+body.adminview :is(.feedundo){top:calc(52px + env(safe-area-inset-top, 0px))}
+body.adminview :is(.homeorb-top){top:48px}
+html[data-theme="light"] .adminbanner{background:rgba(232,242,248,.97); color:#10202f}
 /* Notifications bell (Hayden, 2026-12-01): a fixed top-right
    float on the home screens (Choose HQ and HQ Home), in the
    same idiom as the other floats, with the unread count as a
@@ -1334,10 +1356,14 @@ html[data-theme="light"] .pstateline{border-color:rgba(31,120,168,.4)}
      that covers the header too; the hover card stays off. */
   .orbcard-scrim{display:block; position:fixed; inset:0; z-index:60; background:rgba(4,10,18,.55)}
   .orbcard{left:12px; right:12px; top:auto; bottom:150px; width:auto; max-height:46dvh; overflow-y:auto; z-index:61}
+  /* ADMINVIEW (2026-12-15): at the phone tier the admin banner
+     pushes the orb-home header stack below the strip. */
+  body.adminview :is(.homeorb-top){top:112px}
 }
 </style>
 </head>
 <body>
+<div id="adminBannerRoot"></div>
 <main class="panel enter" id="panel" aria-live="polite"></main>
 <div id="panelBackRoot"></div>
 <div id="feedBackRoot"></div>
@@ -1400,6 +1426,11 @@ const state={
      view, and the session-only nudge bookkeeping
      (sessionStepDone is runtime only, never persisted). */
   bellTab:'notifs', missionState:null, missionProfile:null, missionDailyDef:null,
+  /* Admin View (2026-12-15): the open HQ's owner record from
+     GET /api/tenant-owner, cached per tenant ({tenant, owner,
+     notifications, unreadCount, missionState, achievements});
+     null until an admin HQ is entered. */
+  adminOwner:null,
   /* Profile hub (2026-12-14): the Profile screen is a personal
      hub with four pages (profile, notifs, missions,
      achievements); hubPage names the page the hub shows.
@@ -1648,6 +1679,7 @@ async function selectTenant(slug){
     await loadOrbViewPref();
     state.engineFor=undefined; state.homeFeedOpen=false;
     refreshBell();
+    loadAdminOwner();
     go('home');
     missionEvent('look-around');
     refreshEngine();
@@ -1829,6 +1861,7 @@ function panel(html,cornersHtml,concierge){
   renderPanelBack();
   renderConcierge(concierge);
   renderBell();
+  renderAdminBanner();
   refreshMissionPulse();
   renderAppCluster();
   renderHwfeed();
@@ -1849,6 +1882,7 @@ function bare(html,cornersHtml,concierge){
   renderPanelBack();
   renderConcierge(concierge);
   renderBell();
+  renderAdminBanner();
   refreshMissionPulse();
   renderAppCluster();
   renderHwfeed();
@@ -2297,7 +2331,7 @@ function missionLadderFraction(){
    same display math the Achievements tab uses, over the same
    numbers, so the two surfaces can never disagree. */
 function pfStandingHtml(){
-  const prof=state.missionProfile||{xp:0, level:1, title:'Newcomer', nextLevelXp:100};
+  const prof=missionProfileSrc()||{xp:0, level:1, title:'Newcomer', nextLevelXp:100};
   const row=missionLevelRow(prof.level);
   const next=missionLevelRow(prof.level+1);
   const pct=next&&row?Math.max(0, Math.min(100, Math.round(((prof.xp-row[2])/(next[2]-row[2]))*100))):100;
@@ -2512,7 +2546,7 @@ const MISSION_DAILY_TITLES={view:'View 10 leads', engage:'Engage 5 leads', 'list
 const MISSION_DAILY_WORDS={view:'leads viewed', engage:'leads engaged', 'list-create':'saved lists created', 'list-execute':'list leads worked'};
 
 function missionEntry(mkey){
-  const ms=state.missionState;
+  const ms=missionStateSrc();
   return (ms&&ms.missions&&ms.missions[mkey])||{steps:{}, counts:{}};
 }
 function missionStepDone(mkey, skey){
@@ -2540,12 +2574,14 @@ function missionCurrent(){
   return step?{mission:def, step}:null;
 }
 function missionNudgesOn(){
-  return !!state.missionState&&state.missionState.nudges!==false;
+  const ms=missionStateSrc();
+  return !!ms&&ms.nudges!==false;
 }
 
 let missionSaveTimer=null;
 function saveMissionState(){
   if(state.demoMode||!state.missionState) return;
+  if(adminViewActive()) return;
   if(missionSaveTimer) clearTimeout(missionSaveTimer);
   missionSaveTimer=setTimeout(async ()=>{
     missionSaveTimer=null;
@@ -2590,6 +2626,11 @@ function missionDailyBump(kind){
    highlight. Unknown names and demo mode are no-ops. */
 function missionEvent(name, detail={}){
   if(state.demoMode||!state.missionState) return;
+  /* Admin View (2026-12-15): no mission stamps while viewing
+     another owner's HQ: the owner's record is read-only here,
+     and the viewer's own record is not stamped with work done
+     in someone else's HQ. */
+  if(adminViewActive()) return;
   const ms=state.missionState;
   ms.missions=ms.missions||{};
   let changed=false;
@@ -2667,6 +2708,10 @@ function missionEvent(name, detail={}){
 function refreshMissionPulse(){
   document.querySelectorAll('.mission-pulse').forEach(el=>el.classList.remove('mission-pulse'));
   if(state.demoMode||!state.missionState) return;
+  /* Admin View (2026-12-15): the pulse guides the viewer's own
+     next step; in an owner's HQ there is no step of the
+     viewer's in play, so nothing pulses. */
+  if(adminViewActive()) return;
   const cur=missionCurrent();
   if(!cur) return;
   const el=document.querySelector(`[data-mission-target="${cur.step.target}"]`);
@@ -2766,7 +2811,9 @@ function missionShowMe(mkey, skey){
 function hubMenuHtml(){
   if(state.demoMode) return '';
   const page=state.hubPage||'profile';
-  const unread=state.notifUnread||0;
+  /* Admin View (2026-12-15): the badge counts the OWNER's
+     unread notifications for this HQ, the set the page shows. */
+  const unread=adminViewActive()?(state.adminOwner.unreadCount||0):(state.notifUnread||0);
   const dot=missionCurrent()&&missionNudgesOn()?'<span class="bell-tabdot"></span>':'';
   return `<div class="hubtabs" role="tablist">
     <button class="hubtab${page==='profile'?' on':''}" data-hub-page="profile" role="tab">Profile</button>
@@ -2777,10 +2824,15 @@ function hubMenuHtml(){
 }
 
 function missionsTabHtml(){
-  const ms=state.missionState;
+  /* Admin View (2026-12-15): in admin view this renders the
+     OWNER's record through the mission source override the hub
+     page set for this render, read-only: no nudges toggle, no
+     Show me (those act on the viewer's own record). */
+  const av=adminViewActive();
+  const ms=missionStateSrc();
   const tabs=hubMenuHtml();
-  if(!ms){ loadHwfeedSettings(); return `<h1 class="title">MissionHQ</h1>${tabs}<div class="empty">Loading your missions…</div>`; }
-  const prof=state.missionProfile||{level:1, title:'Newcomer'};
+  if(!ms){ if(!av) loadHwfeedSettings(); return `<h1 class="title">MissionHQ</h1>${tabs}<div class="empty">Loading your missions…</div>`; }
+  const prof=missionProfileSrc()||{level:1, title:'Newcomer'};
   const card=missionCardDef();
   const active=missionActiveDef();
   const cur=missionCurrent();
@@ -2796,7 +2848,7 @@ function missionsTabHtml(){
       return `<div class="mstep${done?' done':isCur?' current':''}">
         <span class="mmark">${done?'✓':''}</span>
         <span><span class="mt">${esc(s.label)}</span>${progress}
-        ${done?'':`<div class="mh">${esc(s.hint)}</div><button class="mshow" data-mission-show="${card.key}:${s.key}">Show me</button>`}
+        ${done?'':`<div class="mh">${esc(s.hint)}</div>${av?'':`<button class="mshow" data-mission-show="${card.key}:${s.key}">Show me</button>`}`}
         </span></div>`;
     }).join('');
     cardHtml=`<div class="mcard"><h3>${esc(card.name)}</h3><p class="mpurpose">${esc(card.purpose)}</p>${rows}</div>`;
@@ -2811,7 +2863,7 @@ function missionsTabHtml(){
   }).join('');
   let dailyHtml='';
   if(missionDone('helpful-start')){
-    const def=state.missionDailyDef;
+    const def=missionDailySrc();
     if(def){
       const stored=ms.daily&&ms.daily.date===def.date?ms.daily:{progress:0};
       const progress=Math.min(def.quota, stored.progress||0);
@@ -2825,7 +2877,7 @@ function missionsTabHtml(){
   }
   return `<div class="mhead"><h1 class="title">MissionHQ</h1><span class="mchip">L${prof.level} · ${esc(prof.title)}</span></div>
   ${tabs}
-  <label class="mtoggle"><input type="checkbox" id="missionNudgesToggle"${ms.nudges!==false?' checked':''}> Nudges</label>
+  ${av?`<p class="mpurpose" style="margin-top:10px">Viewing as admin: this is ${esc(adminOwnerName())}'s record, read only.</p>`:`<label class="mtoggle"><input type="checkbox" id="missionNudgesToggle"${ms.nudges!==false?' checked':''}> Nudges</label>`}
   ${cardHtml}
   <div class="mladder">${ladder}</div>
   ${dailyHtml}`;
@@ -2834,8 +2886,16 @@ function missionsTabHtml(){
 /* The Achievements tab: the level header, then the Sphere of
    Achievements (default) or the plain record list. The record
    is the viewer's own HWFeed events, fetched on first open. */
+/* The achievements record source: the owner's events in
+   admin view (already loaded with the tenant-owner payload),
+   the viewer's own record otherwise. */
+function achEventsSrc(){
+  if(adminViewActive()) return state.adminOwner?(state.adminOwner.achievements||[]):[];
+  return state.bellAch;
+}
 async function loadBellAchievements(){
   if(state.demoMode||state.bellAchLoaded) return;
+  if(adminViewActive()) return;
   state.bellAchLoaded=true;
   try{
     const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/hwfeed/achievements');
@@ -2844,22 +2904,23 @@ async function loadBellAchievements(){
   if((state.screen==='profile'||state.screen==='pprofile')&&state.hubPage==='achievements') render();
 }
 function achievementsTabHtml(){
-  if(!state.missionProfile) loadHwfeedSettings();
-  const prof=state.missionProfile||{xp:0, level:1, title:'Newcomer', nextLevelXp:100};
+  if(!missionProfileSrc()&&!adminViewActive()) loadHwfeedSettings();
+  const prof=missionProfileSrc()||{xp:0, level:1, title:'Newcomer', nextLevelXp:100};
   const row=missionLevelRow(prof.level);
   const next=missionLevelRow(prof.level+1);
   const pct=next?Math.max(0, Math.min(100, Math.round(((prof.xp-row[2])/(next[2]-row[2]))*100))):100;
   const nextLine=next?`${next[2]-prof.xp} XP to ${next[1]}`:'Top level reached';
   const view=state.achView||'sphere';
+  const ach=achEventsSrc();
   let body='';
-  if(state.bellAch===null){
+  if(ach===null){
     body=`<div class="empty">Loading your record…</div>`;
   }else if(view==='list'){
-    body=state.bellAch.length
-      ?`<div class="rows">${state.bellAch.map(a=>`<div class="row"><span>${esc(a.headline||'')}<br><span style="color:var(--muted);font-size:14px">${esc(appStatusWhen(a.createdAt)||'')}</span></span></div>`).join('')}</div>`
+    body=ach.length
+      ?`<div class="rows">${ach.map(a=>`<div class="row"><span>${esc(a.headline||'')}<br><span style="color:var(--muted);font-size:14px">${esc(appStatusWhen(a.createdAt)||'')}</span></span></div>`).join('')}</div>`
       :`<div class="empty">Nothing yet. Complete a mission and it lands here.</div>`;
   }else{
-    const dots=sphereDotsFrom(state.bellAch);
+    const dots=sphereDotsFrom(ach);
     body=`<div class="spherewrap">
       <canvas id="sphereCanvas" width="380" height="380" style="width:min(78vw,380px);height:min(78vw,380px)" aria-label="Sphere of Achievements"></canvas>
       <div class="sphere-detail" id="sphereDetail">${dots.length?'Tap a dot to see what it marks.':'Nothing here yet. Complete a mission and the first dot is yours.'}</div>
@@ -2937,7 +2998,7 @@ function startSphere(){
   if(!cv||state.achView==='list') return;
   const ctx=cv.getContext('2d');
   if(!ctx) return;
-  const events=sphereDotsFrom(state.bellAch);
+  const events=sphereDotsFrom(achEventsSrc());
   const pts=sphereFibonacci(events.length);
   const S={cv, ctx, events, pts, rot:{x:-0.35, y:0.6}, vel:{x:0, y:0}, zoom:1, pointers:new Map(), dragDist:0, pinch:0, raf:0, projected:[]};
   sphereRun=S;
@@ -3042,7 +3103,7 @@ function sphereSelect(event){
   const line=$('sphereDetail');
   if(!line) return;
   if(!event){
-    const dots=sphereDotsFrom(state.bellAch);
+    const dots=sphereDotsFrom(achEventsSrc());
     line.textContent=dots.length?'Tap a dot to see what it marks.':'Nothing here yet. Complete a mission and the first dot is yours.';
     return;
   }
@@ -3560,6 +3621,17 @@ function renderBell(){
      the hub at Profile. */
   const dot=missionCurrent()&&missionNudgesOn()?'<span class="bell-dot"></span>':'';
   root.innerHTML=`<button class="profile-float" id="profileBtn" aria-label="Profile">${dot}${esc(profileInitials()||'👤')}${n>0?`<span class="bell-badge">${n}</span>`:''}</button>`;
+  /* Admin View (2026-12-15): the medallion is the HQ OWNER's
+     while admin view is active: their initials, their unread
+     count for this HQ, and no mission dot (the dot is the
+     viewer's own nudge). It replaces the viewer's medallion
+     rendered just above, on the same button. */
+  if(adminViewActive()){
+    const o=state.adminOwner;
+    const ini=pfInitials(adminOwnerName())||pfInitials(String(o.owner.email||'').split('@')[0].replace(/[^a-zA-Z ]/g,' '))||'👤';
+    const on=o.unreadCount||0;
+    root.innerHTML=`<button class="profile-float" id="profileBtn" aria-label="Profile">${esc(ini)}${on>0?`<span class="bell-badge">${on}</span>`:''}</button>`;
+  }
 }
 /* Profile cluster helpers (MissionHQ package, 2026-12-14):
    initials derive from the login email (the /api/me payload
@@ -3575,6 +3647,127 @@ function profileInitials(){
 function isPartnerTenant(){ const t=tenantEntry(state.tenant); return !!t&&t.type==='partner'; }
 function profileRoleLabel(role){
   return {admin:'Admin', client_operator:'Owner', client_viewer:'Viewer'}[role]||(role?String(role).replace(/_/g,' '):'');
+}
+/* ---- Admin View (Hayden, 2026-12-15) ----
+   When the signed-in user holds an ADMIN membership on the
+   open HQ and the HQ's owner is someone else, the HQ presents
+   as the owner's: a "Viewing as admin" banner pinned at the
+   very top of the app on every screen, the top-right medallion
+   carrying the OWNER's initials, and the hub showing the
+   owner's hero and their Notifications / Missions /
+   Achievements for this HQ, read-only. The owner record comes
+   from GET /api/tenant-owner (admin-gated server-side); the
+   shell caches it per tenant in state.adminOwner. Owner
+   identity, honestly sourced: partner HQs carry the Partner
+   Data profile name; other HQs have no person name anywhere in
+   the platform (identities hold email only), so the hero falls
+   back to the HQ display name beside the owner's login email.
+   An owner whose registry identity is still pending has never
+   signed in: their mission record reads as that honest empty
+   state, while their notifications (matched by recipient
+   email) still show.
+   The split that keeps this safe: the settings stack on the
+   Profile page (Appearance, Effects, Orb View, HWFeed,
+   Connections) keeps operating on the VIEWER's own state,
+   exactly as always; only the hero identity and the three hub
+   pages swap, and nothing in admin view writes against the
+   owner's data: no mark-read, no dismiss, no mission stamps
+   (missionEvent is a no-op in admin view, so the viewer's own
+   record is never stamped with work done in someone else's HQ
+   either; both records return untouched when admin view ends).
+   On the picker (no HQ open) and in the demo, admin view never
+   activates. */
+/* Screens where no HQ is open (the picker and the auth
+   screens): admin view never activates there, even though
+   state.tenant still names the last HQ visited. */
+const ADMIN_VIEW_OFF_SCREENS=new Set(['choose','choosegate','login','create','forgot','setpassword','loading','error','bidder']);
+function adminViewActive(){
+  if(state.demoMode||!state.user||!state.tenant) return false;
+  if(ADMIN_VIEW_OFF_SCREENS.has(state.screen)) return false;
+  const t=tenantEntry(state.tenant);
+  if(!t||t.role!=='admin') return false;
+  const o=state.adminOwner;
+  if(!o||o.tenant!==state.tenant||!o.owner) return false;
+  return !!o.owner.email&&o.owner.email.toLowerCase()!==String(state.user).toLowerCase();
+}
+/* The display name for the owner hero and medallion: the real
+   person name when a source carries one, else the HQ's own
+   display name (the documented fallback). */
+function adminOwnerName(){
+  const o=state.adminOwner&&state.adminOwner.owner;
+  if(!o) return '';
+  return o.name||o.tenantName||chooseTenantName(tenantEntry(state.tenant)||{})||'';
+}
+/* The banner: rendered from panel()/bare() like every other
+   fixed chrome root, so it rides every screen while its HQ is
+   open and clears the moment admin view ends. */
+function renderAdminBanner(){
+  const root=$('adminBannerRoot'); if(!root) return;
+  const on=adminViewActive();
+  document.body.classList.toggle('adminview', on);
+  root.innerHTML=on?`<div class="adminbanner" role="note"><b>Viewing as admin</b><span>${esc(chooseTenantName(tenantEntry(state.tenant)||{}))}</span></div>`:'';
+}
+/* Load (once per tenant per session) the owner record for the
+   open HQ when the viewer's membership on it is admin. Fired
+   from selectTenant beside refreshBell, never from inside a
+   render, so it cannot loop. A failure leaves admin view off:
+   the HQ renders as the viewer's own, never a guessed owner. */
+async function loadAdminOwner(){
+  if(state.demoMode||!ACCESS_TOKEN||!state.user||!state.tenant) return;
+  const t=tenantEntry(state.tenant);
+  if(!t||t.role!=='admin') return;
+  if(state.adminOwner&&state.adminOwner.tenant===state.tenant) return;
+  const slug=state.tenant;
+  try{
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/tenant-owner?tenant='+encodeURIComponent(slug));
+    if(state.tenant!==slug) return;
+    /* The rule's second half: admin view is viewing SOMEONE
+       ELSE's HQ. If the owner record is the viewer themself,
+       no admin view activates (no banner, no swap). */
+    if(r.owner&&r.owner.email&&state.user&&r.owner.email.toLowerCase()===state.user.toLowerCase()){
+      state.adminOwner={tenant:slug, owner:null};
+    }else{
+      state.adminOwner={tenant:slug, owner:r.owner||null, notifications:Array.isArray(r.notifications)?r.notifications:[], unreadCount:r.unreadCount||0, missionState:r.missionState||null, achievements:Array.isArray(r.achievements)?r.achievements:null};
+    }
+  }catch(e){
+    if(state.tenant===slug) state.adminOwner={tenant:slug, owner:null};
+  }
+  renderAdminBanner();
+  renderBell();
+  if(state.screen==='profile'||state.screen==='pprofile') render();
+}
+/* The render-time mission source override: while a hub page
+   renders in admin view, the mission helpers read the OWNER's
+   state (adopted from the tenant-owner payload into the same
+   normalized shape adoptMissionState produces) instead of the
+   viewer's. Set and cleared inside the one synchronous render,
+   so no other surface can ever observe it. */
+let missionOverride=null;
+function missionStateSrc(){ return missionOverride?missionOverride.missionState:state.missionState; }
+function missionProfileSrc(){ return missionOverride?missionOverride.profile:state.missionProfile; }
+function missionDailySrc(){ return missionOverride?missionOverride.dailyDef:state.missionDailyDef; }
+function adminMissionOverride(){
+  const o=state.adminOwner;
+  if(!o||!o.missionState) return null;
+  const ms=o.missionState;
+  return {
+    missionState:ms.missionState||{missions:{}},
+    profile:{xp:ms.xp??0, level:ms.level??1, title:ms.title??'Newcomer', nextLevelXp:ms.nextLevelXp??100},
+    dailyDef:ms.daily||null,
+  };
+}
+/* The hero under the override, for the Profile pages only: the
+   hero's standing line and ladder arc read the OWNER's record
+   in admin view, while the settings stack below the hero keeps
+   rendering the viewer's own state (its cards are the
+   viewer's, titled so). Outside admin view this is exactly
+   profileHeroHtml. */
+function heroWithOverride(o){
+  if(!adminViewActive()) return profileHeroHtml(o);
+  missionOverride=adminMissionOverride();
+  const html=profileHeroHtml(o);
+  missionOverride=null;
+  return html;
 }
 /* The client (opportunity) Profile screen (MissionHQ package,
    2026-12-14): the identity header from /api/me plus the SAME
@@ -3595,10 +3788,19 @@ function vProfile(){
   const row=(label,val)=>val?{label, val}:null;
   const fields=[row('Name', t?t.name:''), row('Email', state.user), row('HQ', t?chooseTenantName(t):''), row('Role', t?profileRoleLabel(t.role):'')].filter(Boolean);
   const field=label=>(fields.find(f=>f.label===label)||{}).val||'';
+  /* Admin View (2026-12-15): the hero is the HQ OWNER's (name
+     or the HQ-name fallback, owner login email, HQ and owner
+     role chips, the owner's standing line), and a framing line
+     marks the split before the viewer's own settings stack. */
+  const av=adminViewActive();
+  const heroHtml=av
+    ?heroWithOverride({name:adminOwnerName(), email:state.adminOwner.owner.email, chips:[row('HQ', t?chooseTenantName(t):''), row('Role', profileRoleLabel(state.adminOwner.owner.role))].filter(Boolean).map(c=>({label:c.label, val:c.val}))})
+    :profileHeroHtml({name:field('Name'), email:field('Email'), chips:fields.filter(f=>f.label==='HQ'||f.label==='Role')});
   panelClass('panel-profile');
   panel(`<h1 class="title">Profile</h1>
   ${hubMenuHtml()}
-  ${profileHeroHtml({name:field('Name'), email:field('Email'), chips:fields.filter(f=>f.label==='HQ'||f.label==='Role')})}
+  ${heroHtml}
+  ${av?`<p class="consoleintro" style="margin:0 0 14px">You are viewing this HQ as admin. The settings below are your own.</p>`:''}
   ${hwfeedSettingsHtml()}
   ${orbViewSettingsHtml()}
   ${effectsSettingsHtml()}
@@ -7743,12 +7945,18 @@ function vPartnerProfile(){
   if(!state.demoMode&&state.hubPage==='achievements'){ hubAchievementsPage(); return; }
   const v=info();
   const p=v.partner;
+  /* Admin View (2026-12-15): the hero (and the record's login
+     email row) are the HQ owner's, exactly as on the client
+     Profile form; the record fields themselves are the
+     owner's already. */
+  const av=adminViewActive();
+  const ownerEmail=av?state.adminOwner.owner.email:state.user;
   panelClass('panel-profile');
   if(!p){
     const hdr=(v.surface&&v.surface.header)||{};
     panel(`<h1 class="title">Profile</h1>
   ${hubMenuHtml()}
-  ${profileHeroHtml({name:hdr.name||'', email:state.user, chips:[]})}
+  ${heroWithOverride({name:av?adminOwnerName():(hdr.name||''), email:ownerEmail, chips:[]})}
   <div class="empty">Your record will appear here once it is connected.</div>
   ${hwfeedSettingsHtml()}
   ${orbViewSettingsHtml()}
@@ -7759,7 +7967,7 @@ function vPartnerProfile(){
   }
   const row=(label,val)=>val?`<div class="row"><span>${esc(label)}</span><b>${esc(val)}</b></div>`:'';
   const lanes=(p.revenueLanes||[]).length?`<div class="row"><span>Revenue lanes</span><b>${esc(p.revenueLanes.join(', '))}</b></div>`:'';
-  const rows=[row('Name', p.name),row('Partner ID', p.partnerId),row('Login email', state.user),row('Status', p.status),row('Currently', p.currently),
+  const rows=[row('Name', p.name),row('Partner ID', p.partnerId),row('Login email', ownerEmail),row('Status', p.status),row('Currently', p.currently),
     row('AI coordination', p.aiCoordStatus),row('AI scanner', p.aiScannerStatus),
     row('Last AI model', p.lastAiModel),row('Last AI task', p.lastAiTask),lanes,
     row('Onboarded', pDateText(p.onboarded)),row('Last meeting', pDateText(p.lastMeeting)),
@@ -7773,7 +7981,8 @@ function vPartnerProfile(){
   const hdr=(v.surface&&v.surface.header)||{};
   panel(`<h1 class="title">Profile</h1>
   ${hubMenuHtml()}
-  ${profileHeroHtml({name:p.name||'', email:state.user, chips:[{label:'Partner ID', val:p.partnerId||''}, {label:'Lane', val:hdr.lane||''}]})}
+  ${heroWithOverride({name:av?adminOwnerName():(p.name||''), email:ownerEmail, chips:[{label:'Partner ID', val:p.partnerId||''}, {label:'Lane', val:hdr.lane||''}]})}
+  ${av?`<p class="consoleintro" style="margin:0 0 14px">You are viewing this HQ as admin. The settings below are your own.</p>`:''}
   ${pfCardHtml('record', 'Your record', p.status||'', `<div class="rows">${rows}</div>`, {open:true})}
   ${hwfeedSettingsHtml()}
   ${orbViewSettingsHtml()}
@@ -16186,10 +16395,43 @@ function setHubPage(page){
    rule (back to where the hub was opened from). */
 function hubMissionsPage(){
   panelClass('panel-profile');
+  /* Admin View (2026-12-15): the owner's mission record,
+     read-only. An owner who has never signed in has no record:
+     the page says exactly that instead of borrowing the
+     viewer's. A signed-in owner's state renders through the
+     render-time override, set and cleared inside this call. */
+  if(adminViewActive()){
+    const o=state.adminOwner.owner;
+    if(!o.signedIn){
+      panel(`<h1 class="title">MissionHQ</h1>${hubMenuHtml()}<div class="empty">${esc(adminOwnerName())} has not signed in yet, so there is no mission record to show.</div>`, cornersLite(state.notifFrom==='home'?'home':'choose'), true);
+      return;
+    }
+    missionOverride=adminMissionOverride();
+    const html=missionsTabHtml();
+    missionOverride=null;
+    panel(html, cornersLite(state.notifFrom==='home'?'home':'choose'), true);
+    return;
+  }
   panel(missionsTabHtml(), cornersLite(state.notifFrom==='home'?'home':'choose'), true);
 }
 function hubAchievementsPage(){
   panelClass('panel-profile');
+  /* Admin View (2026-12-15): the owner's achievement record,
+     read-only, with the same not-signed-in honesty as the
+     Missions page. */
+  if(adminViewActive()){
+    const o=state.adminOwner.owner;
+    if(!o.signedIn){
+      panel(`<h1 class="title">Achievements</h1>${hubMenuHtml()}<div class="empty">${esc(adminOwnerName())} has not signed in yet, so there are no achievements to show.</div>`, cornersLite(state.notifFrom==='home'?'home':'choose'), true);
+      return;
+    }
+    missionOverride=adminMissionOverride();
+    const html=achievementsTabHtml();
+    missionOverride=null;
+    panel(html, cornersLite(state.notifFrom==='home'?'home':'choose'), true);
+    if(state.achView!=='list') startSphere();
+    return;
+  }
   panel(achievementsTabHtml(), cornersLite(state.notifFrom==='home'?'home':'choose'), true);
   loadBellAchievements();
   if(state.achView!=='list') startSphere();
@@ -16207,6 +16449,22 @@ async function openNotifs(from){
   await loadNotifs(true);
 }
 async function loadNotifs(markRead){
+  /* Admin View (2026-12-15): the page shows the OWNER's
+     notifications for this HQ from the tenant-owner payload,
+     filtered locally by the same type/view rules the endpoint
+     applies. READ-ONLY: markRead is ignored, no read-all call,
+     no state writes: opening this page changes nothing about
+     the owner's records. */
+  if(adminViewActive()){
+    const all=(state.adminOwner&&state.adminOwner.notifications)||[];
+    let rows=all.filter(n=>n.tenant===state.tenant);
+    if(state.notifType!=='all') rows=rows.filter(n=>n.type===state.notifType);
+    rows=rows.filter(n=>(state.notifView==='archived'?'archived':'active')===(n.view||'active'));
+    state.notifItems=rows;
+    state.notifFetchedUnread=new Set(all.filter(n=>n.state==='unread').map(n=>n.id));
+    if(state.screen==='profile'||state.screen==='pprofile') render();
+    return;
+  }
   /* Demo mode (2026-12-08): the center reads the sample items
      from the in-memory store; the notifications endpoint is an
      authenticated API and is never called from the demo. */
@@ -16245,8 +16503,11 @@ function vNotifs(){
      standard makes every multi-option filter a select, so the HQ,
      type, and Active/Archived filters are selects now; Archive,
      Ignore, and Report stay buttons, because they are actions. */
-  const tenantOpts=[['all','All HQs'],...(state.tenants||[]).map(t=>[t.tenant, t.name||tenantMeta(t.tenant).name])]
-    .map(([v,l])=>`<option value="${esc(v)}"${state.notifTenant===v?' selected':''}>${esc(l)}</option>`).join('');
+  /* Admin View (2026-12-15): the owner's set is this HQ's
+     only, so the HQ filter offers this HQ alone. */
+  const av=adminViewActive();
+  const tenantOpts=(av?[[state.tenant, (tenantEntry(state.tenant)||{}).name||tenantMeta(state.tenant).name]]:[['all','All HQs'],...(state.tenants||[]).map(t=>[t.tenant, t.name||tenantMeta(t.tenant).name])])
+    .map(([v,l])=>`<option value="${esc(v)}"${(av||state.notifTenant===v)?' selected':''}>${esc(l)}</option>`).join('');
   const typeOpts=NOTIF_TYPE_FILTERS.map(([v,l])=>`<option value="${esc(v)}"${state.notifType===v?' selected':''}>${esc(l)}</option>`).join('');
   const viewOpts=[['active','Active'],['archived','Archived']]
     .map(([v,l])=>`<option value="${v}"${state.notifView===v?' selected':''}>${l}</option>`).join('');
@@ -16261,17 +16522,18 @@ function vNotifs(){
       <span style="font-size:14px; color:var(--muted)">${unread?'<span class="notifdot"></span>':''}${esc(NOTIF_TYPE_LABELS[n.type]||n.type)}${n.tenantName?' · '+esc(n.tenantName):''} · ${esc(relTime(n.createdAt))}</span>
       <span style="font-size:15px; font-weight:650">${esc(n.title)}</span>
       ${n.body?`<span style="font-size:15px; color:var(--muted)">${esc(n.body)}</span>`:''}
-      <span class="chips" style="margin:4px 0 0">
+      ${av?'':`<span class="chips" style="margin:4px 0 0">
         <button class="chip" data-notif-archive="${esc(n.id)}">Archive</button>
         <button class="chip" data-notif-ignore="${esc(n.id)}">Ignore</button>
         ${state.confirmReportId===n.id?`<button class="chip" data-notif-report-confirm="${esc(n.id)}">Tap again to report</button>`:`<button class="chip" data-notif-report="${esc(n.id)}">Report</button>`}
-      </span>
+      </span>`}
     </div>`;
     }).join('');
   }
   panelClass('panel-profile');
   panel(`<h1 class="title">Notifications</h1>
   ${hubMenuHtml()}
+  ${av?`<p class="consoleintro" style="margin:0 0 14px">Viewing as admin: ${esc(adminOwnerName())}'s notifications for this HQ, read only.</p>`:''}
   <div class="notiffilters">
     <select class="field notifselect" id="notifTenantSel" aria-label="HQ filter">${tenantOpts}</select>
     <select class="field notifselect" id="notifTypeSel" aria-label="Type filter">${typeOpts}</select>
@@ -16280,6 +16542,11 @@ function vNotifs(){
   <div class="rows">${body}</div>`, cornersLite(state.notifFrom==='home'?'home':'choose'), true);
 }
 async function setNotifState(id,nextState){
+  /* Admin View (2026-12-15): no state writes against the
+     owner's notifications, ever. The page renders no action
+     chips in admin view; this guard is the belt to that
+     braces. */
+  if(adminViewActive()) return;
   /* Demo mode (2026-12-08): Archive, Ignore, and Report act on
      the sample store only (the row leaves the center, exactly
      as the live flow presents it); nothing is posted. */
@@ -16304,6 +16571,9 @@ async function setNotifState(id,nextState){
    center. */
 async function openNotification(id){
   const n=(state.notifItems||[]).find(x=>x.id===id); if(!n) return;
+  /* Admin View (2026-12-15): opening a row would mark the
+     owner's notification read; in admin view rows are inert. */
+  if(adminViewActive()) return;
   /* Demo mode (2026-12-08): sample notifications carry no deep
      link; opening one just marks it read in the sample store. */
   if(state.demoMode){ n.state='read'; return; }
