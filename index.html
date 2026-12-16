@@ -102,7 +102,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
    the amber tint only supports the words, never replaces them. */
 .freshline{font-size:14px; color:var(--muted); margin:2px 0 10px; text-align:left}
 .freshline.stale{color:#e8b34b; font-weight:650}
-.floorstrip-cap .freshline{margin:0 0 4px}
+.floorstrip-cap .freshline{margin:0}
 /* Loading skeletons (GUI P1, 2026-12-13; RES-0001 A4): layout
    shaped placeholders that reserve the screen's shape while
    its data loads, replacing the bare "Loading." text on the
@@ -1051,8 +1051,7 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
    operation row. It replaces the header band bar and the
    foot caption (.orbdash-bands / .orbdash-cap, retired).
    Geometry, pinned: centered on the bottom edge at
-   bottom:12px, width min(900px, calc(100% - 340px)): the
-   170px reserve on each side clears the corner stacks
+   bottom:12px; the side reserve clears the corner stacks
    (bottom-left: the Back pill ends near x=128, the HWFeed
    pill above it near x=64; bottom-right: the app cluster's
    left edge sits near 98px from the right, the Concierge
@@ -1080,10 +1079,39 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
    instant. The controls keep their full size and targets:
    only the chrome quieted. The geometry above (seat, width
    reserve, click transparency) is unchanged. */
+/* STRIPROW (2026-12-15, Hayden direct): the strip goes
+   LENGTHWISE. What TEMPLATE14 stacked in three rows (name
+   and verdict; the Band by row; the Show row) now reads as
+   ONE horizontal line, left to right: the floor name (fixed,
+   it never scrolls away), then a single scrolling line
+   carrying the verdict, the surface's own items (the Floor
+   tenant select, Tyler's phase bar, the partner legend),
+   the band widgets, and the caption items (freshness, the
+   thinning note) inline. Nothing wraps into a second row:
+   when the line outruns its seat it scrolls sideways inside
+   its own box, and every control stays reachable by that
+   scroll. The seat widens for the longer line (a 150px
+   reserve a side still clears both corner stacks, see the
+   TEMPLATE14 geometry note above); the phone seat is
+   unchanged, where the name instead truncates with an
+   ellipsis so the line keeps the rest of the width.
+   Amendment, same day: the Band by and Show controls are
+   COLLAPSED WIDGETS on the line. At rest the line carries
+   just the two small widget buttons, each naming its
+   current state (the active dimension; All or the lit
+   summary). The chips themselves live in the expansion
+   (.bandpop), a strip-level layer that rises ABOVE the
+   strip's top edge over the floor when a widget opens (it
+   cannot live inside the scrolling line: the line's
+   overflow would clip it). Hover (fine pointer) or a tap
+   opens a widget; moving away, tapping outside, Escape, or
+   making a selection collapses it; only one is open at a
+   time. The expansion carries no box either: its chips
+   float, under the same strip rule. */
 .floorstrip{
   position:absolute; left:50%; bottom:12px; transform:translateX(-50%); z-index:6;
-  width:min(900px,calc(100% - 340px));
-  display:flex; flex-direction:column; gap:4px;
+  width:min(1400px,calc(100% - 300px));
+  display:flex; flex-direction:row; align-items:center; gap:12px;
   padding:2px 6px; pointer-events:none;
   opacity:.55; transition:opacity .25s ease;
 }
@@ -1092,25 +1120,65 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
   .floorstrip{transition:none}
 }
 .floorstrip>*{pointer-events:auto}
-.floorstrip-head{display:flex; align-items:center; gap:10px}
-.floorstrip-name{margin:0; margin-right:auto; font-size:15px; font-weight:760; letter-spacing:-.3px; text-shadow:0 1px 10px rgba(0,0,0,.9), 0 0 3px rgba(0,0,0,.65)}
+.floorstrip-name{flex:none; margin:0; font-size:15px; font-weight:760; letter-spacing:-.3px; text-shadow:0 1px 10px rgba(0,0,0,.9), 0 0 3px rgba(0,0,0,.65)}
+.floorstrip-line{
+  flex:1 1 auto; min-width:0;
+  display:flex; flex-wrap:nowrap; align-items:center; gap:12px;
+  overflow-x:auto; overflow-y:hidden; padding:4px 2px;
+  scrollbar-width:none;
+}
+.floorstrip-line::-webkit-scrollbar{display:none}
+.floorstrip-line>*{flex:none}
 .floorstrip select.field{background:rgba(12,22,38,.88)}
-.floorstrip .homeorb-verdict{margin:0; text-align:left; font-size:13.5px}
-.floorstrip-bands{display:flex; flex-direction:column; gap:6px}
-.floorstrip-cap{text-align:left; font-size:12.5px; text-shadow:0 1px 8px rgba(0,0,0,.9), 0 0 3px rgba(0,0,0,.65)}
+.floorstrip .homeorb-verdict{margin:0; text-align:left; font-size:13.5px; white-space:nowrap}
+.floorstrip-bands{display:flex; flex-wrap:nowrap; align-items:center; gap:10px}
+.floorstrip-cap{display:contents; font-size:12.5px; text-shadow:0 1px 8px rgba(0,0,0,.9), 0 0 3px rgba(0,0,0,.65)}
+.floorstrip .freshline{margin:0; white-space:nowrap}
+.floorstrip #orbThinNote{margin:0; white-space:nowrap}
+.floorstrip #orbThinNote:empty{display:none}
+.floorstrip #partnerLegend:empty{display:none}
+.floorstrip #partnerLegend p{margin:0; white-space:nowrap}
 /* The strip's chips and segments are borderless (the rule):
    no box ground, no outline; a lit chip reads by its cyan
    text, its weight, and a soft underline, never colour
-   alone. Their targets stay at the humane 36px. */
-.floorstrip .chiprail .chip{background:transparent; border-color:transparent; min-height:36px; padding:5px 10px; font-size:13px}
+   alone. Their targets stay at the humane 36px. In the
+   line the chip rail never wraps (the line scrolls instead);
+   in the expansion it wraps into a floating stack. */
+.floorstrip .chiprail{flex-wrap:nowrap}
+.floorstrip .chiprail .chip{background:transparent; border-color:transparent; min-height:36px; padding:5px 10px; font-size:13px; flex:none}
 .floorstrip .chiprail .chip.on{border-color:transparent; box-shadow:inset 0 -2px 0 var(--cyan)}
-.floorstrip .pfseg{background:transparent; border-color:transparent; padding:0; gap:2px}
+.floorstrip .pfseg{background:transparent; border-color:transparent; padding:0; gap:2px; flex:none}
 .floorstrip .pfseg-btn{min-height:36px; padding:6px 10px; font-size:13.5px}
 .floorstrip .pfseg-btn.on{background:rgba(22,35,58,.6); border-color:transparent}
-.floorstrip #partnerBandBar{align-items:stretch; margin-top:0}
+.floorstrip #partnerBandBar{flex-direction:row; flex-wrap:nowrap; align-items:center; margin-top:0}
 .floorstrip #partnerBandBar .floorbandrow{justify-content:flex-start}
-.floorstrip .tylerlevel{margin:2px 0 0}
-.floorstrip .tylerback{justify-content:flex-start}
+.floorstrip #partnerTylerBar{display:flex; flex-wrap:nowrap; align-items:center; gap:10px}
+.floorstrip #partnerTylerBar:empty{display:none}
+.floorstrip .tylerlevel{margin:0; font-size:13.5px; white-space:nowrap}
+.floorstrip .tylerback{justify-content:flex-start; margin-top:0}
+/* STRIPROW amendment: the collapsed Band by / Show widgets
+   and their expansion. The widget button is quiet text in
+   the line's own register: the small caps label, the
+   current state in full weight, a caret. The expansion
+   layer (.bandpop) is a child of the strip, seated above
+   its top edge, left-aligned to the open widget by the
+   shell (renderStripPop); it is click-transparent like the
+   strip, only its chips take events, and it hides whole
+   when no widget is open. */
+.bandwidget{flex:none}
+.bandwidget-btn{display:flex; align-items:center; gap:7px; min-height:36px; padding:5px 8px; background:transparent; border:0; color:var(--ink); font:inherit; cursor:pointer; text-shadow:0 1px 8px rgba(0,0,0,.9), 0 0 3px rgba(0,0,0,.65)}
+.bandwidget-btn .floorbandlab{width:auto}
+.bandwidget-state{font-size:13.5px; font-weight:650; white-space:nowrap}
+.bandwidget-caret{font-size:10px; color:var(--muted)}
+.bandpop{
+  position:absolute; left:0; bottom:calc(100% + 6px); z-index:8;
+  display:flex; flex-wrap:wrap; align-items:center; gap:6px;
+  max-width:min(760px,94vw); pointer-events:none;
+}
+.bandpop[hidden]{display:none}
+.bandpop>*{pointer-events:auto}
+.bandpop .chiprail{flex-wrap:wrap}
+.bandpop .chip,.bandpop .pfseg-btn{text-shadow:0 1px 8px rgba(0,0,0,.9), 0 0 3px rgba(0,0,0,.65)}
 /* TEMPLATE14: the left edge panel (app pages). The Pages
    tab stacks above the field's own Stream/Feed tab on the
    left edge; the panel slides in from the left over the
@@ -1538,6 +1606,8 @@ html[data-theme="light"] .homeorb-actions .bigbtn:not(.primary){background:rgba(
 html[data-theme="light"] .floorstrip-name,
 html[data-theme="light"] .homeorb-title{text-shadow:0 1px 10px rgba(255,255,255,.8)}
 html[data-theme="light"] .floorstrip-cap{text-shadow:0 1px 8px rgba(255,255,255,.85)}
+html[data-theme="light"] .bandwidget-btn{text-shadow:0 1px 8px rgba(255,255,255,.85)}
+html[data-theme="light"] .bandpop .chip,html[data-theme="light"] .bandpop .pfseg-btn{text-shadow:0 1px 8px rgba(255,255,255,.85)}
 html[data-theme="light"] .homeorb-top .quiet{text-shadow:0 1px 8px rgba(255,255,255,.8)}
 html[data-theme="light"] .belltab,
 html[data-theme="light"] .mcard,
@@ -1619,6 +1689,13 @@ html[data-theme="light"] .pstateline{border-color:rgba(31,120,168,.4)}
      the generalized widgets that ride its outer edge at
      desktop widths hide instead: no outer edge is visible. */
   .floorstrip{bottom:118px; width:calc(100% - 150px); padding:4px 6px}
+  /* STRIPROW phone tier: the one-line strip is at its
+     tightest here, so the fixed name gives back width: it
+     may shrink and ellipsize (the full name is one tap away
+     in the picker), and the line scrolls what does not fit.
+     The expansion stays inside the viewport width. */
+  .floorstrip-name{flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13.5px}
+  .bandpop{max-width:calc(100vw - 24px)}
   .orbtab.pagetab{bottom:268px}
   .pagepanel{width:88%}
   .overlay-panel .popup{width:100vw}
@@ -1773,6 +1850,9 @@ const state={
      into the Feed / the partner browsers, visibly indicated
      and clearable; a tenant switch clears them). */
   floorLens:{dimension:'status', lit:[]}, floorQueueOpen:false,
+  /* STRIPROW amendment (2026-12-15): the strip's open band
+     widget ({which:'bandby'|'show', pinned} or null). */
+  stripPop:null,
   feedSetIds:null, feedSetLabel:'',
   pfeedSetIds:null, pfeedSetLabel:'', pfeedSetTenant:null,
   /* PARTNERORB (2026-12-15): the partner orb homes' lens map
@@ -5590,15 +5670,47 @@ function partnerSetSpec(){
    chip is the lane switcher's collective position
    (Collective for Austin and Michael, All for Regene and
    Tyler), so the switcher and the lens are one control. */
+/* STRIPROW amendment (2026-12-15): the partner resting bar
+   is the same pair of collapsed widgets as the floor's
+   (Band by, Show); the chips render only in the expansion
+   (partnerBandPopHtml). The Show widget's resting state is
+   the lane's All word (Collective on the split lanes) when
+   nothing is lit, else the lit summary in the floor's
+   shape. Tyler's phase bar is NOT a widget: it stays inline
+   in the line (tylerBarHtml), as do the legend and the
+   verdict. */
+function partnerShowSummary(){
+  const slug=state.tenant;
+  const lens=partnerLensOf(slug);
+  const lit=lens.lit||[];
+  const allLabel=(slug==='austin'||slug==='michael')?'Collective':'All';
+  if(!lit.length) return allLabel;
+  const counts=partnerBandCounts(lens.dimension);
+  const labels=lit.map(k=>{ const c=counts.find(x=>x.key===k); return c?c.label:k; });
+  return labels.length===1?labels[0]:labels[0]+' +'+(labels.length-1);
+}
 function partnerBandBarHtml(){
   const slug=state.tenant;
   const lens=partnerLensOf(slug);
+  const dimLabel=(partnerDimensionsFor(slug).find(([k])=>k===lens.dimension)||[])[1]||lens.dimension;
+  return `<span class="bandwidget"><button class="bandwidget-btn" data-strip-widget="bandby" aria-haspopup="true" aria-expanded="false"><span class="floorbandlab">Band by</span><span class="bandwidget-state">${esc(dimLabel)}</span><span class="bandwidget-caret" aria-hidden="true">▾</span></button></span>
+  <span class="bandwidget"><button class="bandwidget-btn" data-strip-widget="show" aria-haspopup="true" aria-expanded="false"><span class="floorbandlab">Show</span><span class="bandwidget-state">${esc(partnerShowSummary())}</span><span class="bandwidget-caret" aria-hidden="true">▾</span></button></span>`;
+}
+/* The partner expansion's contents, the floor pop's twin:
+   the dimension segment for Band by, the chip rail for Show
+   (the lane's All word first). Same data attributes, same
+   delegated routes, same behaviour as the inline bar had. */
+function partnerBandPopHtml(which){
+  const slug=state.tenant;
+  const lens=partnerLensOf(slug);
   const lit=new Set(lens.lit||[]);
-  const seg=partnerDimensionsFor(slug).map(([k,l])=>`<button class="pfseg-btn${lens.dimension===k?' on':''}" data-pband-dim="${esc(k)}" aria-pressed="${lens.dimension===k}">${esc(l)}</button>`).join('');
+  if(which==='bandby'){
+    const seg=partnerDimensionsFor(slug).map(([k,l])=>`<button class="pfseg-btn${lens.dimension===k?' on':''}" data-pband-dim="${esc(k)}" aria-pressed="${lens.dimension===k}">${esc(l)}</button>`).join('');
+    return `<div class="pfseg floorseg">${seg}</div>`;
+  }
   const chips=partnerBandCounts(lens.dimension).map(c=>`<button class="chip${lit.has(c.key)?' on':''}" data-pband-band="${esc(c.key)}" aria-pressed="${lit.has(c.key)}">${esc(c.label)} · ${c.count}</button>`).join('');
   const allLabel=(slug==='austin'||slug==='michael')?'Collective':'All';
-  return `<div class="floorbandrow"><span class="floorbandlab">Band by</span><div class="pfseg floorseg">${seg}</div></div>
-  <div class="floorbandrow"><span class="floorbandlab">Show</span><div class="chiprail"><button class="chip${lit.size===0?' on':''}" data-pband-all aria-pressed="${lit.size===0}">${allLabel}</button>${chips}</div></div>`;
+  return `<div class="chiprail"><button class="chip${lit.size===0?' on':''}" data-pband-all aria-pressed="${lit.size===0}">${allLabel}</button>${chips}</div>`;
 }
 /* The split counts behind the verdict line. Michael's words
    count only true lanes (an item whose evidence names no
@@ -5657,9 +5769,9 @@ function partnerLegendHtml(){
   if(!split) return '';
   const lens=partnerLensOf(slug);
   if(lens.dimension!==split.key||(lens.lit&&lens.lit.length)) return '';
-  if(slug==='austin') return `<p class="muted" style="margin:4px 0 0">REIStacked in the standard colours · <span class="legendsw" style="background:#7d9b4e"></span> ParkOS in warm earth green</p>`;
-  if(slug==='michael') return `<p class="muted" style="margin:4px 0 0">Gators in the standard colours · <span class="legendsw" style="background:#9a86c4"></span> Non-Gator PMLs in violet</p>`;
-  return `<p class="muted" style="margin:4px 0 0">${split.bands.map(b=>`<span class="legendsw" style="background:${b.tint}"></span> ${esc(b.label)}`).join(' · ')}</p>`;
+  if(slug==='austin') return `<p class="muted">REIStacked in the standard colours · <span class="legendsw" style="background:#7d9b4e"></span> ParkOS in warm earth green</p>`;
+  if(slug==='michael') return `<p class="muted">Gators in the standard colours · <span class="legendsw" style="background:#9a86c4"></span> Non-Gator PMLs in violet</p>`;
+  return `<p class="muted">${split.bands.map(b=>`<span class="legendsw" style="background:${b.tint}"></span> ${esc(b.label)}`).join(' · ')}</p>`;
 }
 /* The Feed overlay's rows: the working set when bands are
    lit (named in the header line), else the lane's records,
@@ -5715,6 +5827,7 @@ function refreshPartnerBandBar(){
   const body=$('partnerFeedBody');
   if(body) body.innerHTML=partnerFeedRowsHtml();
   refreshPartnerChrome();
+  if(typeof renderStripPop==='function') renderStripPop();
 }
 function refreshPartnerChrome(){
   const vEl=$('partnerVerdict');
@@ -5763,15 +5876,18 @@ function partnerOrbHtml(s,p,v){
       <div class="orbstream-body"><div id="partnerFeedBody">${partnerFeedRowsHtml()}</div>${partnerConsoleSectionsHtml(s)}</div>
     </div>
     <div class="floorstrip">
-      <div class="floorstrip-head"><h1 class="floorstrip-name">${esc(name)}</h1></div>
-      <p class="homeorb-verdict" id="partnerVerdict">${esc(partnerVerdictLine())}</p>
-      <div id="partnerTylerBar">${tylerBarHtml()}</div>
-      <div class="floorstrip-bands" id="partnerBandBar">${partnerBandBarHtml()}</div>
-      <div class="floorstrip-cap">
-        ${freshnessHtml(v.sync)}
-        <p class="muted" id="orbThinNote" style="margin:0"></p>
-        <div id="partnerLegend">${partnerLegendHtml()}</div>
+      <h1 class="floorstrip-name">${esc(name)}</h1>
+      <div class="floorstrip-line">
+        <p class="homeorb-verdict" id="partnerVerdict">${esc(partnerVerdictLine())}</p>
+        <div id="partnerTylerBar">${tylerBarHtml()}</div>
+        <div class="floorstrip-bands" id="partnerBandBar">${partnerBandBarHtml()}</div>
+        <div class="floorstrip-cap">
+          ${freshnessHtml(v.sync)}
+          <p class="muted" id="orbThinNote" style="margin:0"></p>
+          <div id="partnerLegend">${partnerLegendHtml()}</div>
+        </div>
       </div>
+      <div class="bandpop" id="stripPop" hidden></div>
     </div>
   </div>
   <div class="homeorb-top">
@@ -17035,13 +17151,82 @@ function floorQueueRank(recs){
    rendered by floorDashHtml and refreshed in place by
    refreshFloorBandBar (a lens change never re-renders the
    panel: the canvas and the field stay exactly as they are). */
+/* STRIPROW amendment (2026-12-15): the resting bar is two
+   collapsed widgets (Band by, Show), each a small button
+   naming its current state. The chips themselves render
+   only in the expansion (floorBandPopHtml, into #stripPop),
+   so at rest the strip carries no band or status chips at
+   all. The Show widget's state is the lit summary: All when
+   nothing is lit, else the first lit band's label with a
+   +N tail. */
+function floorShowSummary(){
+  const lit=state.floorLens.lit||[];
+  if(!lit.length) return 'All';
+  const bands=FLOOR_BANDS_BY_DIM[state.floorLens.dimension]||[];
+  const labels=lit.map(k=>{ const b=bands.find(x=>x.key===k); return b?b.label:k; });
+  return labels.length===1?labels[0]:labels[0]+' +'+(labels.length-1);
+}
 function floorBandBarHtml(){
   const dim=state.floorLens.dimension;
+  const dimLabel=(FLOOR_DIMENSIONS.find(([k])=>k===dim)||[])[1]||dim;
+  return `<span class="bandwidget"><button class="bandwidget-btn" data-strip-widget="bandby" aria-haspopup="true" aria-expanded="false"><span class="floorbandlab">Band by</span><span class="bandwidget-state">${esc(dimLabel)}</span><span class="bandwidget-caret" aria-hidden="true">▾</span></button></span>
+  <span class="bandwidget"><button class="bandwidget-btn" data-strip-widget="show" aria-haspopup="true" aria-expanded="false"><span class="floorbandlab">Show</span><span class="bandwidget-state">${esc(floorShowSummary())}</span><span class="bandwidget-caret" aria-hidden="true">▾</span></button></span>`;
+}
+/* The expansion's contents for the floor lens: the Band by
+   widget opens the dimension segment; the Show widget opens
+   the chip rail (All first, then the active dimension's
+   bands with their counts). The chips carry the same data
+   attributes the delegated handler has always routed, so a
+   selection behaves exactly as it did inline. */
+function floorBandPopHtml(which){
+  const dim=state.floorLens.dimension;
   const lit=new Set(state.floorLens.lit||[]);
-  const seg=FLOOR_DIMENSIONS.map(([k,l])=>`<button class="pfseg-btn${dim===k?' on':''}" data-floor-dim="${k}" aria-pressed="${dim===k}">${l}</button>`).join('');
+  if(which==='bandby'){
+    const seg=FLOOR_DIMENSIONS.map(([k,l])=>`<button class="pfseg-btn${dim===k?' on':''}" data-floor-dim="${k}" aria-pressed="${dim===k}">${l}</button>`).join('');
+    return `<div class="pfseg floorseg">${seg}</div>`;
+  }
   const chips=floorBandCounts(dim).map(c=>`<button class="chip${lit.has(c.key)?' on':''}" data-floor-band="${esc(c.key)}" aria-pressed="${lit.has(c.key)}">${esc(c.label)} · ${c.count}</button>`).join('');
-  return `<div class="floorbandrow"><span class="floorbandlab">Band by</span><div class="pfseg floorseg">${seg}</div></div>
-  <div class="floorbandrow"><span class="floorbandlab">Show</span><div class="chiprail"><button class="chip${lit.size===0?' on':''}" data-floor-all aria-pressed="${lit.size===0}">All</button>${chips}</div></div>`;
+  return `<div class="chiprail"><button class="chip${lit.size===0?' on':''}" data-floor-all aria-pressed="${lit.size===0}">All</button>${chips}</div>`;
+}
+/* The expansion machinery (STRIPROW amendment): one widget
+   open at a time, its state on state.stripPop ({which,
+   pinned} — pinned when a tap or click opened it, unpinned
+   when hover did). renderStripPop fills #stripPop from the
+   open surface's pop builder and seats it above the strip,
+   left-aligned to its widget and clamped to the strip's
+   width; with nothing open the layer hides whole. The bar
+   refreshes call it (defensively, so extracted sandboxes
+   without it never break) to keep an open expansion honest
+   across a data refresh; selections collapse it from the
+   shell's own listeners below. */
+function stripPopKind(){ return $('partnerBandBar')?'partner':'floor'; }
+function setStripPop(which, pinned){
+  state.stripPop=which?{which, pinned:!!pinned}:null;
+  renderStripPop();
+}
+function renderStripPop(){
+  if(typeof document==='undefined') return;
+  const open=state.stripPop;
+  document.querySelectorAll('.bandwidget-btn').forEach(b=>{
+    b.setAttribute('aria-expanded', open&&open.which===b.dataset.stripWidget?'true':'false');
+  });
+  const pop=$('stripPop');
+  if(!pop) return;
+  if(!open){ pop.hidden=true; pop.innerHTML=''; return; }
+  pop.setAttribute('aria-label', open.which==='bandby'?'Band by options':'Show options');
+  pop.innerHTML=stripPopKind()==='partner'?partnerBandPopHtml(open.which):floorBandPopHtml(open.which);
+  pop.hidden=false;
+  positionStripPop();
+}
+function positionStripPop(){
+  const pop=$('stripPop');
+  if(!pop||pop.hidden||!state.stripPop) return;
+  const btn=document.querySelector('.bandwidget-btn[data-strip-widget="'+state.stripPop.which+'"]');
+  const stripEl=pop.parentElement;
+  if(!btn||!stripEl) return;
+  const br=btn.getBoundingClientRect(), sr=stripEl.getBoundingClientRect();
+  const maxLeft=Math.max(0, stripEl.clientWidth-pop.offsetWidth);
+  pop.style.left=Math.max(0, Math.min(br.left-sr.left, maxLeft))+'px';
 }
 /* The Queue panel body: the set line, then the set grouped by
    HQ (largest group first), each group carrying its Review
@@ -17077,6 +17262,7 @@ function refreshFloorBandBar(){
   if(bar) bar.innerHTML=floorBandBarHtml();
   const body=$('floorQueueBody');
   if(body) body.innerHTML=floorQueueHtml();
+  if(typeof renderStripPop==='function') renderStripPop();
 }
 /* Lens memory: the stored lens is validated against the
    shell's own vocabularies before it is adopted (a dimension
@@ -17705,13 +17891,16 @@ function floorDashHtml(tenantOpts, familyOpts){
       <div class="orbstream-body">${floorStreamBodyHtml()}</div>
     </div>
     <div class="floorstrip">
-      <div class="floorstrip-head"><h1 class="floorstrip-name">Floor Feed</h1>
-      <select class="field notifselect" id="floorTenantSel" data-mission-target="floor-filter" aria-label="Tenant filter">${tenantOpts}</select></div>
-      <div class="floorstrip-bands" id="floorBandBar">${floorBandBarHtml()}</div>
-      <div class="floorstrip-cap">
-        ${state.floorTenant!=='all'?freshnessHtml(state.floorSync):''}
-        <p class="muted" id="orbThinNote" style="margin:4px 0 0"></p>
+      <h1 class="floorstrip-name">Floor Feed</h1>
+      <div class="floorstrip-line">
+        <select class="field notifselect" id="floorTenantSel" data-mission-target="floor-filter" aria-label="Tenant filter">${tenantOpts}</select>
+        <div class="floorstrip-bands" id="floorBandBar">${floorBandBarHtml()}</div>
+        <div class="floorstrip-cap">
+          ${state.floorTenant!=='all'?freshnessHtml(state.floorSync):''}
+          <p class="muted" id="orbThinNote" style="margin:0"></p>
+        </div>
       </div>
+      <div class="bandpop" id="stripPop" hidden></div>
     </div>
   </div>`;
 }
@@ -17803,13 +17992,16 @@ function homeOrbHtml(v, tag){
       <div class="orbstream-body"><div class="rows">${rows}</div></div>
     </div>
     <div class="floorstrip">
-      <div class="floorstrip-head"><h1 class="floorstrip-name">${esc(v.name)} OpportunityHQ${tag}</h1></div>
-      <p class="homeorb-verdict">${esc(homeVerdictLine())}</p>
-      <div class="floorstrip-bands" id="floorBandBar">${floorBandBarHtml()}</div>
-      <div class="floorstrip-cap">
-        ${freshnessHtml(v.sync)}
-        <p class="muted" id="orbThinNote" style="margin:0"></p>
+      <h1 class="floorstrip-name">${esc(v.name)} OpportunityHQ${tag}</h1>
+      <div class="floorstrip-line">
+        <p class="homeorb-verdict">${esc(homeVerdictLine())}</p>
+        <div class="floorstrip-bands" id="floorBandBar">${floorBandBarHtml()}</div>
+        <div class="floorstrip-cap">
+          ${freshnessHtml(v.sync)}
+          <p class="muted" id="orbThinNote" style="margin:0"></p>
+        </div>
       </div>
+      <div class="bandpop" id="stripPop" hidden></div>
     </div>
   </div>
   <div class="homeorb-top">
@@ -17864,12 +18056,15 @@ function demoOrbHomeHtml(v, tag){
       <div class="orbstream-body"><div class="rows">${rows}</div></div>
     </div>
     <div class="floorstrip">
-      <div class="floorstrip-head"><h1 class="floorstrip-name">${esc(v.name)} OpportunityHQ${tag}</h1></div>
-      <p class="homeorb-verdict">${esc(homeVerdictLine())}</p>
-      <div class="floorstrip-bands" id="floorBandBar">${floorBandBarHtml()}</div>
-      <div class="floorstrip-cap">
-        <p class="muted" id="orbThinNote" style="margin:0"></p>
+      <h1 class="floorstrip-name">${esc(v.name)} OpportunityHQ${tag}</h1>
+      <div class="floorstrip-line">
+        <p class="homeorb-verdict">${esc(homeVerdictLine())}</p>
+        <div class="floorstrip-bands" id="floorBandBar">${floorBandBarHtml()}</div>
+        <div class="floorstrip-cap">
+          <p class="muted" id="orbThinNote" style="margin:0"></p>
+        </div>
       </div>
+      <div class="bandpop" id="stripPop" hidden></div>
     </div>
   </div>
   <div class="homeorb-top">
@@ -19407,6 +19602,46 @@ document.addEventListener('pointermove',e=>{
   pfWarpProp(p, '--pfwo', '1');
 },{passive:true});
 document.addEventListener('click',e=>{ if(e.target.id==='overlay'){ if(state.paletteOpen) closePalette(); else closePopup(); } });
+/* STRIPROW amendment: the strip widgets' open and collapse
+   discipline, on its own listeners so the standing delegated
+   click branches (and their pins) are untouched. Hover on a
+   fine pointer opens a widget unpinned; a tap or click on
+   the widget button pins it open (a second tap collapses
+   it); moving the pointer out of the widget-and-expansion
+   zone collapses an unpinned widget; a selection inside the
+   expansion (any of the chips' standing data routes, which
+   the main handler above this file's listener set performs)
+   collapses it; a click anywhere outside, or Escape,
+   collapses it. Only one widget is ever open: setStripPop
+   holds the single state. */
+document.addEventListener('pointerover',e=>{
+  if(!window.matchMedia||!matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+  const w=e.target.closest&&e.target.closest('.bandwidget');
+  if(w){ const btn=w.querySelector('.bandwidget-btn'); if(btn&&(!state.stripPop||state.stripPop.which!==btn.dataset.stripWidget)) setStripPop(btn.dataset.stripWidget,false); }
+});
+document.addEventListener('pointerout',e=>{
+  if(!state.stripPop||state.stripPop.pinned) return;
+  const inZone=n=>!!(n&&n.closest&&(n.closest('.bandwidget')||n.closest('.bandpop')));
+  if(inZone(e.target)&&!inZone(e.relatedTarget)) setStripPop(null);
+});
+document.addEventListener('click',e=>{
+  const btn=e.target.closest&&e.target.closest('.bandwidget-btn');
+  if(btn){
+    const which=btn.dataset.stripWidget;
+    if(state.stripPop&&state.stripPop.which===which&&state.stripPop.pinned) setStripPop(null);
+    else setStripPop(which,true);
+    return;
+  }
+  if(e.target.closest&&e.target.closest('[data-floor-band],[data-floor-dim],[data-floor-all],[data-pband-band],[data-pband-dim],[data-pband-all]')){
+    setTimeout(()=>setStripPop(null),0);
+    return;
+  }
+  if(state.stripPop&&!(e.target.closest&&e.target.closest('.bandpop'))) setStripPop(null);
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&state.stripPop) setStripPop(null);
+});
+document.addEventListener('scroll',()=>{ if(state.stripPop) positionStripPop(); },true);
 document.addEventListener('keydown',e=>{
   /* Command palette keys (GUI P4): while the palette is open it
      owns the keyboard: Escape closes it (with focus returned),
