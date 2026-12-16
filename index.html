@@ -4556,6 +4556,27 @@ function renderBell(){
    initials derive from the login email (the /api/me payload
    carries no person name today); partner tenants keep their
    existing Profile screen, everyone else gets the client one. */
+/* PERSONNAME (Hayden, 2026-12-15): the signed-in user's own
+   personal name, from the sources the shell legitimately
+   holds, or '' when it holds none. First source: the name
+   /api/me serves for the identity itself (identities
+   .display_name, migration 051), adopted into state.profile
+   at bootstrap and kept current by the Profile save — the
+   same value EDITPROFILE's Your details card reads. Second:
+   the partner record name, keyed to the open tenant in DATA
+   (partner tenants render their own Profile form, which
+   leads with that same name). Callers must NOT fall back to
+   the tenant's display name: the person supersedes the
+   brand, never borrows it. This is the one place that
+   resolves the person's name for the client Profile hero. */
+function profilePersonName(){
+  const mine=state.profile?state.profile.name:null;
+  if(mine) return mine;
+  const v=(typeof DATA!=='undefined'&&DATA&&state.tenant)?DATA[state.tenant]:null;
+  const p=v&&v.partner;
+  if(p&&p.name) return p.name;
+  return '';
+}
 function profileInitials(){
   const local=String(state.user||'').split('@')[0];
   const toks=local.split(/[^a-zA-Z]+/).filter(Boolean);
@@ -4664,11 +4685,25 @@ function renderAdminBanner(){
   if(state.adminSearchIndex>=state.adminSearchItems.length) state.adminSearchIndex=0;
   const open=adminBannerIsOpen();
   const o=state.adminOwner.owner;
-  const ownerLine=[adminOwnerName(), o.email||'', profileRoleLabel(o.role), o.signedIn?'Signed in':'Not signed in yet'].filter(Boolean).join(' · ');
+  /* PERSONNAME (Hayden, 2026-12-15): the person supersedes
+     the brand in the hero. When the owner record carries a
+     personal name, the head leads with the PERSON and the
+     brand drops to the owner line, ahead of the email, role,
+     and signed-in facts it already carried. When the record
+     carries no personal name, today's rendering stands
+     unchanged: the head leads with the HQ name and the owner
+     line opens with the adminOwnerName fallback. */
+  const personName=o.name||'';
+  const brandName=chooseTenantName(tenantEntry(state.tenant)||{});
+  const heroName=personName||brandName;
+  const ownerLine=(personName
+    ? [o.tenantName||brandName, o.email||'', profileRoleLabel(o.role), o.signedIn?'Signed in':'Not signed in yet']
+    : [adminOwnerName(), o.email||'', profileRoleLabel(o.role), o.signedIn?'Signed in':'Not signed in yet']
+  ).filter(Boolean).join(' · ');
   root.innerHTML=`<div class="adminbanner${open?' open':''}" role="note">
     <button type="button" class="adminbanner-line" id="adminBannerLine" aria-label="Viewing as admin banner" aria-expanded="${open?'true':'false'}" aria-controls="adminBannerPanel"></button>
     <div class="adminbanner-panel" id="adminBannerPanel">
-      <div class="adminbanner-head"><b>Viewing as admin</b><span>${esc(chooseTenantName(tenantEntry(state.tenant)||{}))}</span></div>
+      <div class="adminbanner-head"><b>Viewing as admin</b><span>${esc(heroName)}</span></div>
       ${ownerLine?`<div class="adminbanner-owner">${esc(ownerLine)}</div>`:''}
       <div class="adminsearch">
         <label class="adminsearch-label" for="adminSearchInput">Search HQ</label>
@@ -4999,12 +5034,21 @@ function vProfile(){
   if(!state.demoMode&&state.hubPage==='achievements'){ hubAchievementsPage(); return; }
   const t=tenantEntry(state.tenant);
   /* Profile overhaul (2026-12-14): the identity fields are the
-     same four the screen has always carried (name and role
-     from /api/me, the login email, the HQ display name); they
-     render as the hero now, name and email as its lines and
-     HQ and role as its chips. */
+     same the screen has always carried (the login email, the
+     HQ display name, the role from /api/me); they render as
+     the hero now, email as its line and HQ and role as its
+     chips. PERSONNAME (Hayden, 2026-12-15): the hero's name
+     line is the PERSON's, resolved by the one helper
+     profilePersonName (the /api/me identity name first, the
+     partner record name second, never the brand). EDITPROFILE
+     (2026-12-15) fed the hero from state.profile with a
+     fallback to the tenant entry's name; that fallback was
+     the HQ's brand standing in the person's slot, and the
+     helper supersedes it: where the helper holds a person
+     name the rendering is exactly EDITPROFILE's, and where
+     it holds none, no name line stands in for the person. */
   const row=(label,val)=>val?{label, val}:null;
-  const fields=[row('Name', t?t.name:''), row('Email', state.user), row('HQ', t?chooseTenantName(t):''), row('Role', t?profileRoleLabel(t.role):'')].filter(Boolean);
+  const fields=[row('Email', state.user), row('HQ', t?chooseTenantName(t):''), row('Role', t?profileRoleLabel(t.role):'')].filter(Boolean);
   const field=label=>(fields.find(f=>f.label===label)||{}).val||'';
   /* Admin View (2026-12-15): the hero is the HQ OWNER's (name
      or the HQ-name fallback, owner login email, HQ and owner
@@ -5013,7 +5057,7 @@ function vProfile(){
   const av=adminViewActive();
   const heroHtml=av
     ?heroWithOverride({name:adminOwnerName(), email:state.adminOwner.owner.email, chips:[row('HQ', t?chooseTenantName(t):''), row('Role', profileRoleLabel(state.adminOwner.owner.role))].filter(Boolean).map(c=>({label:c.label, val:c.val}))})
-    :profileHeroHtml({name:(state.profile&&state.profile.name)||field('Name'), email:field('Email'), chips:fields.filter(f=>f.label==='HQ'||f.label==='Role')});
+    :profileHeroHtml({name:profilePersonName(), email:field('Email'), chips:fields.filter(f=>f.label==='HQ'||f.label==='Role')});
   panelClass('panel-profile');
   panel(`<h1 class="title">Profile</h1>
   ${hubMenuHtml()}
