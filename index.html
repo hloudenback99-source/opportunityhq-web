@@ -787,6 +787,16 @@ html[data-theme="light"] .mext-arrow{background:rgba(23,43,66,.06)}
   .pfcard-toggle .chev{transition:none}
 }
 .pfdesc{color:var(--muted); font-size:15px; line-height:1.5; margin:0 0 12px}
+/* EDITPROFILE (2026-12-15): the Your details editor's fields,
+   in the profile stack's own idiom (the card is pfCardHtml;
+   the buttons are .mshow pills like the missions card's). */
+.pfedit-label{display:block; font-size:14px; font-weight:650; color:var(--muted); margin:0 0 12px}
+.pfinput{display:block; width:100%; margin-top:6px; padding:11px 12px; border-radius:10px; border:1px solid var(--line); background:rgba(10,18,32,.45); font:inherit; font-size:16px; font-weight:550; color:var(--ink)}
+.pfinput:focus-visible{outline:2px solid var(--cyan); outline-offset:1px}
+html[data-theme="light"] .pfinput{background:rgba(255,255,255,.8)}
+.pfedit-actions{display:flex; flex-wrap:wrap; gap:8px; margin:2px 0 14px}
+.pfedit-actions .mshow{margin-top:0}
+.pfedit-err{color:#e5484d; font-size:14.5px; line-height:1.45; margin:0 0 12px}
 /* The hub sub-menu (Profile hub, 2026-12-14): the bell panel's
    tab row, evolved into the hub's page switcher in the card
    idiom. The current page is named by weight and the gold
@@ -1896,6 +1906,13 @@ const state={
      card as the user left it. Absent key = the card's default
      (the partner record card open, the rest closed). */
   pfOpen:null,
+  /* EDITPROFILE (2026-12-15): the person's own display name
+     and phone from /api/me (migration 051; null until set),
+     and the Profile screen's editor state ({name, phone,
+     error, busy} while editing, else null). Runtime mirrors
+     of the server record; the save writes through and adopts
+     the answer, so a re-render never shows a stale value. */
+  profile:null, profileEdit:null,
   missionFocus:null, sessionStepDone:false, missionNudgeDone:false,
   /* Mission tracking (MISSIONTRACK, 2026-12-15): the mission
      extension's collapse state and its last step-completion
@@ -2125,6 +2142,11 @@ async function bootstrap(){
   try{
     const me=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/me');
     state.user=me.email;
+    /* EDITPROFILE (2026-12-15): adopt the person's own
+       profile (display name + phone) from the same answer;
+       absent fields (an older API) read as never set. */
+    state.profile={name:me.name||null, phone:me.phone||null};
+    state.profileEdit=null;
     /* MOBILEFIX item 9: the demo tenant is a client-side fiction
        and never a chooser entry for a signed-in user; filter it
        at the one place the real list lands, defensively. */
@@ -4881,6 +4903,90 @@ function heroWithOverride(o){
   missionOverride=null;
   return html;
 }
+/* EDITPROFILE (Hayden, 2026-12-15): the Your details card at
+   the top of the Profile screen. The signed-in person edits
+   their own DISPLAY NAME and PHONE here; the values are the
+   identity profile /api/me serves (migration 051) and the
+   save writes through POST /api/me/profile, adopting the
+   answer so the hero and this card move together. The EMAIL
+   row is read-only in both states, with the reason in words:
+   the email is the login, and only HaydenWorks changes it.
+   Nothing else is editable. Demo renders no card (the
+   profile stack's standing Standard 7 treatment: hero and
+   settings cards all render nothing in demo), and admin
+   view renders none either: the admin Profile is the HQ
+   OWNER's record, read-only, even though the settings below
+   it are the viewer's own. One renderer for both Profile
+   forms, so the two cannot drift. */
+function profileDetailsHtml(){
+  if(state.demoMode||adminViewActive()) return '';
+  const prof=state.profile||{name:null, phone:null};
+  const edit=state.profileEdit;
+  const emailRow=`<div class="row"><span>Email</span><b>${esc(state.user||'')}</b></div>`;
+  const emailNote=`<p class="pfdesc" style="margin-top:10px">This is your login email, so it cannot be changed here. HaydenWorks can change it for you.</p>`;
+  let body='';
+  if(edit){
+    body=`<label class="pfedit-label">Name<input id="profileNameInput" class="pfinput" type="text" maxlength="80" autocomplete="name" value="${esc(edit.name||'')}"></label>
+    <label class="pfedit-label">Phone<input id="profilePhoneInput" class="pfinput" type="tel" autocomplete="tel" value="${esc(edit.phone||'')}"></label>
+    ${edit.error?`<p class="pfedit-err" role="alert">${esc(edit.error)}</p>`:''}
+    <div class="pfedit-actions"><button type="button" class="mshow" data-profile-save="1"${edit.busy?' disabled':''}>${edit.busy?'Saving…':'Save'}</button><button type="button" class="mshow" data-profile-cancel="1">Cancel</button></div>
+    <div class="rows">${emailRow}</div>${emailNote}`;
+  }else{
+    const val=(v)=>v?esc(v):'Not set';
+    body=`<div class="rows"><div class="row"><span>Name</span><b>${val(prof.name)}</b></div><div class="row"><span>Phone</span><b>${val(prof.phone)}</b></div>${emailRow}</div>${emailNote}
+    <div class="pfedit-actions"><button type="button" class="mshow" data-profile-edit="1">Edit name and phone</button></div>`;
+  }
+  return pfCardHtml('details', 'Your details', edit?'Editing':(prof.name||''), body, {open:true});
+}
+/* Open the editor on the person's current values, with the
+   card held open (the stored card choice would otherwise be
+   able to hide the form the user just asked for). */
+function startProfileEdit(){
+  if(state.demoMode||adminViewActive()) return;
+  const prof=state.profile||{name:null, phone:null};
+  state.profileEdit={name:prof.name||'', phone:prof.phone||'', error:'', busy:false};
+  state.pfOpen={...(state.pfOpen||{}), details:true};
+  render();
+}
+/* Cancel keeps the stored values exactly as they were; the
+   inputs' contents die with the edit state. */
+function cancelProfileEdit(){
+  state.profileEdit=null;
+  render();
+}
+/* The save: read the two inputs, hold the form open with a
+   busy state, write through the one endpoint, and adopt the
+   server's answer (its stored, trimmed values) into
+   state.profile before the re-render, so the hero's name and
+   the card agree. A failure keeps the typed values in the
+   edit state and surfaces the problem in place; nothing is
+   adopted. A 503 (the store not available yet) says so in
+   words rather than blaming the values. */
+async function saveProfileDetails(){
+  const edit=state.profileEdit;
+  if(!edit||edit.busy) return;
+  const nameEl=$('profileNameInput'), phoneEl=$('profilePhoneInput');
+  const name=nameEl?nameEl.value.trim():'';
+  const phone=phoneEl?phoneEl.value.trim():'';
+  edit.name=name; edit.phone=phone;
+  if(!name){ edit.error='Your name cannot be empty.'; render(); return; }
+  edit.busy=true; edit.error='';
+  render();
+  try{
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/me/profile', {method:'POST', body:JSON.stringify({name, phone})});
+    state.profile={name:(r&&r.profile&&r.profile.name)||null, phone:(r&&r.profile&&r.profile.phone)||null};
+    state.profileEdit=null;
+  }catch(e){
+    const ed=state.profileEdit;
+    if(ed){
+      ed.busy=false;
+      ed.error=(e&&e.status===503)
+        ?'Saving is not available right now. Please try again later.'
+        :'That could not be saved. Check the name and phone, then try again.';
+    }
+  }
+  render();
+}
 /* The client (opportunity) Profile screen (MissionHQ package,
    2026-12-14): the identity header from /api/me plus the SAME
    section stack the partner profile renders, called through the
@@ -4907,12 +5013,13 @@ function vProfile(){
   const av=adminViewActive();
   const heroHtml=av
     ?heroWithOverride({name:adminOwnerName(), email:state.adminOwner.owner.email, chips:[row('HQ', t?chooseTenantName(t):''), row('Role', profileRoleLabel(state.adminOwner.owner.role))].filter(Boolean).map(c=>({label:c.label, val:c.val}))})
-    :profileHeroHtml({name:field('Name'), email:field('Email'), chips:fields.filter(f=>f.label==='HQ'||f.label==='Role')});
+    :profileHeroHtml({name:(state.profile&&state.profile.name)||field('Name'), email:field('Email'), chips:fields.filter(f=>f.label==='HQ'||f.label==='Role')});
   panelClass('panel-profile');
   panel(`<h1 class="title">Profile</h1>
   ${hubMenuHtml()}
   ${heroHtml}
   ${av?`<p class="consoleintro" style="margin:0 0 14px">You are viewing this HQ as admin. The settings below are your own.</p>`:''}
+  ${profileDetailsHtml()}
   ${hwfeedSettingsHtml()}
   ${orbViewSettingsHtml()}
   ${effectsSettingsHtml()}
@@ -10070,6 +10177,7 @@ function vPartnerProfile(){
   ${hubMenuHtml()}
   ${heroWithOverride({name:av?adminOwnerName():(hdr.name||''), email:ownerEmail, chips:[]})}
   <div class="empty">Your record will appear here once it is connected.</div>
+  ${profileDetailsHtml()}
   ${hwfeedSettingsHtml()}
   ${orbViewSettingsHtml()}
   ${effectsSettingsHtml()}
@@ -10095,6 +10203,7 @@ function vPartnerProfile(){
   ${hubMenuHtml()}
   ${heroWithOverride({name:av?adminOwnerName():(p.name||''), email:ownerEmail, chips:[{label:'Partner ID', val:p.partnerId||''}, {label:'Lane', val:hdr.lane||''}]})}
   ${av?`<p class="consoleintro" style="margin:0 0 14px">You are viewing this HQ as admin. The settings below are your own.</p>`:''}
+  ${profileDetailsHtml()}
   ${pfCardHtml('record', 'Your record', p.status||'', `<div class="rows">${rows}</div>`, {open:true})}
   ${hwfeedSettingsHtml()}
   ${orbViewSettingsHtml()}
@@ -12214,6 +12323,13 @@ document.addEventListener('click',e=>{
      and the hub re-renders so the label answers at once; the
      window's own arrow collapses / expands it in place. */
   if(b.dataset.missionTrack){ setMissionTracked(b.dataset.missionTrack, !missionIsTracked(b.dataset.missionTrack)); render(); return; }
+  /* EDITPROFILE (2026-12-15): the Your details editor's three
+     controls. Save reads the inputs itself (they are not form
+     fields; nothing submits), so the values ride state, not
+     the DOM, across the busy re-render. */
+  if(b.dataset.profileEdit){ startProfileEdit(); return; }
+  if(b.dataset.profileSave){ saveProfileDetails(); return; }
+  if(b.dataset.profileCancel){ cancelProfileEdit(); return; }
   if(b.dataset.missionTrackDaily){ setDailyTracked(!dailyIsTracked()); render(); return; }
   if(b.dataset.mextCollapse){ state.trackerCollapsed=true; renderMissionTracker(); return; }
   if(b.dataset.mextExpand){ state.trackerCollapsed=false; renderMissionTracker(); return; }
