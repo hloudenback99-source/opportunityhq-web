@@ -3210,9 +3210,19 @@ function missionNudgesOn(){
 }
 
 let missionSaveTimer=null;
-function saveMissionState(){
+/* The admin-view refusal guards mission STAMPS: work done in
+   someone else's HQ never lands on the viewer's record, and
+   nothing writes the owner's (missionEvent's own gate, and
+   this one on its save). The hub's own-record controls (the
+   tracking toggles, the nudges toggle) are the exception:
+   they are the viewer deliberately editing their OWN record
+   from their own hub page, which is the viewer's page in
+   every context since FULLPASS, so they save through with
+   ownRecord set. The write itself is identity-keyed
+   server-side; it can only ever land on the viewer's record. */
+function saveMissionState(ownRecord){
   if(state.demoMode||!state.missionState) return;
-  if(adminViewActive()) return;
+  if(adminViewActive()&&!ownRecord) return;
   if(missionSaveTimer) clearTimeout(missionSaveTimer);
   missionSaveTimer=setTimeout(async ()=>{
     missionSaveTimer=null;
@@ -3535,7 +3545,7 @@ function setMissionTracked(mkey, on){
   ms.tracked=ms.tracked||{missions:{}, daily:null};
   ms.tracked.missions=ms.tracked.missions||{};
   ms.tracked.missions[mkey]=!!on;
-  saveMissionState();
+  saveMissionState(true);
   renderMissionTracker();
   refreshMissionPulse();
 }
@@ -3546,7 +3556,7 @@ function setDailyTracked(on){
   const ms=state.missionState;
   ms.tracked=ms.tracked||{missions:{}, daily:null};
   ms.tracked.daily={date:def.date, on:!!on};
-  saveMissionState();
+  saveMissionState(true);
   renderMissionTracker();
   refreshMissionPulse();
 }
@@ -3745,14 +3755,18 @@ function hubMenuHtml(){
 }
 
 function missionsTabHtml(){
-  /* Admin View (2026-12-15): in admin view this renders the
-     OWNER's record through the mission source override the hub
-     page set for this render, read-only: no nudges toggle, no
-     Show me (those act on the viewer's own record). */
-  const av=adminViewActive();
+  /* FULLPASS (2026-12-15): this renderer serves only the
+     hub's Missions page, and that page is always the VIEWER's
+     own record (see hubMissionsPage): the ladder, the Show me
+     buttons, the tracking toggles, and the nudges toggle all
+     act on the viewer's own state, in and out of admin view.
+     The one render that still reads the owner's record
+     through the mission source override is the Profile hero
+     (heroWithOverride), which sets and clears the override
+     itself and never passes through here. */
   const ms=missionStateSrc();
   const tabs=hubMenuHtml();
-  if(!ms){ if(!av) loadHwfeedSettings(); return `<h1 class="title">MissionHQ</h1>${tabs}<div class="empty">Loading your missions…</div>`; }
+  if(!ms){ loadHwfeedSettings(); return `<h1 class="title">MissionHQ</h1>${tabs}<div class="empty">Loading your missions…</div>`; }
   const prof=missionProfileSrc()||{level:1, title:'Newcomer'};
   const card=missionCardDef();
   const active=missionActiveDef();
@@ -3769,13 +3783,12 @@ function missionsTabHtml(){
       return `<div class="mstep${done?' done':isCur?' current':''}">
         <span class="mmark">${done?'✓':''}</span>
         <span><span class="mt">${esc(s.label)}</span>${progress}
-        ${done?'':`<div class="mh">${esc(s.hint)}</div>${av?'':`<button class="mshow" data-mission-show="${card.key}:${s.key}">Show me</button>`}`}
+        ${done?'':`<div class="mh">${esc(s.hint)}</div><button class="mshow" data-mission-show="${card.key}:${s.key}">Show me</button>`}
         </span></div>`;
     }).join('');
     /* Mission tracking (MISSIONTRACK, 2026-12-15): the card's
-       tracking toggle, in the Show me button's idiom. Not in
-       admin view (the record is the owner's, read-only). */
-    const trackBtn=av?'':`<button class="mshow" data-mission-track="${card.key}">${missionIsTracked(card.key)?'Stop tracking':'Track this mission'}</button>`;
+       tracking toggle, in the Show me button's idiom. */
+    const trackBtn=`<button class="mshow" data-mission-track="${card.key}">${missionIsTracked(card.key)?'Stop tracking':'Track this mission'}</button>`;
     cardHtml=`<div class="mcard"><h3>${esc(card.name)}</h3><p class="mpurpose">${esc(card.purpose)}</p>${trackBtn}${rows}</div>`;
   }
   const ladder=MISSION_DEFS.map((d, i)=>{
@@ -3796,14 +3809,14 @@ function missionsTabHtml(){
       dailyHtml=`<div class="mcard mdaily"><h3>Today's Mission</h3>
       <p class="mpurpose">${esc(MISSION_DAILY_TITLES[def.type]||def.label)}</p>
       <div>${progress} of ${def.quota} ${esc(MISSION_DAILY_WORDS[def.type]||'done')}${doneLine}</div>
-      ${av?'':`<button class="mshow" data-mission-track-daily="1">${dailyIsTracked()?'Stop tracking':'Track this mission'}</button>`}</div>`;
+      <button class="mshow" data-mission-track-daily="1">${dailyIsTracked()?'Stop tracking':'Track this mission'}</button></div>`;
     }
   }else{
     dailyHtml=`<p class="mpurpose" style="margin-top:16px">Complete Helpful Start to unlock daily missions.</p>`;
   }
   return `<div class="mhead"><h1 class="title">MissionHQ</h1><span class="mchip">L${prof.level} · ${esc(prof.title)}</span></div>
   ${tabs}
-  ${av?`<p class="mpurpose" style="margin-top:10px">Viewing as admin: this is ${esc(adminOwnerName())}'s record, read only.</p>`:`<label class="mtoggle"><input type="checkbox" id="missionNudgesToggle"${ms.nudges!==false?' checked':''}> Nudges</label>`}
+  <label class="mtoggle"><input type="checkbox" id="missionNudgesToggle"${ms.nudges!==false?' checked':''}> Nudges</label>
   ${cardHtml}
   <div class="mladder">${ladder}</div>
   ${dailyHtml}`;
@@ -3812,16 +3825,15 @@ function missionsTabHtml(){
 /* The Achievements tab: the level header, then the Sphere of
    Achievements (default) or the plain record list. The record
    is the viewer's own HWFeed events, fetched on first open. */
-/* The achievements record source: the owner's events in
-   admin view (already loaded with the tenant-owner payload),
-   the viewer's own record otherwise. */
+/* The achievements record source: the viewer's own record,
+   in every context (FULLPASS, 2026-12-15: achievements are
+   the viewer's permanent personal record; the tenant-owner
+   payload's achievements copy no longer feeds this page). */
 function achEventsSrc(){
-  if(adminViewActive()) return state.adminOwner?(state.adminOwner.achievements||[]):[];
   return state.bellAch;
 }
 async function loadBellAchievements(){
   if(state.demoMode||state.bellAchLoaded) return;
-  if(adminViewActive()) return;
   state.bellAchLoaded=true;
   try{
     const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/hwfeed/achievements');
@@ -3830,7 +3842,7 @@ async function loadBellAchievements(){
   if((state.screen==='profile'||state.screen==='pprofile')&&state.hubPage==='achievements') render();
 }
 function achievementsTabHtml(){
-  if(!missionProfileSrc()&&!adminViewActive()) loadHwfeedSettings();
+  if(!missionProfileSrc()) loadHwfeedSettings();
   const prof=missionProfileSrc()||{xp:0, level:1, title:'Newcomer', nextLevelXp:100};
   const row=missionLevelRow(prof.level);
   const next=missionLevelRow(prof.level+1);
@@ -4613,8 +4625,11 @@ function profileRoleLabel(role){
    as the owner's: a "Viewing as admin" banner pinned at the
    very top of the app on every screen, the top-right medallion
    carrying the OWNER's initials, and the hub showing the
-   owner's hero and their Notifications / Missions /
-   Achievements for this HQ, read-only. The owner record comes
+   owner's hero and their Notifications for this HQ, read-only.
+   The hub's Missions and Achievements pages are the exception
+   (FULLPASS, 2026-12-15): they are the VIEWER's own record in
+   every context, because mission state and achievements live
+   on the viewer's identity, never on the tenant. The owner record comes
    from GET /api/tenant-owner (admin-gated server-side); the
    shell caches it per tenant in state.adminOwner. Owner
    identity, honestly sourced: partner HQs carry the Partner
@@ -19430,45 +19445,29 @@ function setHubPage(page){
 /* The hub's Missions and Achievements pages: the existing tab
    renderers on the hub's panel, with the bell panel's back
    rule (back to where the hub was opened from). */
+/* FULLPASS (2026-12-15): the hub's Missions and Achievements
+   pages are the signed-in VIEWER's own record in every
+   context, admin view included. Mission state and the
+   achievement record live on the viewer's identity (MissionHQ
+   design, 2026-12-14), never on the tenant, so an HQ's owner
+   has no record for these pages to show: the Admin View swap
+   that rendered the owner's record here (or its "has not
+   signed in yet" placeholder when the owner was unsigned)
+   borrowed the wrong identity, and it leaked past the HQ:
+   after leaving an HQ for the picker, the stale admin context
+   (state.tenant + state.adminOwner, with 'profile' not an
+   admin-off screen) kept the placeholder in front of the
+   viewer in their own hub. The swap is removed: these pages
+   never read the owner record. Admin view keeps everything
+   else exactly: the banner, the owner hero on the Profile
+   page (heroWithOverride), and the owner's Notifications,
+   read-only. */
 function hubMissionsPage(){
   panelClass('panel-profile');
-  /* Admin View (2026-12-15): the owner's mission record,
-     read-only. An owner who has never signed in has no record:
-     the page says exactly that instead of borrowing the
-     viewer's. A signed-in owner's state renders through the
-     render-time override, set and cleared inside this call. */
-  if(adminViewActive()){
-    const o=state.adminOwner.owner;
-    if(!o.signedIn){
-      panel(`<h1 class="title">MissionHQ</h1>${hubMenuHtml()}<div class="empty">${esc(adminOwnerName())} has not signed in yet, so there is no mission record to show.</div>`, cornersLite(state.notifFrom==='home'?'home':'choose'), true);
-      return;
-    }
-    missionOverride=adminMissionOverride();
-    const html=missionsTabHtml();
-    missionOverride=null;
-    panel(html, cornersLite(state.notifFrom==='home'?'home':'choose'), true);
-    return;
-  }
   panel(missionsTabHtml(), cornersLite(state.notifFrom==='home'?'home':'choose'), true);
 }
 function hubAchievementsPage(){
   panelClass('panel-profile');
-  /* Admin View (2026-12-15): the owner's achievement record,
-     read-only, with the same not-signed-in honesty as the
-     Missions page. */
-  if(adminViewActive()){
-    const o=state.adminOwner.owner;
-    if(!o.signedIn){
-      panel(`<h1 class="title">Achievements</h1>${hubMenuHtml()}<div class="empty">${esc(adminOwnerName())} has not signed in yet, so there are no achievements to show.</div>`, cornersLite(state.notifFrom==='home'?'home':'choose'), true);
-      return;
-    }
-    missionOverride=adminMissionOverride();
-    const html=achievementsTabHtml();
-    missionOverride=null;
-    panel(html, cornersLite(state.notifFrom==='home'?'home':'choose'), true);
-    if(state.achView!=='list') startSphere();
-    return;
-  }
   panel(achievementsTabHtml(), cornersLite(state.notifFrom==='home'?'home':'choose'), true);
   loadBellAchievements();
   if(state.achView!=='list') startSphere();
@@ -20301,7 +20300,7 @@ document.addEventListener('change',e=>{
     if(state.missionState){
       state.missionState.nudges=!!e.target.checked;
       if(e.target.checked) startMissionNudge(); else stopMissionNudge();
-      saveMissionState();
+      saveMissionState(true);
       renderBell();
     }
     return;
