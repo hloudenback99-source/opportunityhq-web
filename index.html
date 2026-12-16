@@ -663,13 +663,13 @@ html[data-theme="light"] .adminsearch-results{background:rgba(255,255,255,.98)}
   .bell-flash{animation:none}
 }
 /* Mission tracking (MISSIONTRACK, Hayden, 2026-12-15): the
-   tracked-guidance pulse and the tracker window. The cadence
+   tracked-guidance pulse and the mission extension. The cadence
    is the shared guidance cadence: ONE second of pulse, ONE
    second of rest, repeating — a 2s cycle whose glow lives in
    the first half and whose second half is rest. The orb
    library's guide ring runs on the same two numbers (its
    GUIDE_PULSE_ON_MS / GUIDE_PULSE_OFF_MS constants), and the
-   window's task row and the step's target carry these classes
+   extension's task row and the step's target carry these classes
    at the same time, so target and task breathe together. The
    untracked pulse above keeps its standing 2s ease cycle;
    this one is only for tracked guidance. Reduced motion
@@ -678,30 +678,40 @@ html[data-theme="light"] .adminsearch-results{background:rgba(255,255,255,.98)}
 @keyframes trackpulse{0%,50%,100%{box-shadow:0 0 0 3px rgba(217,180,92,.14), 0 0 8px rgba(217,180,92,.22)}25%{box-shadow:0 0 0 6px rgba(217,180,92,.32), 0 0 24px rgba(217,180,92,.60)}}
 .orbpulseframe.mission-pulse-tracked{outline:none; border-color:#d9b45c; box-shadow:inset 0 0 0 2px rgba(217,180,92,.05), inset 0 0 10px rgba(217,180,92,.05); animation:trackpulseframe 2s ease-in-out infinite}
 @keyframes trackpulseframe{0%,50%,100%{border-color:rgba(217,180,92,.08); box-shadow:inset 0 0 0 2px rgba(217,180,92,.05), inset 0 0 10px rgba(217,180,92,.05)}25%{border-color:rgba(217,180,92,.95); box-shadow:inset 0 0 0 7px rgba(217,180,92,.38), inset 0 0 44px rgba(217,180,92,.65)}}
-/* The tracker window: a small card expanded from the profile
-   medallion (below it, top right), carrying ONLY the tracked
-   mission's name and its current task, its step progress, and
-   the collapse arrow at its bottom left. Collapsed, it is a
-   slim tab in the same spot naming the mission. */
-.mtrack{position:fixed; right:16px; top:78px; z-index:40; width:min(302px,calc(100vw - 32px)); background:rgba(22,35,58,.94); border:1px solid rgba(217,180,92,.45); border-radius:14px; box-shadow:0 14px 34px rgba(0,0,0,.45); padding:12px 14px 10px}
-.mtrack-name{font-size:12.5px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:#d9b45c}
-.mtrack-task{font-size:15.5px; font-weight:650; line-height:1.35; margin-top:2px; padding:6px 8px; margin-left:-8px; margin-right:-8px; border-radius:10px}
-.mtrack-task.pulsing{animation:trackpulse 2s ease-in-out infinite}
-.mtrack-meta{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:6px}
-.mtrack-prog{font-size:13px; color:var(--muted)}
-.mtrack-done{font-size:13px; font-weight:800; color:#d9b45c}
-.mtrack-arrow{flex:none; width:30px; height:30px; border-radius:50%; border:1px solid var(--line); background:rgba(22,35,58,.55); color:var(--ink); font-size:14px; line-height:1; cursor:pointer; display:grid; place-items:center}
-.mtrack-tab{position:fixed; right:16px; top:78px; z-index:40; display:inline-flex; align-items:center; gap:8px; max-width:calc(100vw - 32px); padding:8px 13px; border-radius:999px; background:rgba(22,35,58,.94); border:1px solid rgba(217,180,92,.45); color:var(--ink); font-size:13.5px; font-weight:700; cursor:pointer; box-shadow:0 14px 34px rgba(0,0,0,.45)}
-.mtrack-tab .mtrack-name{font-size:11.5px}
-.mtrack-confetti{position:fixed; z-index:49; pointer-events:none}
+/* The mission extension (MISSIONWIDGET, Hayden, 2026-12-15):
+   the tracked mission's presence is an extension of the
+   profile widget, not a widget of its own (the standalone
+   tracker window this replaces is retired). It hangs from
+   the medallion: its top tucks under the medallion's lower
+   edge (the medallion rides z-index 40 over the extension's
+   39) on the medallion's own ground and line colour, so the
+   two read as one surface growing out of the medallion. It
+   carries ONLY the tracked mission's name and its current
+   task, its step progress, and the collapse arrow at its
+   bottom left. Collapsed, it is a one-line form in the same
+   tucked seat, naming the mission and its step: collapsed
+   never means gone. The only thing that removes the
+   extension is that mission's track toggle, off. */
+.mext{position:fixed; right:16px; top:calc(54px + env(safe-area-inset-top, 0px)); z-index:39; width:min(302px,calc(100vw - 32px)); background:rgba(22,35,58,.92); border:1px solid var(--line); border-radius:16px; box-shadow:0 14px 34px rgba(0,0,0,.45); padding:18px 14px 10px}
+.mext-name{font-size:12.5px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:#d9b45c}
+.mext-task{font-size:15.5px; font-weight:650; line-height:1.35; margin-top:2px; padding:6px 8px; margin-left:-8px; margin-right:-8px; border-radius:10px}
+.mext-task.pulsing{animation:trackpulse 2s ease-in-out infinite}
+.mext-meta{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:6px}
+.mext-prog{font-size:13px; color:var(--muted)}
+.mext-done{font-size:13px; font-weight:800; color:#d9b45c}
+.mext-arrow{flex:none; width:30px; height:30px; border-radius:50%; border:1px solid var(--line); background:rgba(22,35,58,.55); color:var(--ink); font-size:14px; line-height:1; cursor:pointer; display:grid; place-items:center}
+.mext-line{position:fixed; right:16px; top:calc(54px + env(safe-area-inset-top, 0px)); z-index:39; display:inline-flex; align-items:center; gap:8px; max-width:calc(100vw - 32px); padding:16px 13px 8px; border-radius:14px; background:rgba(22,35,58,.92); border:1px solid var(--line); color:var(--ink); font-size:13.5px; font-weight:700; cursor:pointer; box-shadow:0 14px 34px rgba(0,0,0,.45)}
+.mext-line .mext-name{font-size:11.5px}
+.mext-line .mext-prog{font-size:12.5px}
+.mext-confetti{position:fixed; z-index:49; pointer-events:none}
 html[data-theme="light"] .mission-pulse-tracked{outline-color:#b8933d}
-html[data-theme="light"] .mtrack, html[data-theme="light"] .mtrack-tab{background:rgba(255,255,255,.96); box-shadow:0 14px 34px rgba(23,43,66,.22)}
-html[data-theme="light"] .mtrack-name{color:#a97e14}
-html[data-theme="light"] .mtrack-arrow{background:rgba(23,43,66,.06)}
+html[data-theme="light"] .mext, html[data-theme="light"] .mext-line{background:rgba(255,255,255,.96); box-shadow:0 14px 34px rgba(23,43,66,.22)}
+html[data-theme="light"] .mext-name{color:#a97e14}
+html[data-theme="light"] .mext-arrow{background:rgba(23,43,66,.06)}
 @media (prefers-reduced-motion: reduce){
   .mission-pulse-tracked{animation:none}
   .orbpulseframe.mission-pulse-tracked{animation:none}
-  .mtrack-task.pulsing{animation:none; box-shadow:0 0 0 3px rgba(217,180,92,.25), 0 0 10px rgba(217,180,92,.3)}
+  .mext-task.pulsing{animation:none; box-shadow:0 0 0 3px rgba(217,180,92,.25), 0 0 10px rgba(217,180,92,.3)}
 }
 .mhead{display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap}
 .mchip{flex:none; padding:4px 12px; border-radius:999px; border:1px solid rgba(217,180,92,.55); color:#d9b45c; font-size:13px; font-weight:750}
@@ -1296,18 +1306,15 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
 body.profile-panel-open .concierge-float{right:calc(min(440px,100vw) + 16px)}
 body.profile-panel-open .appcluster{right:calc(min(440px,100vw) + 16px)}
 body.profile-panel-open .profile-float{right:calc(min(440px,100vw) + 16px)}
-body.profile-panel-open .mtrack,body.profile-panel-open .mtrack-tab{right:calc(min(440px,100vw) + 16px)}
-/* STRIPFIX (2026-12-15): while the selection heads-up card
-   is open (body.orb-card-open, kept by syncOrbCardClass at
-   the card's two choke points), the mission tracker steps
-   aside entirely: the card follows its dot anywhere on the
-   field, including under the tracker's top-right seat
-   (VERIFYWALK6: a high dot's card opened with its top
-   covered by the tracker window). The tracker returns the
-   moment the selection clears; opening the profile from the
-   card hands over to the panel discipline above in the same
-   motion (the card's open path clears the selection first). */
-body.orb-card-open .mtrack,body.orb-card-open .mtrack-tab{display:none}
+body.profile-panel-open .mext,body.profile-panel-open .mext-line{right:calc(min(440px,100vw) + 16px)}
+/* MISSIONWIDGET (2026-12-15): the STRIPFIX rule that hid the
+   mission tracker while the selection heads-up card stood
+   (body.orb-card-open) is retired with the standalone window
+   it protected against: the mission extension is part of the
+   profile widget, seated in the medallion's own corner under
+   the panel discipline above, so there is no separate window
+   over the field for the card to collide with. The extension
+   does not hide for the card; it follows the medallion. */
 @media (prefers-reduced-motion: reduce){
   .orbstream{transition:none}
 }
@@ -1764,7 +1771,7 @@ html[data-theme="light"] .pstateline{border-color:rgba(31,120,168,.4)}
   body.profile-panel-open .concierge-float,
   body.profile-panel-open .appcluster,
   body.profile-panel-open .profile-float,
-  body.profile-panel-open .mtrack,body.profile-panel-open .mtrack-tab{display:none}
+  body.profile-panel-open .mext,body.profile-panel-open .mext-line{display:none}
   .homeorb-top{top:76px}
   /* ---- MOBILEFIX phone pass (Hayden, 2026-12-15) ----
      A real small-screen treatment for the surfaces his iPhone
@@ -1890,8 +1897,8 @@ const state={
      (the partner record card open, the rest closed). */
   pfOpen:null,
   missionFocus:null, sessionStepDone:false, missionNudgeDone:false,
-  /* Mission tracking (MISSIONTRACK, 2026-12-15): the tracker
-     window's collapse state and its last step-completion
+  /* Mission tracking (MISSIONTRACK, 2026-12-15): the mission
+     extension's collapse state and its last step-completion
      celebration stamp, both runtime only. The tracking CHOICES
      themselves persist in mission_state.tracked (the server
      shape); these two never leave the session. */
@@ -3231,7 +3238,7 @@ function missionEvent(name, detail={}){
     if(step&&n>=step.need) stamp(mkey, skey);
   };
   /* Mission tracking (MISSIONTRACK, 2026-12-15): snapshot what
-     the tracker window is showing before this event lands, so
+     the mission extension is showing before this event lands, so
      the tail can tell whether THAT task just completed (the
      confetti trigger) apart from any other progress. */
   const beforeTracked=trackedCurrent();
@@ -3284,8 +3291,8 @@ function missionEvent(name, detail={}){
   saveMissionState();
   if(completed) missionFlash();
   /* Mission tracking (MISSIONTRACK, 2026-12-15): if the task
-     the tracker window was showing just completed, celebrate
-     from the window; the window then re-renders onto the next
+     the mission extension was showing just completed, celebrate
+     from the extension; it then re-renders onto the next
      task (or the next tracked mission, or away). */
   if(beforeTracked){
     const doneNow=beforeTracked.kind==='mission'
@@ -3315,11 +3322,11 @@ function refreshMissionPulse(){
   if(adminViewActive()){ clearGuide(); return; }
   /* Mission tracking (MISSIONTRACK, 2026-12-15): the TRACKED
      mission's current step takes the tracked pulse (the 1s on /
-     1s off cadence, in sync with the tracker window's task row
+     1s off cadence, in sync with the extension's task row
      and, for dot steps, the orb's guide ring); the focus
      mission's step keeps the standing pulse when it names a
      different target. A target on another view simply is not
-     in the document: the window pulses alone until the user
+     in the document: the extension pulses alone until the user
      navigates there and a render lands the target. */
   const tracked=trackedCurrent();
   const trackedTarget=tracked&&tracked.kind==='mission'?tracked.step.target:null;
@@ -3448,8 +3455,8 @@ function dailyIsTracked(){
   if(td&&td.date===def.date) return !!td.on;
   return true;
 }
-/* The window's mission: the first incomplete TRACKED ladder
-   mission in ladder order; the daily takes the window when no
+/* The extension's mission: the first incomplete TRACKED ladder
+   mission in ladder order; the daily takes the extension when no
    tracked ladder mission is incomplete (the design's priority
    call). Returns {kind:'mission', mission, step} or
    {kind:'daily', def, progress} or null. */
@@ -3473,7 +3480,7 @@ function trackedCurrent(){
   return null;
 }
 /* The tracked step's identity, for completion detection across
-   a missionEvent: which mission and step the window showed,
+   a missionEvent: which mission and step the extension showed,
    plus the daily's completion flag, in one comparable string. */
 function trackedStepKey(){
   const cur=trackedCurrent();
@@ -3503,23 +3510,27 @@ function setDailyTracked(on){
   refreshMissionPulse();
 }
 
-/* The window itself. Rendered by the same funnel as the other
-   floats (panel() and bare() call it beside renderBell), and
-   re-rendered by missionEvent when the tracked step advances.
-   Gates, mirroring the mission machinery's own: signed-in
-   only (never the demo — the demo carries no mission state,
-   so there is nothing to track), never in admin view (the
-   record on screen is the owner's, read-only), and never
-   while the hub itself is open (the hub's Missions page is
-   the expanded form of this same widget; the window returns
-   when it closes). Collapsed, the window is a slim tab naming
-   the mission; the collapse arrow sits at the window's
-   bottom left. The window anchors top-right below the
-   medallion, clear of the orb stage's own chrome; on the orb
-   surfaces its spot is the corner the stage leaves free, so
-   it never sits on the control it is guiding toward (the
-   guided controls are the field, the feed, and the home
-   cluster, none of which live in that corner). */
+/* The extension itself (MISSIONWIDGET, Hayden, 2026-12-15):
+   the tracked mission's presence as an extension of the
+   profile widget, hanging from the medallion in its corner —
+   not a separate floating window (the standalone tracker
+   window is retired). Rendered by the same funnel as the
+   other floats (panel() and bare() call it beside renderBell),
+   and re-rendered by missionEvent when the tracked step
+   advances. Gates, mirroring the mission machinery's own:
+   signed-in only (never the demo — the demo carries no
+   mission state, so there is nothing to track), never in
+   admin view (the record on screen is the owner's, read-only),
+   and never while the hub itself is open (the hub is the
+   profile widget open, and its Missions page is this same
+   presence in open form; the extension returns when it
+   closes). Collapsed, the extension shrinks INTO the profile
+   widget as a one-line form naming the mission and its step,
+   still in the medallion's tucked seat: it does not disappear.
+   The collapse arrow sits at the extension's bottom left.
+   The only thing that removes the extension is the shown
+   mission's track toggle being off (or every tracked mission
+   completing), which is trackedCurrent() returning null. */
 function trackerTaskText(cur){
   if(cur.kind==='daily') return MISSION_DAILY_TITLES[cur.def.type]||cur.def.label||'';
   return cur.step.label;
@@ -3540,37 +3551,38 @@ function renderMissionTracker(){
   const name=cur.kind==='daily'?"Today's Mission":cur.mission.name;
   const celebrated=state.trackerCelebrateAt&&(Date.now()-state.trackerCelebrateAt<4000);
   if(state.trackerCollapsed){
-    root.innerHTML=`<button class="mtrack-tab" data-mtrack-expand="1" aria-label="Expand mission tracker"><span class="mtrack-name">${esc(name)}</span><span aria-hidden="true">▸</span></button>`;
+    root.innerHTML=`<button class="mext-line" data-mext-expand="1" aria-label="Expand mission tracker"><span class="mext-name">${esc(name)}</span><span class="mext-prog">${esc(trackerProgressText(cur))}</span><span aria-hidden="true">▸</span></button>`;
     return;
   }
-  root.innerHTML=`<div class="mtrack" role="status" aria-label="Mission tracker">
-    <div class="mtrack-name">${esc(name)}</div>
-    <div class="mtrack-task pulsing">${esc(trackerTaskText(cur))}</div>
-    <div class="mtrack-meta">
-      <button class="mtrack-arrow" data-mtrack-collapse="1" aria-label="Collapse mission tracker">▾</button>
-      ${celebrated?'<span class="mtrack-done">✓ Done</span>':''}
-      <span class="mtrack-prog">${esc(trackerProgressText(cur))}</span>
+  root.innerHTML=`<div class="mext" role="status" aria-label="Mission tracker">
+    <div class="mext-name">${esc(name)}</div>
+    <div class="mext-task pulsing">${esc(trackerTaskText(cur))}</div>
+    <div class="mext-meta">
+      <button class="mext-arrow" data-mext-collapse="1" aria-label="Collapse mission tracker">▾</button>
+      ${celebrated?'<span class="mext-done">✓ Done</span>':''}
+      <span class="mext-prog">${esc(trackerProgressText(cur))}</span>
     </div>
   </div>`;
 }
 
-/* The celebration: on a tracked task's completion the window
-   throws confetti. A short canvas burst anchored on the
-   window (gold, white-gold, neon blue — the MissionHQ color
-   language), ~70 particles under gravity for about a second,
-   then the canvas removes itself. Reduced motion: no
-   particles at all; the window's static gold ✓ Done chip
-   (trackerCelebrateAt, rendered above) is the celebration. */
+/* The celebration: on a tracked task's completion the
+   extension throws confetti. A short canvas burst anchored
+   on the extension (gold, white-gold, neon blue — the
+   MissionHQ color language), ~70 particles under gravity
+   for about a second, then the canvas removes itself.
+   Reduced motion: no particles at all; the extension's
+   static gold ✓ Done chip (trackerCelebrateAt, rendered
+   above) is the celebration. */
 function trackerConfetti(){
   state.trackerCelebrateAt=Date.now();
   if(REDUCED_MOTION()){ renderMissionTracker(); return; }
-  const win=document.querySelector('.mtrack')||document.querySelector('.mtrack-tab');
+  const win=document.querySelector('.mext')||document.querySelector('.mext-line');
   renderMissionTracker();
-  const host=document.querySelector('.mtrack')||win;
+  const host=document.querySelector('.mext')||win;
   if(!host||!document.body) return;
   const r=host.getBoundingClientRect();
   const cv=document.createElement('canvas');
-  cv.className='mtrack-confetti';
+  cv.className='mext-confetti';
   const W=260, H=190;
   cv.width=W; cv.height=H;
   cv.style.left=`${Math.max(0, r.right-W)}px`;
@@ -12174,8 +12186,8 @@ document.addEventListener('click',e=>{
      window's own arrow collapses / expands it in place. */
   if(b.dataset.missionTrack){ setMissionTracked(b.dataset.missionTrack, !missionIsTracked(b.dataset.missionTrack)); render(); return; }
   if(b.dataset.missionTrackDaily){ setDailyTracked(!dailyIsTracked()); render(); return; }
-  if(b.dataset.mtrackCollapse){ state.trackerCollapsed=true; renderMissionTracker(); return; }
-  if(b.dataset.mtrackExpand){ state.trackerCollapsed=false; renderMissionTracker(); return; }
+  if(b.dataset.mextCollapse){ state.trackerCollapsed=true; renderMissionTracker(); return; }
+  if(b.dataset.mextExpand){ state.trackerCollapsed=false; renderMissionTracker(); return; }
   if(b.dataset.nav){
     if(b.dataset.nav==='choose'){ showChoose(); return }
     if(b.dataset.nav==='lists'){ state.editListId=null; state.editItems=null; state.moveForItem=null; state.confirmDeleteListId=null; loadLists().then(()=>{ if(state.screen==='lists') render(); }); return go('lists'); }
@@ -18518,11 +18530,13 @@ function orbCardLabelStatus(rec){
 }
 /* STRIPFIX (2026-12-15): body.orb-card-open mirrors the
    selection heads-up card's life, the same body-class
-   discipline as profile-panel-open: the mission tracker
-   hides while the class stands (see the stylesheet) and
-   returns when it clears. Kept at the card's two choke
-   points, openOrbHoverCard and clearOrbSelection, through
-   which every open and every dismissal already runs. */
+   discipline as profile-panel-open. Kept at the card's two
+   choke points, openOrbHoverCard and clearOrbSelection,
+   through which every open and every dismissal already
+   runs. (MISSIONWIDGET, 2026-12-15: the class no longer
+   hides anything — its one consumer, the standalone tracker
+   window, is retired; the mission extension is part of the
+   profile widget and does not hide for the card.) */
 function syncOrbCardClass(){
   if(typeof document==='undefined'||!document.body||!document.body.classList) return;
   document.body.classList.toggle('orb-card-open', !!state.orbCardId);
