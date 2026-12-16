@@ -498,31 +498,93 @@ button.row:hover{border-color:rgba(31,226,255,.55)}
   background:rgba(18,28,46,.94); border:1px solid var(--line); color:var(--ink);
   font-size:14px; font-weight:700; cursor:pointer;
 }
-/* Admin View banner (Hayden, 2026-12-15): while an admin views
-   another owner's HQ, a slim operator strip is pinned at the
-   very top of the app on EVERY screen, naming the mode and the
-   HQ. Distinct from the demo banner above (gold, in-panel):
-   this one is a fixed full-width strip with a cyan rule, and
-   the app offsets beneath it (body.adminview) so the panel,
-   the orb stage's header stack, and the top-fixed floats all
-   sit below it instead of sliding under it. The two banners
-   never co-occur: the demo has no admin view. */
+/* Admin View banner (Hayden, 2026-12-15; ADMINBANNER,
+   2026-12-15): while an admin views another owner's HQ, the
+   banner rides the very top of the app on EVERY screen.
+   Hayden's collapse ruling: at rest it is JUST its blue line
+   (the cyan rule that was its accent), no text and no height
+   beyond the line; hovering the line (or tapping it, on
+   touch) expands the full banner as an OVERLAY, and nothing
+   else on the screen moves or reflows when it does: the app
+   no longer offsets beneath it. The expanded panel carries
+   the mode, the HQ, the owner's identity line, and the
+   Search HQ field (an admin-only tool; the picker and
+   Switch HQ do not gain it). Distinct from the demo banner
+   (gold, in-panel); the two never co-occur: the demo has no
+   admin view. */
 .adminbanner{
   position:fixed; top:0; left:0; right:0; z-index:60;
-  display:flex; align-items:center; justify-content:center; gap:8px;
-  min-height:36px; padding:6px 12px;
-  background:rgba(9,28,44,.97); border-bottom:1px solid var(--cyan);
-  color:var(--ink); font-size:13.5px; font-weight:650; text-align:center;
+  color:var(--ink); font-size:13.5px; font-weight:650;
 }
+/* The resting state: the blue line itself, a 3px rule. Its
+   invisible reach (the ::after strip) is the hover / tap
+   target, so the line stays exactly a line visually while
+   remaining reach-able. */
+.adminbanner-line{
+  position:relative; display:block; width:100%; height:3px;
+  padding:0; border:0; background:var(--cyan); cursor:pointer;
+}
+.adminbanner-line::after{content:''; position:absolute; left:0; right:0; top:0; height:18px}
+/* The expanded panel: absolutely seated under the line, so
+   opening it overlays the screen and reflows nothing. Hidden
+   (visibility + opacity) while collapsed; the transition is
+   the shell's micro duration, and Reduced Motion below makes
+   the change instant. */
+.adminbanner-panel{
+  position:absolute; top:3px; left:0; right:0;
+  display:flex; flex-direction:column; align-items:center; gap:8px;
+  padding:10px 12px 14px;
+  background:rgba(9,28,44,.97); border-bottom:1px solid var(--cyan);
+  text-align:center;
+  visibility:hidden; opacity:0; transform:translateY(-4px); pointer-events:none;
+  transition:opacity var(--dur-micro) var(--ease-micro), transform var(--dur-micro) var(--ease-micro), visibility 0s linear var(--dur-micro);
+}
+.adminbanner.open .adminbanner-panel{
+  visibility:visible; opacity:1; transform:none; pointer-events:auto;
+  transition:opacity var(--dur-micro) var(--ease-micro), transform var(--dur-micro) var(--ease-micro), visibility 0s;
+}
+@media (prefers-reduced-motion: reduce){
+  .adminbanner-panel{transition:none}
+  .adminbanner.open .adminbanner-panel{transition:none}
+}
+.adminbanner-head{display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap}
 .adminbanner b{color:var(--cyan); font-weight:800; letter-spacing:.05em; text-transform:uppercase; font-size:12.5px}
-/* The pending strip: the banner's geometry with nothing in it,
-   reserving the space while the owner record loads. */
-.adminbanner-pending{background:transparent; border-bottom-color:transparent}
-body.adminview{padding-top:58px}
-body.adminview :is(.profile-float, .bell-float){top:calc(52px + env(safe-area-inset-top, 0px))}
-body.adminview :is(.feedundo){top:calc(52px + env(safe-area-inset-top, 0px))}
-body.adminview :is(.homeorb-top){top:48px}
-html[data-theme="light"] .adminbanner{background:rgba(232,242,248,.97); color:#10202f}
+.adminbanner-owner{font-size:12.5px; font-weight:600; color:var(--muted); text-align:center}
+/* The pending strip: the collapsed line's geometry in a
+   transparent rule while the owner record loads (the class
+   is retained from the reserved-space design; the collapse
+   leaves nothing to reserve, so the line simply has not
+   taken its colour yet). */
+.adminbanner-pending{background:transparent}
+.adminbanner-pending .adminbanner-line{background:transparent; cursor:default}
+html[data-theme="light"] .adminbanner-panel{background:rgba(232,242,248,.97); color:#10202f}
+/* Search HQ (ADMINBANNER): the field inside the expanded
+   banner, its recommendations dropping under it as an
+   overlay list. Each row names the HQ and its type in
+   words; the active row (keyboard or pointer) reads by a
+   cyan wash, never colour alone (the name and type text
+   carry the choice). */
+.adminsearch{position:relative; width:min(520px,100%); text-align:left}
+.adminsearch-label{display:block; font-size:12px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:var(--cyan); margin:0 0 6px}
+.adminsearch-input{width:100%}
+.adminsearch-results{
+  position:absolute; top:calc(100% + 6px); left:0; right:0; z-index:61;
+  background:rgba(9,28,44,.98); border:1px solid var(--line); border-radius:12px;
+  box-shadow:0 18px 40px rgba(0,0,0,.5);
+  max-height:280px; overflow-y:auto; padding:6px;
+}
+.adminsearch-results:empty{display:none}
+html[data-theme="light"] .adminsearch-results{background:rgba(255,255,255,.98)}
+.adminsearch-row{
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  width:100%; min-height:44px; padding:10px 12px;
+  background:transparent; border:0; border-radius:8px;
+  color:var(--ink); font-size:14px; cursor:pointer; text-align:left;
+}
+.adminsearch-row:hover,.adminsearch-row.active{background:rgba(31,226,255,.14)}
+.adminsearch-name{font-weight:700}
+.adminsearch-type{font-size:12.5px; font-weight:650; color:var(--muted); white-space:nowrap}
+.adminsearch-empty{padding:12px; font-size:13.5px; color:var(--muted); text-align:center}
 /* Notifications bell (Hayden, 2026-12-01): a fixed top-right
    float on the home screens (Choose HQ and HQ Home), in the
    same idiom as the other floats, with the unread count as a
@@ -1739,9 +1801,9 @@ html[data-theme="light"] .pstateline{border-color:rgba(31,120,168,.4)}
      that covers the header too; the hover card stays off. */
   .orbcard-scrim{display:block; position:fixed; inset:0; z-index:60; background:rgba(4,10,18,.55)}
   .orbcard{left:12px; right:12px; top:auto; bottom:150px; width:auto; max-height:46dvh; overflow-y:auto; z-index:61}
-  /* ADMINVIEW (2026-12-15): at the phone tier the admin banner
-     pushes the orb-home header stack below the strip. */
-  body.adminview :is(.homeorb-top){top:112px}
+  /* ADMINBANNER (2026-12-15): the collapsed banner is only
+     its blue line and the expanded banner overlays, so no
+     phone-tier offset rides admin view either. */
 }
 </style>
 </head>
@@ -1870,6 +1932,15 @@ const state={
      (orbHomeSnap), and the command palette's session state. */
   orbKbdId:null, orbHomeSnap:null,
   paletteOpen:false, paletteQuery:'', paletteIndex:0, paletteItems:[],
+  /* ADMINBANNER (2026-12-15): the admin banner's collapse
+     state (open = expanded; pinned = opened by a tap, so it
+     survives the pointer leaving; hover / focus are the
+     transient holds) and the Search HQ field's session state
+     (query, the filtered recommendations, the active row).
+     Runtime only, like the palette's: a tenant switch or the
+     end of admin view clears them. */
+  adminBannerOpen:false, adminBannerPinned:false, adminBannerHover:false, adminBannerFocus:false,
+  adminSearchQuery:'', adminSearchIndex:0, adminSearchItems:[],
   notifFrom:'choose', notifFetchedUnread:null, confirmReportId:null,
   pfeedLane:null, pfeedGroup:'working', pfeedIndex:0, pfeedView:'cards', pfeedErr:'', pfeedBusy:false, pfeedSwipeAt:0, pfeedUndo:null, pfeedExpanded:false,
   pfeedSwipe:true, pfeedSort:'recommended', pfeedAdvanced:false, pfeedStrength:'all', pfeedArea:'all', pfeedLaneFilter:'all',
@@ -4512,13 +4583,200 @@ function adminOwnerName(){
 function renderAdminBanner(){
   const root=$('adminBannerRoot'); if(!root) return;
   const on=adminViewActive();
-  /* Pending (2026-12-15): while the owner record loads, an
-     empty strip of the banner's own geometry (and the body's
-     offset class) reserves the space, so the layout does not
-     jump when the real strip lands. */
+  /* Pending (2026-12-15): while the owner record loads, the
+     collapsed line renders without its colour (the pending
+     class), so the first paint already carries the banner's
+     resting geometry and nothing jumps when the record lands. */
   const pending=!on&&adminViewPending();
   document.body.classList.toggle('adminview', on||pending);
-  root.innerHTML=on?`<div class="adminbanner" role="note"><b>Viewing as admin</b><span>${esc(chooseTenantName(tenantEntry(state.tenant)||{}))}</span></div>`:pending?`<div class="adminbanner adminbanner-pending" aria-hidden="true"></div>`:'';
+  if(!on&&!pending){
+    /* Admin view ended (or never began): the collapse and
+       search state belong to the view, so they clear with it. */
+    state.adminBannerOpen=false; state.adminBannerPinned=false; state.adminBannerHover=false; state.adminBannerFocus=false;
+    state.adminSearchQuery=''; state.adminSearchIndex=0; state.adminSearchItems=[];
+    root.innerHTML='';
+    return;
+  }
+  if(pending){
+    root.innerHTML=`<div class="adminbanner adminbanner-pending" aria-hidden="true"><span class="adminbanner-line"></span></div>`;
+    return;
+  }
+  state.adminSearchItems=adminSearchBuild();
+  if(state.adminSearchIndex>=state.adminSearchItems.length) state.adminSearchIndex=0;
+  const open=adminBannerIsOpen();
+  const o=state.adminOwner.owner;
+  const ownerLine=[adminOwnerName(), o.email||'', profileRoleLabel(o.role), o.signedIn?'Signed in':'Not signed in yet'].filter(Boolean).join(' · ');
+  root.innerHTML=`<div class="adminbanner${open?' open':''}" role="note">
+    <button type="button" class="adminbanner-line" id="adminBannerLine" aria-label="Viewing as admin banner" aria-expanded="${open?'true':'false'}" aria-controls="adminBannerPanel"></button>
+    <div class="adminbanner-panel" id="adminBannerPanel">
+      <div class="adminbanner-head"><b>Viewing as admin</b><span>${esc(chooseTenantName(tenantEntry(state.tenant)||{}))}</span></div>
+      ${ownerLine?`<div class="adminbanner-owner">${esc(ownerLine)}</div>`:''}
+      <div class="adminsearch">
+        <label class="adminsearch-label" for="adminSearchInput">Search HQ</label>
+        <input class="field adminsearch-input" id="adminSearchInput" type="text" placeholder="Search by HQ name or type" aria-label="Search HQ" autocomplete="off" role="combobox" aria-expanded="${(state.adminSearchQuery||'').trim()?'true':'false'}" aria-controls="adminSearchResults" value="${esc(state.adminSearchQuery||'')}">
+        <div class="adminsearch-results" id="adminSearchResults" role="listbox" aria-label="HQ matches">${adminSearchResultsHtml()}</div>
+      </div>
+    </div>
+  </div>`;
+}
+/* ---- ADMINBANNER (Hayden, 2026-12-15): the collapse and
+   the Search HQ field ----
+   The banner rests as its blue line. Hover (mouse / pen)
+   opens it and the pointer leaving closes it; a tap on the
+   line toggles it pinned open, and a tap elsewhere closes
+   it; keyboard focus inside it holds it open while the
+   focus stands. The holds compose in state (hover / pinned
+   / focus) and syncAdminBanner answers them on the live
+   node, so no hold ever re-renders the banner (a re-render
+   under the pointer or the caret would churn both). The
+   expanded panel overlays the screen: opening or closing
+   it moves nothing else. */
+function adminBannerIsOpen(){
+  return !!(state.adminBannerOpen||state.adminBannerPinned);
+}
+function syncAdminBanner(){
+  const root=$('adminBannerRoot'); if(!root) return;
+  const banner=root.querySelector?root.querySelector('.adminbanner'):null;
+  if(!banner||!banner.classList) return;
+  const open=adminBannerIsOpen();
+  banner.classList.toggle('open', open);
+  const line=banner.querySelector?banner.querySelector('.adminbanner-line'):null;
+  if(line&&line.setAttribute) line.setAttribute('aria-expanded', open?'true':'false');
+}
+function adminBannerSetOpen(open){
+  state.adminBannerOpen=!!open;
+  if(!open) state.adminBannerPinned=false;
+  syncAdminBanner();
+}
+function adminBannerHoverEnter(){
+  state.adminBannerHover=true;
+  state.adminBannerOpen=true;
+  syncAdminBanner();
+}
+function adminBannerHoverLeave(){
+  state.adminBannerHover=false;
+  if(!state.adminBannerPinned&&!state.adminBannerFocus) state.adminBannerOpen=false;
+  syncAdminBanner();
+}
+function adminBannerLineTap(){
+  if(state.adminBannerPinned){
+    state.adminBannerPinned=false;
+    state.adminBannerOpen=false;
+  }else{
+    state.adminBannerPinned=true;
+    state.adminBannerOpen=true;
+  }
+  syncAdminBanner();
+}
+function adminBannerOutsideTap(){
+  if(!state.adminBannerOpen&&!state.adminBannerPinned) return;
+  state.adminBannerPinned=false;
+  if(!state.adminBannerHover&&!state.adminBannerFocus) state.adminBannerOpen=false;
+  syncAdminBanner();
+}
+function adminBannerFocusIn(){
+  state.adminBannerFocus=true;
+  state.adminBannerOpen=true;
+  syncAdminBanner();
+}
+function adminBannerFocusOut(){
+  state.adminBannerFocus=false;
+  if(!state.adminBannerPinned&&!state.adminBannerHover) state.adminBannerOpen=false;
+  syncAdminBanner();
+}
+/* Search HQ matching: over the SAME tenant set the picker /
+   Switch HQ offers (state.tenants, every type), by HQ name,
+   by the type word and the raw type, and by the slug. An
+   owner name joins the match only when the shell already
+   holds it: the open HQ's owner record (adminOwner) or an
+   owner field the /api/me entry itself carries. Nothing is
+   fetched: a session can only ever search the HQs already
+   in its own memory, so cross-tenant isolation is
+   structural, exactly as with the command palette. */
+function adminSearchMatches(t, q){
+  if(!q) return true;
+  const values=[chooseTenantName(t), t.tenant||'', t.type||'', HQ_TYPE_LABELS[t.type]||'', t.ownerName||'', t.owner||''];
+  if(state.adminOwner&&state.adminOwner.tenant===t.tenant&&state.adminOwner.owner){
+    values.push(state.adminOwner.owner.name||'', state.adminOwner.owner.email||'');
+  }
+  return values.some(v=>String(v).toLowerCase().includes(q));
+}
+function adminSearchBuild(){
+  const q=(state.adminSearchQuery||'').trim().toLowerCase();
+  return (state.tenants||[]).filter(t=>adminSearchMatches(t, q)).map(t=>({
+    tenant:t.tenant,
+    name:chooseTenantName(t),
+    type:t.type||'',
+    typeLabel:HQ_TYPE_LABELS[t.type]||statusText(t.type)||'HQ',
+  }));
+}
+function adminSearchResultsHtml(){
+  const q=(state.adminSearchQuery||'').trim();
+  if(!q) return '';
+  const items=state.adminSearchItems||[];
+  if(!items.length) return '<div class="adminsearch-empty" role="status">No HQ matches that.</div>';
+  return items.map((it,i)=>`<button type="button" class="adminsearch-row${i===state.adminSearchIndex?' active':''}" data-admin-hq="${esc(it.tenant)}" role="option" id="adminSearchRow-${i}" aria-selected="${i===state.adminSearchIndex?'true':'false'}"><span class="adminsearch-name">${esc(it.name)}</span><span class="adminsearch-type">${esc(it.typeLabel)}</span></button>`).join('');
+}
+/* Typing re-renders ONLY the results region, never the
+   banner: the input keeps its element, focus, and caret,
+   exactly as the picker search keeps its own. */
+function renderAdminSearchResults(){
+  const root=$('adminSearchResults'); if(!root) return;
+  root.innerHTML=adminSearchResultsHtml();
+  const input=$('adminSearchInput');
+  if(input&&input.setAttribute){
+    const has=!!(state.adminSearchQuery||'').trim();
+    input.setAttribute('aria-expanded', has?'true':'false');
+    if(has&&(state.adminSearchItems||[]).length) input.setAttribute('aria-activedescendant', 'adminSearchRow-'+state.adminSearchIndex);
+    else if(input.removeAttribute) input.removeAttribute('aria-activedescendant');
+  }
+}
+function adminSearchSetQuery(value){
+  state.adminSearchQuery=String(value||'');
+  state.adminSearchIndex=0;
+  state.adminSearchItems=adminSearchBuild();
+  renderAdminSearchResults();
+}
+function adminSearchMove(dir){
+  const n=(state.adminSearchItems||[]).length; if(!n) return;
+  state.adminSearchIndex=((state.adminSearchIndex+dir)%n+n)%n;
+  renderAdminSearchResults();
+}
+/* Escape closes the dropdown alone: the query and its
+   recommendations clear, the banner itself stays as it was. */
+function adminSearchCloseDropdown(){
+  state.adminSearchQuery='';
+  state.adminSearchItems=[];
+  state.adminSearchIndex=0;
+  const input=$('adminSearchInput');
+  if(input) input.value='';
+  renderAdminSearchResults();
+}
+/* Choosing a recommendation switches through the picker's
+   own mechanics (selectTenant, the exact function a picker
+   row's tap runs), then the banner collapses and the search
+   clears, so the next opening starts clean. Choosing the
+   HQ already open just collapses. */
+function adminSearchChoose(slug){
+  const known=(state.adminSearchItems||[]).some(it=>it.tenant===slug)||!!tenantEntry(slug);
+  if(!known) return false;
+  adminSearchCloseDropdown();
+  adminBannerSetOpen(false);
+  if(slug!==state.tenant) selectTenant(slug);
+  return true;
+}
+/* The field's keyboard: arrows move the active row, Enter
+   chooses it, Escape closes the dropdown. Returns true when
+   the key was the search's to handle. */
+function adminSearchKey(key){
+  if(key==='Escape'){ adminSearchCloseDropdown(); return true; }
+  if(key==='ArrowDown'){ adminSearchMove(1); return true; }
+  if(key==='ArrowUp'){ adminSearchMove(-1); return true; }
+  if(key==='Enter'){
+    const it=(state.adminSearchItems||[])[state.adminSearchIndex];
+    if(it){ adminSearchChoose(it.tenant); return true; }
+  }
+  return false;
 }
 /* Load (once per tenant per session) the owner record for the
    open HQ when the viewer's membership on it is admin. Fired
@@ -11679,6 +11937,15 @@ document.addEventListener('click',e=>{
   /* The Concierge chat folds on any click outside its own root,
      exactly like the App Status panel. */
   if(state.chatOpen&&!e.target.closest('#conciergeRoot')) closeConciergeChat();
+  /* ADMINBANNER: a click anywhere outside the banner folds a
+     tap-opened (or focus-held) banner; a Search HQ row chooses
+     its HQ; the blue line itself toggles the tap hold. These
+     stand ahead of the shared button branch because the line
+     and the rows are buttons too. */
+  if((state.adminBannerOpen||state.adminBannerPinned)&&!e.target.closest('#adminBannerRoot')) adminBannerOutsideTap();
+  const abRow=e.target.closest('[data-admin-hq]');
+  if(abRow){ adminSearchChoose(abRow.dataset.adminHq); return; }
+  if(e.target.closest('#adminBannerLine')){ adminBannerLineTap(); return; }
   /* The Contact popup's act-now anchors (CONTACTDIALOG,
      2026-12-15): the anchor's own href fires tel: / mailto: as
      a browser external activation; this hook only adds the
@@ -19514,6 +19781,7 @@ function exitDemo(){
 document.addEventListener('input',e=>{
   if(e.target.id==='fxSlider'){ const pct=Math.max(0,Math.min(100,Number(e.target.value)||0)); applyEffectsIntensity(pct/100); const wrap=e.target.parentElement; const lbl=wrap&&wrap.querySelector('[data-fx-pct]'); if(lbl) lbl.textContent=pct+'%'; }
   if(e.target.id==='chooseSearchInput'){state.chooseSearch=e.target.value; updateChooseList();}
+  if(e.target.id==='adminSearchInput'){adminSearchSetQuery(e.target.value);}
   if(e.target.id==='searchInput'){state.lastSearch=e.target.value; if(e.target.value.trim()) missionEvent('find'); render(); const si=$('searchInput'); if(si){si.focus(); si.setSelectionRange(si.value.length,si.value.length)}}
   if(e.target.id==='paletteInput'){state.paletteQuery=e.target.value; state.paletteIndex=0; state.paletteItems=paletteBuild(); renderPaletteResults();}
 });
@@ -19642,6 +19910,29 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&state.stripPop) setStripPop(null);
 });
 document.addEventListener('scroll',()=>{ if(state.stripPop) positionStripPop(); },true);
+/* ADMINBANNER holds: hover opens the banner and the pointer
+   leaving it closes it (mouse / pen only; touch takes the
+   tap toggle on the click path); keyboard focus inside the
+   banner holds it open while the focus stands. pointerover /
+   pointerout stand in for the non-bubbling enter / leave,
+   with the relatedTarget check making them fire only at the
+   banner's own edge. */
+document.addEventListener('pointerover',e=>{
+  if(e.pointerType&&e.pointerType!=='mouse'&&e.pointerType!=='pen') return;
+  if(e.target.closest&&e.target.closest('#adminBannerRoot')) adminBannerHoverEnter();
+});
+document.addEventListener('pointerout',e=>{
+  if(e.pointerType&&e.pointerType!=='mouse'&&e.pointerType!=='pen') return;
+  const root=e.target.closest?e.target.closest('#adminBannerRoot'):null;
+  if(root&&!(e.relatedTarget&&e.relatedTarget.closest&&e.relatedTarget.closest('#adminBannerRoot'))) adminBannerHoverLeave();
+});
+document.addEventListener('focusin',e=>{
+  if(e.target.closest&&e.target.closest('#adminBannerRoot')) adminBannerFocusIn();
+});
+document.addEventListener('focusout',e=>{
+  const root=e.target.closest?e.target.closest('#adminBannerRoot'):null;
+  if(root&&!(e.relatedTarget&&e.relatedTarget.closest&&e.relatedTarget.closest('#adminBannerRoot'))) adminBannerFocusOut();
+});
 document.addEventListener('keydown',e=>{
   /* Command palette keys (GUI P4): while the palette is open it
      owns the keyboard: Escape closes it (with focus returned),
@@ -19655,6 +19946,10 @@ document.addEventListener('keydown',e=>{
     if(e.key==='Tab'){paletteTrapTab(e); return}
     return;
   }
+  /* ADMINBANNER: the Search HQ field's own keys (arrows move
+     the active recommendation, Enter chooses it, Escape
+     closes the dropdown) while focus stands in the field. */
+  if(e.target&&e.target.id==='adminSearchInput'&&adminSearchKey(e.key)){e.preventDefault(); return}
   if(e.key==='Escape'&&state.undoOpen){closeUndoPanel(); return}
   if(e.key==='Escape'&&state.appStatusOpen){closeAppStatus(); return}
   if(e.key==='Escape'&&state.chatOpen){closeConciergeChat(); return}
