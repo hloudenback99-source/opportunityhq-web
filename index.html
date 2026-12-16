@@ -1259,6 +1259,25 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
 }
 .bandpop[hidden]{display:none}
 .bandpop>*{pointer-events:auto}
+/* STRIPFIX2 (2026-12-15): the hover bridge. The pop floats
+   6px above the strip's top edge and the widget buttons sit
+   a strip-padding below that edge, so the pointer's path
+   from a hover-opened widget up to a chip crossed ground
+   outside the widget-and-expansion zone on both counts, and
+   the unpinned pop folded before the tap landed (VERIFYWALK8:
+   two chip taps eaten after hover-only expansions). The
+   bridge is the pop's own invisible lower apron: it spans
+   the pop's width from its bottom edge down across the gap
+   and the strip's top padding to the widget row, so the
+   whole path stays inside the zone. It has no visual and no
+   click behaviour of its own (a click on it lands inside
+   the pop, where nothing routes from it); the chips alone
+   act. It exists only while the pop is open: the layer
+   hides whole when collapsed, bridge and all. Height: the
+   6px gap, the strip's 2px top padding and the line's 4px
+   (8px total on the phone seat), plus a few px of overlap
+   onto the widget's top edge so no dead band remains. */
+.bandpop-bridge{position:absolute; left:0; right:0; top:100%; height:16px}
 .bandpop .chiprail{flex-wrap:wrap}
 .bandpop .chip,.bandpop .pfseg-btn{text-shadow:0 1px 8px rgba(0,0,0,.9), 0 0 3px rgba(0,0,0,.65)}
 /* TEMPLATE14: the left edge panel (app pages). The Pages
@@ -17683,6 +17702,7 @@ function renderStripPop(){
   if(!open){ pop.hidden=true; pop.innerHTML=''; return; }
   pop.setAttribute('aria-label', open.which==='bandby'?'Band by options':'Show options');
   pop.innerHTML=stripPopKind()==='partner'?partnerBandPopHtml(open.which):floorBandPopHtml(open.which);
+  pop.innerHTML+='<span class="bandpop-bridge" aria-hidden="true"></span>';
   pop.hidden=false;
   positionStripPop();
 }
@@ -20344,6 +20364,17 @@ document.addEventListener('pointerout',e=>{
   if(!state.stripPop||state.stripPop.pinned) return;
   const inZone=n=>!!(n&&n.closest&&(n.closest('.bandwidget')||n.closest('.bandpop')));
   if(inZone(e.target)&&!inZone(e.relatedTarget)) setStripPop(null);
+});
+/* STRIPFIX2 (2026-12-15): a press that begins inside the
+   expansion pins it in place, so the tap completes its
+   selection even if the pointer strays a pixel across a
+   boundary between the press and the click. The pin is a
+   state-only write, never a setStripPop call: re-rendering
+   the pop mid-press would replace the chip under the
+   pointer and the click would never land on it. The bridge
+   above covers the hover path; this covers the press. */
+document.addEventListener('pointerdown',e=>{
+  if(state.stripPop&&!state.stripPop.pinned&&e.target.closest&&e.target.closest('.bandpop')) state.stripPop.pinned=true;
 });
 document.addEventListener('click',e=>{
   const btn=e.target.closest&&e.target.closest('.bandwidget-btn');
