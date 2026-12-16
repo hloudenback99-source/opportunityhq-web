@@ -3530,20 +3530,45 @@ function setDailyTracked(on){
    The collapse arrow sits at the extension's bottom left.
    The only thing that removes the extension is the shown
    mission's track toggle being off (or every tracked mission
-   completing), which is trackedCurrent() returning null. */
+   completing), which is trackedCurrent() returning null.
+   MISSIONFIX (2026-12-15): the admin gate covers the whole
+   admin arc, pending included. adminViewActive() is false
+   while the owner record is unresolved, so the pending
+   window used to render the VIEWER's own extension into an
+   admin HQ: it stood on the floor during loading, vanished
+   at the first funnel render after the record landed, and
+   a collapse click landing after the record resolved
+   re-rendered into the active gate and cleared the root
+   instead of producing the one-line form (the chooser,
+   where admin view never activates, showed the line
+   correctly). The gate now stands the extension down for
+   the pending half too, the same neutral treatment the
+   medallion already takes there, and loadAdminOwner
+   re-renders the extension the moment the record lands,
+   so no render from the pending window can outlive it. */
 function trackerTaskText(cur){
   if(cur.kind==='daily') return MISSION_DAILY_TITLES[cur.def.type]||cur.def.label||'';
   return cur.step.label;
 }
 function trackerProgressText(cur){
   if(cur.kind==='daily') return `${cur.progress} of ${cur.def.quota} today`;
-  const done=cur.mission.steps.filter(s=>missionStepDone(cur.mission.key, s.key)).length;
-  return `Step ${done+1} of ${cur.mission.steps.length}`;
+  /* One selection rule (MISSIONFIX, 2026-12-15): the number
+     is the position of the SAME step trackedCurrent picked
+     (the first incomplete step), never a count of completed
+     steps. Steps check off in any order, so a done count can
+     run ahead of the current step: four steps done with step
+     4 still open printed "Step 5 of 8" beside step 4's own
+     label (the live walk's mismatch). The label
+     (trackerTaskText), this number, the profile card's
+     highlight (missionCurrent) and the pulse's target all
+     read the one first-incomplete selection now. */
+  const idx=cur.mission.steps.indexOf(cur.step);
+  return `Step ${idx+1} of ${cur.mission.steps.length}`;
 }
 function renderMissionTracker(){
   const root=$('trackerRoot');
   if(!root) return;
-  if(state.demoMode||!state.missionState||adminViewActive()){ root.innerHTML=''; return; }
+  if(state.demoMode||!state.missionState||adminViewActive()||adminViewPending()){ root.innerHTML=''; return; }
   if(state.screen==='profile'||state.screen==='pprofile'){ root.innerHTML=''; return; }
   if(!state.user){ root.innerHTML=''; return; }
   const cur=trackedCurrent();
@@ -4817,6 +4842,10 @@ async function loadAdminOwner(){
   }
   renderAdminBanner();
   renderBell();
+  /* MISSIONFIX (2026-12-15): reconcile the mission extension
+     the moment the owner record lands, so its presence never
+     depends on a later funnel render happening by. */
+  renderMissionTracker();
   if(state.screen==='profile'||state.screen==='pprofile') render();
 }
 /* The render-time mission source override: while a hub page
