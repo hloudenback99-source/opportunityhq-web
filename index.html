@@ -17806,6 +17806,12 @@ function mountOrb(){
       families:orbFamiliesFor(), eventFamilies:ORB_EVENT_FAMILIES,
       core:{label:core.label, sublabel:core.sublabel},
       engagementTypes:ORB_ENGAGE_TYPES,
+      /* DEMOFILL (2026-12-15): the demo board carries 500
+         sample leads, over the library's honest-thinning cap
+         of 400; the demo mount raises its own cap so every
+         sample lead stands on the field. Real boards keep
+         the library cap and its thinning note. */
+      ...(state.demoMode?{maxDots:600}:{}),
       /* PARTNERORB (partner homes only): the lane's banding
          dimensions, the ring self-labels and band label popup,
          the restored per-lane lens, and the family tint
@@ -19654,7 +19660,7 @@ const DEMO_LIST_NOTICE='Demo mode: lists are read only in the demo. Sign in to w
 function demoRows(){
   const ago=h=>new Date(Date.now()-h*DEMO_HOUR).toISOString();
   const c=(kind,value,extra)=>Object.assign({kind,value},extra||{});
-  return [
+  const head=[
     {source_record_id:'demo-lead-01', title:'Marla Quimby (Travis County DSCR refinance)', lead_type:'direct', area:'Travis County, TX', summary:'Owns four long-term rentals outside Austin and wants to refinance them into one DSCR loan with a lower combined payment.', contacts:[c('email','marla.quimby@example.com'), c('phone','(555) 0101')], contact_tier:'A', providerFit:'NorthPeak Funding', operator_status:'new', amount:412000, source_posted_at:ago(3), source_updated_at:ago(1)},
     {source_record_id:'demo-lead-02', title:'Deshawn Pruitt (Cook County fix and flip)', lead_type:'direct', area:'Cook County, IL', summary:'Under contract on a two-flat in Chicago. Needs purchase and rehab funds, with two completed flips in the last three years.', contacts:[c('phone','(555) 0102'), c('email','deshawn.pruitt@example.com')], contact_tier:'B', providerFit:'BlueDoor Capital', operator_status:'new', amount:268500, source_posted_at:ago(6), source_updated_at:ago(2)},
     {source_record_id:'demo-lead-03', title:'Tallyho Construction (Maricopa County ground-up build)', lead_type:'trigger', area:'Maricopa County, AZ', summary:'A building permit was just filed for a four-home infill project in Phoenix. The builder is lining up construction financing before the lots close.', contacts:[c('email','tallyho.builds@example.com'), c('phone','(555) 0103')], contact_tier:'B', providerFit:null, operator_status:'new', amount:890000, source_posted_at:ago(9), source_updated_at:ago(4)},
@@ -19670,6 +19676,246 @@ function demoRows(){
     {source_record_id:'demo-lead-13', title:'Hollis Granger (Jefferson County bridge loan)', lead_type:'direct', area:'Jefferson County, CO', summary:'Asked about a bridge loan for a mountain rental, then went quiet after the first exchange. Kept on file as a passed sample lead.', contacts:[c('email','hollis.granger@example.com'), c('phone','(555) 0113')], contact_tier:'D', providerFit:null, operator_status:'passed', amount:445000, source_posted_at:ago(170), source_updated_at:ago(50)},
     {source_record_id:'demo-lead-14', title:'Mina Okafor (Franklin County DSCR refinance)', lead_type:'trigger', area:'Franklin County, OH', summary:'Refinance inquiry on a Columbus fourplex that did not fit the current programs. Passed, with the reason noted for the sample archive.', contacts:[c('email','mina.okafor@example.com'), c('phone','(555) 0114')], contact_tier:'B', providerFit:'NorthPeak Funding', operator_status:'passed', amount:296000, source_posted_at:ago(200), source_updated_at:ago(90)}
   ];
+  return head.concat(demoGeneratedRows());
+}
+/* ---- DEMOFILL (Hayden, 2026-12-15): the demo board carries
+   500 sample leads. The fourteen hand-written rows above stay
+   the head of the set (the sample list and the walkthroughs
+   name them); the other 486 are generated procedurally at demo
+   entry from a seeded generator, so the set is the same on
+   every entry and no 500-record literal rides in the shell.
+   Every generated value is invented the way the hand rows are:
+   example.com emails, 555 numbers, the two invented provider
+   names, plausible counties and loan kinds. Statuses are dealt
+   from an exact plan over the full 18-status taxonomy: a fat
+   head of new, a working middle, a thin tail of funded and
+   closed, so every orb band, every strip chip, and every
+   Insights count carries real weight. Totals with the hand
+   rows: new 150, reviewing 62, contact_planned 34, nurture 26,
+   outreach_attempted 30, outreach_sent 34, engaged 30,
+   interested 24, qualified 26, application_started 18,
+   submitted_to_provider 14, funded 10, funded_elsewhere 6,
+   passed 12, disqualified 6, closed_lost 6, closed 6,
+   expired 6. */
+function demoRng(seed){
+  let a=seed>>>0;
+  return function(){
+    a=(a+0x6D2B79F5)|0;
+    let t=Math.imul(a^(a>>>15),1|a);
+    t=(t+Math.imul(t^(t>>>7),61|t))^t;
+    return ((t^(t>>>14))>>>0)/4294967296;
+  };
+}
+const DEMO_GEN_PLAN=[['new',143],['reviewing',59],['contact_planned',34],['nurture',26],['outreach_attempted',30],['outreach_sent',34],['engaged',29],['interested',24],['qualified',25],['application_started',18],['submitted_to_provider',14],['funded',10],['funded_elsewhere',6],['passed',10],['disqualified',6],['closed_lost',6],['closed',6],['expired',6]];
+const DEMO_FIRST_NAMES=['Marcus','Elena','Tobias','Renata','Calvin','Odessa','Hiram','Lucia','Emmett','Farrah','Silas','Noor','Garrett','Alma','Desmond','Petra','Hollis','Ingrid','Marco','Tessa','Warren','Selma','Dorian','Mabel','Curtis','Anita','Roland','Vera','Jasper','Lorena','Felix','Daphne','Hugo','Miriam','Oscar','Tilda','Rufus','Celeste','Ambrose','Nadia'];
+const DEMO_LAST_NAMES=['Calloway','Reyes','Thacker','Osei','Lindqvist','Marsh','Delacroix','Whitfield','Barros','Kessler','Novak','Abernathy','Solano','Pruett','Halloway','Grimaldi','Osman','Ferreira','Lindgren','Castillo','Beaumont','Hargrove','Nakamura','Ellery','Vance','Okafor','Rutledge','Moreau','Kowalski','Ashford','Bellamy','Sorensen','Truong','Pemberton','Iversen','Gallardo','Stanton','Morehead','Quill','Radcliffe'];
+const DEMO_COMPANIES=['Alder Creek Builders','Northgate Rehab Group','Copperline Homes','Juniper Build Co','Hartwell Properties','Bluepine Development','Red Mesa Contracting','Silverline Renovations','Oakmont Build Group','Cinder Peak Homes','Magnolia Rehab Partners','Ironwood Construction','Beacon Hill Builders','Cypress Point Homes','Foundry Row Development','Lakeside Build Co'];
+const DEMO_AREAS=['Travis County, TX','Cook County, IL','Maricopa County, AZ','King County, WA','Miami-Dade County, FL','Davidson County, TN','Fulton County, GA','Santa Clara County, CA','Clark County, NV','Harris County, TX','Wake County, NC','Milwaukee County, WI','Jefferson County, CO','Franklin County, OH','Duval County, FL','Salt Lake County, UT','Marion County, IN','Shelby County, TN','Bexar County, TX','Allegheny County, PA','Hennepin County, MN','Orange County, FL','Riverside County, CA','Tarrant County, TX','Pima County, AZ','Fresno County, CA','Suffolk County, NY','Greenville County, SC','Knox County, TN','Boise County, ID'];
+const DEMO_KINDS=['DSCR refinance','fix and flip','bridge loan','rental portfolio','ground-up build','portfolio refinance','rehab loan','cash-out refinance'];
+const DEMO_SIGNALS=['permit filed','listing price drop','probate listing','rental listing','tax lien filing','listing under median','portfolio sale notice'];
+const DEMO_EQUITY_LABELS=['equity partner search','JV partner search','capital partner search','co-flip partner wanted','equity partner for a refinance'];
+const DEMO_PROVIDERS=['NorthPeak Funding','BlueDoor Capital'];
+const DEMO_AGE_WINDOWS={new:[12,240],reviewing:[10,260],contact_planned:[24,320],nurture:[48,500],outreach_attempted:[30,340],outreach_sent:[36,380],engaged:[48,420],interested:[40,400],qualified:[72,480],application_started:[96,560],submitted_to_provider:[120,640],funded:[168,900],funded_elsewhere:[168,900],passed:[120,800],disqualified:[120,800],closed_lost:[144,860],closed:[144,860],expired:[240,1000]};
+const DEMO_SUMMARIES={
+  direct:[
+    (ct,k)=>`Owns rentals in ${ct} and is comparing lenders for a ${k} before the next purchase closes.`,
+    (ct,k)=>`Reached out directly about a ${k} in ${ct}. Numbers are sketched; a first call will firm them up.`,
+    (ct,k)=>`Has a property under contract in ${ct} and needs the ${k} lined up before the inspection window ends.`,
+  ],
+  trigger:[
+    (ct,k)=>`A public signal in ${ct} matches the buyer pattern on recent deals. Worth a first look this week.`,
+    (ct,k)=>`Surfaced by a records sweep in ${ct}. The owner has not been contacted yet.`,
+    (ct,k)=>`Activity in ${ct} points to a ${k} conversation. The signal is fresh and the trail is warm.`,
+  ],
+  equity:[
+    (ct,k)=>`Looking for a capital partner on a deal in ${ct}. Brings the property and the plan; needs the money side.`,
+    (ct,k)=>`Wants a partner for a project in ${ct}: they run the work, a partner funds part of the stack.`,
+    (ct,k)=>`Posted in a partner group about a ${ct} deal. Open to a JV split for the right fit.`,
+  ],
+};
+function demoGeneratedRows(){
+  const rng=demoRng(20261215);
+  const ago=h=>new Date(Date.now()-h*DEMO_HOUR).toISOString();
+  const pick=arr=>arr[Math.floor(rng()*arr.length)];
+  const deck=[];
+  for(const pair of DEMO_GEN_PLAN) for(let i=0;i<pair[1];i++) deck.push(pair[0]);
+  for(let i=deck.length-1;i>0;i--){ const j=Math.floor(rng()*(i+1)); const t=deck[i]; deck[i]=deck[j]; deck[j]=t; }
+  const combos=[];
+  for(const f of DEMO_FIRST_NAMES) for(const l of DEMO_LAST_NAMES) combos.push([f,l]);
+  for(let i=combos.length-1;i>0;i--){ const j=Math.floor(rng()*(i+1)); const t=combos[i]; combos[i]=combos[j]; combos[j]=t; }
+  let comboAt=0;
+  const usedTitles=new Set();
+  const rows=[];
+  for(let i=0;i<deck.length;i++){
+    const st=deck[i];
+    const roll=rng();
+    const type=roll<0.45?'direct':(roll<0.8?'trigger':'equity');
+    const pair=combos[comboAt++%combos.length];
+    const first=pair[0], last=pair[1];
+    const person=first+' '+last;
+    const subject=(type!=='direct'&&rng()<0.35)?pick(DEMO_COMPANIES):person;
+    let area=pick(DEMO_AREAS);
+    let county=area.split(',')[0];
+    const kind=pick(DEMO_KINDS);
+    let title='';
+    for(let attempt=0;attempt<6;attempt++){
+      if(type==='direct') title=person+' ('+county+' '+kind+')';
+      else if(type==='trigger') title=subject+' ('+county+' '+pick(DEMO_SIGNALS)+')';
+      else title=subject+' ('+county+' '+pick(DEMO_EQUITY_LABELS)+')';
+      if(!usedTitles.has(title)) break;
+      area=pick(DEMO_AREAS); county=area.split(',')[0];
+    }
+    if(usedTitles.has(title)) title=title.replace(/\)$/,' (phase '+(i+1)+')');
+    usedTitles.add(title);
+    const slug=first.toLowerCase()+'-'+last.toLowerCase();
+    const email=first.toLowerCase()+'.'+last.toLowerCase()+'@example.com';
+    const phone='(555) 01'+String(15+Math.floor(rng()*85));
+    const cr=rng();
+    let contacts;
+    if(cr<0.6) contacts=[{kind:'email',value:email},{kind:'phone',value:phone}];
+    else if(cr<0.72) contacts=[{kind:'phone',value:phone},{kind:'email',value:email}];
+    else if(cr<0.85) contacts=[{kind:'email',value:email}];
+    else if(cr<0.95) contacts=[{kind:'phone',value:phone}];
+    else contacts=[{kind:'email',value:email},{kind:'platform',value:'',label:'Facebook profile',url:'https://example.com/'+slug}];
+    const tr=rng();
+    const tier=tr<0.2?'A':(tr<0.55?'B':(tr<0.85?'C':'D'));
+    const fit=(type==='trigger'?rng()<0.3:rng()<0.55)?pick(DEMO_PROVIDERS):null;
+    const win=DEMO_AGE_WINDOWS[st]||[24,480];
+    let postedH=win[0]+rng()*(win[1]-win[0]);
+    if(st==='new'&&rng()<0.3) postedH=1+rng()*10;
+    const updatedH=Math.max(0.25,postedH*(0.15+rng()*0.6));
+    const summaries=DEMO_SUMMARIES[type];
+    rows.push({
+      source_record_id:'demo-lead-'+(101+i),
+      title,
+      lead_type:type,
+      area,
+      summary:summaries[Math.floor(rng()*summaries.length)](county,kind.toLowerCase()),
+      contacts,
+      contact_tier:tier,
+      providerFit:fit,
+      operator_status:st,
+      amount:Math.round((85000+rng()*1600000)/250)*250,
+      source_posted_at:ago(postedH),
+      source_updated_at:ago(updatedH),
+    });
+  }
+  return rows;
+}
+/* ---- DEMOFILL movement (Hayden, 2026-12-15): a demo-only
+   activity engine. A pool of movers (DEMO_MOTION_POOL, always
+   at least ten) walks the sample board one stage at a time
+   along the pipeline: mostly forward, an occasional pass or
+   close, exactly the moves the canonical machine allows an
+   operator. A mover that finishes its short journey rests,
+   then rejoins the pool later; terminal outcomes stay landed,
+   except the canonical reopen paths (an expired or passed
+   record can surface again as fresh work). The engine lives
+   entirely in the demo data path: it starts on demo entry,
+   stops on demo exit, gates every tick on demo mode, and only
+   ever mutates the sample store. While it runs, each landing
+   re-feeds the orb payload through loadOrbData, so dots travel
+   to their new band, the strip counts move, and the verdict
+   line follows. Movement pauses when the demo is not on an orb
+   surface or the tab is hidden, and resumes on return. Under
+   Reduced Motion the library applies stage changes in place;
+   the cadence is unchanged. */
+const DEMO_FLOW=Object.freeze({
+  new:['reviewing','reviewing','contact_planned','outreach_attempted','nurture','passed'],
+  reviewing:['contact_planned','outreach_attempted','outreach_sent','engaged','interested','nurture','passed'],
+  contact_planned:['outreach_attempted','outreach_sent','engaged','nurture','passed','expired'],
+  outreach_attempted:['outreach_sent','outreach_sent','engaged','nurture','passed','expired'],
+  outreach_sent:['engaged','engaged','interested','qualified','nurture','closed_lost'],
+  engaged:['interested','qualified','qualified','application_started','nurture','closed_lost'],
+  interested:['engaged','qualified','application_started','nurture','closed'],
+  qualified:['application_started','application_started','submitted_to_provider','funded','closed_lost'],
+  application_started:['submitted_to_provider','submitted_to_provider','funded','funded_elsewhere','closed'],
+  submitted_to_provider:['funded','funded','funded_elsewhere','closed'],
+  nurture:['reviewing','outreach_attempted','outreach_sent','engaged','expired'],
+});
+const DEMO_REOPEN=Object.freeze({expired:'new', passed:'reviewing', closed:'reviewing', closed_lost:'reviewing'});
+const DEMO_MOTION_POOL=12;
+const DEMO_MOTION_TICK_MS=2400;
+const DEMO_MOTION_REST_TICKS=6;
+let demoMotion=null;
+function demoMotionEligible(l){ return !!(l&&(DEMO_FLOW[l.status]||DEMO_REOPEN[l.status])); }
+function demoMotionNext(l, rng){
+  const opts=DEMO_FLOW[l.status];
+  if(opts&&opts.length) return opts[Math.floor(rng()*opts.length)];
+  return DEMO_REOPEN[l.status]||null;
+}
+function demoMotionRecruit(m, leads){
+  const active=new Set(m.movers.map(mv=>mv.id));
+  const cands=leads.filter(l=>demoMotionEligible(l)&&!active.has(l.id)&&(m.rest.get(l.id)||0)<=m.tick);
+  for(let i=cands.length-1;i>0;i--){ const j=Math.floor(m.rng()*(i+1)); const t=cands[i]; cands[i]=cands[j]; cands[j]=t; }
+  while(m.movers.length<DEMO_MOTION_POOL&&cands.length){
+    const l=cands.pop();
+    m.movers.push({id:l.id, steps:2+Math.floor(m.rng()*3)});
+  }
+  return m.movers.length;
+}
+function demoMotionCreate(leads, rng){
+  const m={tick:0, movers:[], rest:new Map(), rng:rng||Math.random, timer:null};
+  demoMotionRecruit(m, leads);
+  return m;
+}
+/* One engine tick: up to two movers advance one stage each
+   (round robin, so the whole pool travels over time), journeys
+   retire to a short rest, and the pool refills to strength.
+   Returns the moves made, in order. The lead whose profile is
+   open (opts.avoidId) waits for a later tick. */
+function demoMotionTick(m, leads, opts){
+  const moves=[];
+  if(!m) return moves;
+  m.tick++;
+  const byId=new Map();
+  for(const l of leads) byId.set(l.id, l);
+  let stepped=0;
+  let guard=m.movers.length;
+  while(stepped<2&&guard-->0&&m.movers.length){
+    const mv=m.movers.shift();
+    const l=byId.get(mv.id);
+    if(!l) continue;
+    if(opts&&opts.avoidId&&mv.id===opts.avoidId){ m.movers.push(mv); continue; }
+    const from=l.status;
+    const to=demoMotionNext(l, m.rng);
+    if(!to){ m.rest.set(mv.id, m.tick+DEMO_MOTION_REST_TICKS); continue; }
+    l.status=to;
+    l.updatedAt=new Date().toISOString();
+    moves.push({id:mv.id, from, to});
+    stepped++;
+    mv.steps--;
+    if(mv.steps>0&&DEMO_FLOW[to]) m.movers.push(mv);
+    else m.rest.set(mv.id, m.tick+DEMO_MOTION_REST_TICKS);
+  }
+  demoMotionRecruit(m, leads);
+  return moves;
+}
+function startDemoMotion(){
+  stopDemoMotion();
+  if(!state.demoMode) return;
+  const leads=(DATA&&DATA[DEMO_SLUG]&&DATA[DEMO_SLUG].leads)||[];
+  if(!leads.length) return;
+  demoMotion=demoMotionCreate(leads, demoRng(987123));
+  demoMotion.timer=setTimeout(demoMotionStep, DEMO_MOTION_TICK_MS);
+}
+function stopDemoMotion(){
+  if(demoMotion&&demoMotion.timer) clearTimeout(demoMotion.timer);
+  demoMotion=null;
+}
+function demoMotionStep(){
+  if(!demoMotion) return;
+  demoMotion.timer=setTimeout(demoMotionStep, DEMO_MOTION_TICK_MS);
+  if(!state.demoMode){ stopDemoMotion(); return; }
+  if(typeof document!=='undefined'&&document.hidden) return;
+  if(!orbSurface()) return;
+  const leads=(DATA&&DATA[DEMO_SLUG]&&DATA[DEMO_SLUG].leads)||[];
+  if(!leads.length) return;
+  const moves=demoMotionTick(demoMotion, leads, {avoidId:state.orbCardId||state.selected||null});
+  if(!moves.length) return;
+  loadOrbData();
+  const v=document.querySelector('.homeorb-verdict');
+  if(v) v.textContent=homeVerdictLine();
 }
 const DEMO_LIST_ID='demo-list-1';
 function demoListsSeed(){
@@ -19739,6 +19985,9 @@ function enterDemo(){
   state.editListId=null; state.editItems=null; state.detailList=null; state.detailItems=[];
   state.undoActions=[]; state.undoOpen=false;
   go('home');
+  /* DEMOFILL (2026-12-15): the demo activity engine starts
+     with the demo and only with the demo. */
+  if(typeof startDemoMotion==='function') startDemoMotion();
 }
 /* Exit demo: the whole mode is cleared (dataset, lists,
    notifications, selection, browse state) and the login screen
@@ -19764,6 +20013,7 @@ function clearDemoState(){
      the sample records and the payload built from them clear,
      so a later sign-in's first mount never feeds sample dots. */
   state.orbRecords=null; orbPayload=null;
+  if(typeof stopDemoMotion==='function') stopDemoMotion();
   stopOrb();
   state.floorItems=null; state.floorSync=null; state.floorTenant=null;
   state.floorFamily='all'; state.floorStreamOpen=false; state.floorQueueOpen=false;
