@@ -1,4 +1,4 @@
-const CACHE='oppnext-production-1f406e35ce85';
+const CACHE='oppnext-production-f3c85d78a338';
 const SHELL=['./','./index.html','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png'];
 const SHELL_PATHS=new Set(SHELL.map(u=>new URL(u, self.location.href).pathname));
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
