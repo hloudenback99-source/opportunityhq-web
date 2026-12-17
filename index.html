@@ -315,6 +315,9 @@ textarea.field{min-height:110px; resize:vertical}
 button.row:hover{border-color:rgba(31,226,255,.55)}
 .row b{font-weight:750; text-align:right}
 .row .sub{display:block; font-size:13px; color:var(--muted); font-weight:500; margin-top:2px}
+/* Notes Bank (NOTESBANK, 2026-12-16): a note's text reads as
+   written, wrapped, never clipped inside its row. */
+.notebody{white-space:pre-wrap; word-break:break-word; text-align:left}
 .leadbtn{justify-content:flex-start; flex-direction:column; align-items:stretch; gap:4px}
 .leadbtn .lt{font-size:15px; font-weight:700}
 .leadbtn .lm{font-size:13px; color:var(--muted)}
@@ -590,9 +593,11 @@ html[data-theme="light"] .adminsearch-results{background:rgba(255,255,255,.98)}
    same idiom as the other floats, with the unread count as a
    small badge in the feed's archive red. Below the popups
    (z-index 50), level with the other floats (40). Since the
-   one-button ruling (Hayden, 2026-12-14) the signed-in cluster
-   renders the profile medallion instead; this button remains
-   the demo's cluster button, unchanged. */
+   one-button ruling (Hayden, 2026-12-14) the cluster renders
+   the profile medallion instead, and since Hayden's demo
+   ruling (2026-12-16) the medallion serves the demo too: the
+   bell renders nowhere now, and its CSS stays only for the
+   badge idiom the medallion inherited. */
 .bell-float{
   position:fixed; right:16px; top:calc(16px + env(safe-area-inset-top, 0px)); z-index:40;
   width:52px; height:52px; border-radius:50%;
@@ -1994,6 +1999,7 @@ const state={
   batchSel:[], batchItems:{}, seatOpenKey:null, pauctions:null,pauctionsErr:'', pauctionsTenant:null, bidsOpenId:null, endConfirmId:null,
   naTerritory:'', naIndustry:'', naErr:'', naMsg:'',
   bidderId:null, bidder:null, bidderErr:'', bidderMsg:'', bidderBusy:false,
+  notesPopup:null, notesBank:null, notesBankUi:{editingId:null, confirmDeleteId:null},
   hdData:null, hdTenant:null, hdErr:'', hdNotice:'', hdFlow:null, hdCancelArm:null, hdCancelLateFor:null, hdBusy:false, hdPending:null, hdLoadedAt:null,
   engineFor:undefined,
   appStatus:null, appStatusOpen:false,
@@ -2060,6 +2066,13 @@ function toLead(row){
        than leaving them to the advanced list only. */
     sourcePlatform: row.source_platform||null,
     sourceUrl: row.source_url||null,
+    /* Notes summary (NOTESBANK, 2026-12-16): my note count on
+       this lead and the most recently edited note, merged into
+       the /api/leads response server-side; absent before the
+       feature (or in the demo, which fills them locally) reads
+       as the empty summary. */
+    notesCount: row.notes?row.notes.count||0:0,
+    notesLatest: row.notes?row.notes.latest||null:null,
     postedAt: row.source_posted_at||null,
     updatedAt: row.source_updated_at||null,
     pendingSync: false
@@ -2976,7 +2989,11 @@ function pfStandingHtml(){
    and the standing line. o = { name, email, chips:[{label,
    val}] }. Demo renders no hero (Standard 7). */
 function profileHeroHtml(o){
-  if(state.demoMode) return '';
+  /* Demo (Hayden, 2026-12-16): the hero renders in demo too,
+     over the sample persona (no name line, no email line, the
+     Demo HQ chip, the L1 standing defaults), so the demo's
+     Profile page carries the standard hero; every settings
+     section below it stays demo-empty, as each is built. */
   const fr=missionLadderFraction();
   const C=(2*Math.PI*26).toFixed(1);
   const arc=(fr.frac*Number(C)).toFixed(1);
@@ -3740,7 +3757,19 @@ function missionShowMe(mkey, skey){
    Notifications, the gold dot on Missions while a step is
    pending and nudges are on. */
 function hubMenuHtml(){
-  if(state.demoMode) return '';
+  /* Demo (Hayden, 2026-12-16): the demo hub carries the two
+     pages the demo can honestly serve, Profile and the sample
+     Notifications center. Missions and Achievements are the
+     signed-in identity's server record and stay signed-in
+     only (vProfile keeps them gated on !demoMode). */
+  if(state.demoMode){
+    const page=state.hubPage||'profile';
+    const unread=state.notifUnread||0;
+    return `<div class="hubtabs" role="tablist">
+    <button class="hubtab${page==='profile'?' on':''}" data-hub-page="profile" role="tab">Profile</button>
+    <button class="hubtab${page==='notifs'?' on':''}" data-hub-page="notifs" role="tab">Notifications${unread?` <span class="hubbadge">${unread}</span>`:''}</button>
+  </div>`;
+  }
   const page=state.hubPage||'profile';
   /* Admin View (2026-12-15): the badge counts the OWNER's
      unread notifications for this HQ, the set the page shows. */
@@ -4532,9 +4561,11 @@ function notifsOnFor(slug){ const t=tenantEntry(slug); return !t||t.notification
    relevant HQ has notifications on. Signed in, the cluster is
    ONE button: the profile medallion, carrying the unread badge
    (the count from the last fetch; opening the center clears
-   it). In demo the bell renders instead, exactly as it always
-   has: the sample center's door, badge and all, and the
-   fictional identity gets no profile surface. */
+   it). In demo the medallion renders too (Hayden, 2026-12-16:
+   the demo matches the standard OppHQ buttons): the sample
+   persona's glyph, the demo's unread badge, and the same hub
+   door, whose demo pages are Profile and the sample
+   Notifications center. */
 function renderBell(){
   const root=$('bellRoot'); if(!root) return;
   let show=false;
@@ -4546,11 +4577,13 @@ function renderBell(){
   else if(state.screen==='profile'||state.screen==='pprofile') show=!!state.user||state.demoMode;
   if(!show){ root.innerHTML=''; return; }
   const n=state.notifUnread||0;
-  /* Demo (unchanged): the bell is the demo's only cluster
-     button, with its unread badge; no medallion, no mission
-     dot, no hub door beyond the sample center it opens. */
+  /* Demo (Hayden, 2026-12-16): the medallion is the demo's
+     cluster button too, with its unread badge; no mission dot
+     (the dot is the signed-in identity's nudge). Its tap opens
+     the hub at Profile, as signed in; the sample Notifications
+     center is the hub's second demo page. */
   if(state.demoMode){
-    root.innerHTML=`<button class="bell-float" id="bellBtn" aria-label="Notifications">🔔${n>0?`<span class="bell-badge">${n}</span>`:''}</button>`;
+    root.innerHTML=`<button class="profile-float" id="profileBtn" aria-label="Profile">${esc(profileInitials()||'👤')}${n>0?`<span class="bell-badge">${n}</span>`:''}</button>`;
     return;
   }
   /* One button (Hayden, 2026-12-14): the medallion carries the
@@ -5667,7 +5700,6 @@ function vHome(){
   <div class="demobanner"><span>You are viewing a demo with sample data. Nothing here is a real lead.</span><button class="demobtn" data-demo-exit="1">Exit demo</button></div>
   <div class="stack">
     <button class="bigbtn primary" data-nav="opps" data-mission-target="feed">Opportunities</button>
-    <button class="bigbtn" id="floorFeedBtn">Floor Feed</button>
     ${listsOnFor(state.tenant)?`<button class="bigbtn" data-nav="lists" data-mission-target="lists">Saved Lists${listsPendingTotal()>0?` <span class="count">(${listsPendingTotal()})</span>`:''}</button>`:''}
     <button class="bigbtn" data-nav="insights" data-mission-target="insights">Insights</button>
   </div>
@@ -6178,7 +6210,8 @@ function partnerBandBarHtml(){
   const lens=partnerLensOf(slug);
   const dimLabel=(partnerDimensionsFor(slug).find(([k])=>k===lens.dimension)||[])[1]||lens.dimension;
   return `<span class="bandwidget"><button class="bandwidget-btn" data-strip-widget="bandby" aria-haspopup="true" aria-expanded="false"><span class="floorbandlab">Band by</span><span class="bandwidget-state">${esc(dimLabel)}</span><span class="bandwidget-caret" aria-hidden="true">▾</span></button></span>
-  <span class="bandwidget"><button class="bandwidget-btn" data-strip-widget="show" aria-haspopup="true" aria-expanded="false"><span class="floorbandlab">Show</span><span class="bandwidget-state">${esc(partnerShowSummary())}</span><span class="bandwidget-caret" aria-hidden="true">▾</span></button></span>`;
+  <span class="bandwidget"><button class="bandwidget-btn" data-strip-widget="show" aria-haspopup="true" aria-expanded="false"><span class="floorbandlab">Show</span><span class="bandwidget-state">${esc(partnerShowSummary())}</span><span class="bandwidget-caret" aria-hidden="true">▾</span></button></span>
+  ${notesChipHtml('partner_item')}`;
 }
 /* The partner expansion's contents, the floor pop's twin:
    the dimension segment for Band by, the chip rail for Show
@@ -7349,6 +7382,8 @@ function partnerItemAdapter(it){
     route:first?first.label:'Research needed',
     contacts:routes.map(r=>({kind:r.label==='Email'?'email':r.label==='Call'?'phone':'profile', label:r.label, value:r.value, href:r.href})),
     intent:partnerIntentOf(it),
+    notesCount:(it.notes&&it.notes.count)||0,
+    notesLatest:(it.notes&&it.notes.latest)||null,
     age, postedText:stampLabel(age), updatedAt:it.sourceUpdatedAt||null,
     nextAction:it.nextAction||'', nextActionOwner:it.nextActionOwner||null,
     hot:false, pendingSync:false,
@@ -8125,7 +8160,7 @@ function vPartnerListRun(){
     <div class="feedmeta">From ${esc(it.listName||'Saved list')}</div>
     ${contactLine}
     ${actionBtn}
-    <div class="feeddecide"><button class="feedbtn primary" data-prun-done="1">Done, next</button><button class="feedbtn" data-prun-skip="1">Skip</button></div>
+    <div class="feeddecide"><button class="feedbtn primary" data-prun-done="1">Done, next</button><button class="feedbtn" data-prun-skip="1">Skip</button><button class="feedbtn" data-notes-open="partner_item:${esc(it.itemId)}" data-notes-tenant="${esc(state.tenant)}">Notes${prunNotesCount(it)?` (${prunNotesCount(it)})`:''}</button></div>
   </div>
   ${vPrunDecisions(it)}
   ${msgHtml}
@@ -10385,7 +10420,6 @@ function vOpps(){
     <button class="bigbtn" data-feed="hot">Hot Opportunities ${hotCount?`<span class="count">(${hotCount})</span>`:''}</button>
     <button class="bigbtn" data-list="approved">Approved Opportunities ${approvedCount?`<span class="count">(${approvedCount})</span>`:''}</button>
     <button class="bigbtn" data-list="archives">Archives ${archiveCount?`<span class="count">(${archiveCount})</span>`:''}</button>
-    ${state.demoMode?`<button class="bigbtn" id="floorFeedBtn">Floor Feed</button>`:''}
     <button class="bigbtn" data-back="home">Back</button>
   </div>`, corners('home'), true);
 }
@@ -10570,7 +10604,25 @@ function leadFieldRows(l){
         <div class="row"><span>Status</span><b>${esc(l.statusText||statusLabel(l.status))}${l.pendingSync?' · Saving':''}</b></div>
         ${postedRow}
         ${l.updatedAt?`<div class="row" data-comp-field="updated"><span>Updated</span><b>${esc(new Date(l.updatedAt).toLocaleDateString(undefined,{month:'short',day:'numeric'}))}</b></div>`:''}
-        ${l.nextAction?`<div class="row"><span>Next step</span><b>${esc(l.nextAction)}</b></div>`:''}`;
+        ${l.nextAction?`<div class="row"><span>Next step</span><b>${esc(l.nextAction)}</b></div>`:''}
+        ${notesFieldRow(l)}`;
+}
+/* The terminal Notes field (NOTESBANK refinement, Hayden,
+   2026-12-16): every lead / partner-item card's data field
+   list ends with a Notes field, ALWAYS present, empty until
+   the signed-in person has a note on the record, and then
+   showing the MOST RECENTLY EDITED note's text (the summary
+   the leads / pipeline responses merge in), clipped the way
+   the row idiom clips a long value, with the full text one
+   tap away in the notes popup. Territory records carry no
+   notes (they are not leads or pipeline items) and omit the
+   field. */
+function notesFieldRow(l){
+  if(!l||l.kind==='territory') return '';
+  const latest=l.notesLatest;
+  const text=latest&&typeof latest.body==='string'?latest.body:'';
+  const shown=text.length>90?text.slice(0,90).trimEnd()+'…':text;
+  return `<div class="row" data-notes-field="1"><span>Notes</span><b>${esc(shown)}</b></div>`;
 }
 /* Contact values (Hayden, 2026-12-08): when a lead carries an
    email or phone route, the address or number itself displays
@@ -11251,9 +11303,11 @@ function vDetail(){
     <div class="row"><span>Status</span><b>${esc(statusLabel(l.status))}${l.pendingSync?' · Saving':''}</b></div>
     ${l.postedAt?`<div class="row"><span>Posted</span><b>${esc(new Date(l.postedAt).toLocaleDateString(undefined,{month:'short',day:'numeric'}))}</b></div>`:''}
     ${l.updatedAt?`<div class="row"><span>Updated</span><b>${esc(new Date(l.updatedAt).toLocaleDateString(undefined,{month:'short',day:'numeric'}))}</b></div>`:''}
+    ${notesFieldRow(l)}
   </div>
   <div class="stack" style="margin-top:16px">
     <button class="bigbtn primary" id="contactBtn" data-mission-target="contact">Contact</button>
+    <button class="bigbtn" data-notes-open="lead:${esc(l.id)}" data-notes-tenant="${esc(state.tenant)}">Notes${l.notesCount?` <span class="count">(${l.notesCount})</span>`:''}</button>
     <button class="bigbtn" id="doNext">${esc(label)}</button>
     ${statuses.slice(0,3).map(s=>`<button class="bigbtn" data-status="${s}">Mark as ${esc(statusLabel(s).toLowerCase())}</button>`).join('')}
   </div>`, corners(state.detailBack||'list'), true);
@@ -11954,7 +12008,7 @@ function render(){
   const active=document.activeElement;
   const pickerSearchFocus=state.screen==='choose'&&active?.id==='chooseSearchInput'
     ? {start:active.selectionStart, end:active.selectionEnd}:null;
-  ({login:vLogin,create:vCreate,forgot:vForgot,setpassword:vSetPassword,choose:vChoose,choosegate:vChooseGate,home:vHome,opps:vOpps,feed:vFeed,list:vList,detail:vDetail,insights:vInsights,help:vHelp,search:vSearch,lists:vLists,listdetail:vListDetail,listrun:vListRun,notifs:vNotifs,profile:vProfile,floor:vFloor,territory:vTerritory,tdetail:vTerritoryDetail,candidates:vCandidates,territorymap:vTerritoryMap,discovery:vDiscovery,demoleads:vDemoLeads,handoffs:vHandoffs,queue:vQueue,qdetail:vQueueDetail,calibration:vCalibration,ledger:vLedger,reference:vReference,assets:vAssets,gatorleads:vGatorLeads,pmlleads:vPmlLeads,assetfoundry:vAssetFoundry,clients:vMichaelClients,inventory:vInventory,pinsights:vPartnerInsights,affiliates:vAffiliates,pprofile:vPartnerProfile,pengine:vPartnerEngine,pshell:vPartnerShell,invchoose:vInvChoose,invmenu:vInvMenu,invfeed:vInvFeed,more:vMore,opphub:vOppHub,auctionshub:vAuctionsHub,newterritory:vNewTerritory,liveopps:vLiveOpps,manageopps:vManageOpps,seatinventory:vSeatInventory,plists:vPartnerLists,plistdetail:vPartnerListDetail,batchselect:vBatchSelect,plistrun:vPartnerListRun,parchived:vPartnerArchived,newauction:vNewAuction,manageauctions:vManageAuctions,bidder:vBidder,loading:vLoading,error:vError}[state.screen]||vLogin)();
+  ({login:vLogin,create:vCreate,forgot:vForgot,setpassword:vSetPassword,choose:vChoose,choosegate:vChooseGate,home:vHome,opps:vOpps,feed:vFeed,list:vList,detail:vDetail,insights:vInsights,help:vHelp,search:vSearch,lists:vLists,listdetail:vListDetail,listrun:vListRun,notes:vNotesBank,notifs:vNotifs,profile:vProfile,floor:vFloor,territory:vTerritory,tdetail:vTerritoryDetail,candidates:vCandidates,territorymap:vTerritoryMap,discovery:vDiscovery,demoleads:vDemoLeads,handoffs:vHandoffs,queue:vQueue,qdetail:vQueueDetail,calibration:vCalibration,ledger:vLedger,reference:vReference,assets:vAssets,gatorleads:vGatorLeads,pmlleads:vPmlLeads,assetfoundry:vAssetFoundry,clients:vMichaelClients,inventory:vInventory,pinsights:vPartnerInsights,affiliates:vAffiliates,pprofile:vPartnerProfile,pengine:vPartnerEngine,pshell:vPartnerShell,invchoose:vInvChoose,invmenu:vInvMenu,invfeed:vInvFeed,more:vMore,opphub:vOppHub,auctionshub:vAuctionsHub,newterritory:vNewTerritory,liveopps:vLiveOpps,manageopps:vManageOpps,seatinventory:vSeatInventory,plists:vPartnerLists,plistdetail:vPartnerListDetail,batchselect:vBatchSelect,plistrun:vPartnerListRun,parchived:vPartnerArchived,newauction:vNewAuction,manageauctions:vManageAuctions,bidder:vBidder,loading:vLoading,error:vError}[state.screen]||vLogin)();
   if(pickerSearchFocus){
     const input=$('chooseSearchInput');
     if(input){ input.focus(); input.setSelectionRange(pickerSearchFocus.start, pickerSearchFocus.end); }
@@ -12206,6 +12260,27 @@ document.addEventListener('click',e=>{
   if(b.dataset.orbPdecide){orbPartnerDecide(b.dataset.orbRec, b.dataset.orbPdecide); return}
   if(b.dataset.orbPcontact){orbPartnerContact(b.dataset.orbPcontact); return}
   if(b.dataset.orbPdetail){orbPartnerDetail(b.dataset.orbPdetail); return}
+  /* NOTESBANK (2026-12-16): the Notes buttons (Lead Profile,
+     detail, both list runners), the floor strip's Notes chip,
+     the notes popup's own controls, and the Bank page's rows.
+     The popup controls re-render the popup in place; the
+     Bank's re-render the page. */
+  if(b.dataset.notesOpen){ const nx=b.dataset.notesOpen.indexOf(':'); openNotesPopup(b.dataset.notesOpen.slice(0,nx), b.dataset.notesOpen.slice(nx+1), b.dataset.notesTenant||state.tenant); return }
+  if(b.dataset.notesBank!==undefined){ loadNotesBank().then(()=>{ if(state.screen==='notes') render(); }); return go('notes'); }
+  if(b.id==='noteAddBtn'){ notesPopupAdd(); return }
+  if(b.dataset.noteEdit){ if(state.notesPopup){ state.notesPopup.editingId=b.dataset.noteEdit; state.notesPopup.confirmDeleteId=null; renderNotesPopup(); } return }
+  if(b.dataset.noteEditCancel!==undefined){ if(state.notesPopup){ state.notesPopup.editingId=null; renderNotesPopup(); } return }
+  if(b.dataset.noteSave){ notesPopupSave(b.dataset.noteSave); return }
+  if(b.dataset.noteDel){ if(state.notesPopup){ state.notesPopup.confirmDeleteId=b.dataset.noteDel; state.notesPopup.editingId=null; renderNotesPopup(); } return }
+  if(b.dataset.noteDelCancel!==undefined){ if(state.notesPopup){ state.notesPopup.confirmDeleteId=null; renderNotesPopup(); } return }
+  if(b.dataset.noteDelConfirm){ notesPopupDelete(b.dataset.noteDelConfirm); return }
+  if(b.dataset.bnoteEdit){ state.notesBankUi.editingId=b.dataset.bnoteEdit; state.notesBankUi.confirmDeleteId=null; render(); return }
+  if(b.dataset.bnoteEditCancel!==undefined){ state.notesBankUi.editingId=null; render(); return }
+  if(b.dataset.bnoteSave){ notesBankSave(b.dataset.bnoteSave); return }
+  if(b.dataset.bnoteDel){ state.notesBankUi.confirmDeleteId=b.dataset.bnoteDel; state.notesBankUi.editingId=null; render(); return }
+  if(b.dataset.bnoteDelCancel!==undefined){ state.notesBankUi.confirmDeleteId=null; render(); return }
+  if(b.dataset.bnoteDelConfirm){ notesBankDelete(b.dataset.bnoteDelConfirm); return }
+  if(b.dataset.bankOpen){ openBankSubject(b.dataset.bankKind, b.dataset.bankOpen); return }
   if(b.dataset.homeLead){openOrbCard(b.dataset.homeLead); return}
   if(state.screen==='feed'&&state.feedSwipeAt&&Date.now()-state.feedSwipeAt<250) return;
   if(state.screen==='invfeed'&&state.pfeedSwipeAt&&Date.now()-state.pfeedSwipeAt<250) return;
@@ -12232,7 +12307,7 @@ document.addEventListener('click',e=>{
      panel and returns to the surface the bell was tapped from
      (the demo home in the demo, where the bell renders). */
   if(b.id==='bellBtn'){ if((state.screen==='profile'||state.screen==='pprofile')&&state.hubPage==='notifs'){ go(state.notifFrom&&state.notifFrom!=='profile'&&state.notifFrom!=='pprofile'?state.notifFrom:'home'); return; } openHub('notifs'); return}
-  if(b.id==='profileBtn'){ if(state.demoMode) return; openHub('profile'); return }
+  if(b.id==='profileBtn'){ if(state.demoMode&&(state.screen==='profile'||state.screen==='pprofile')&&state.hubPage==='notifs'){ go('home'); return; } openHub('profile'); return }
   if(b.dataset.hwfeedToggle){toggleHwfeedEnabled(); return}
   if(b.dataset.pfcardToggle){togglePfCard(b); return}
   if(b.dataset.themeChoice){setUiTheme(b.dataset.themeChoice); return}
@@ -12414,6 +12489,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.nav){
     if(b.dataset.nav==='choose'){ showChoose(); return }
     if(b.dataset.nav==='lists'){ state.editListId=null; state.editItems=null; state.moveForItem=null; state.confirmDeleteListId=null; loadLists().then(()=>{ if(state.screen==='lists') render(); }); return go('lists'); }
+    if(b.dataset.nav==='notes'){ loadNotesBank().then(()=>{ if(state.screen==='notes') render(); }); return go('notes'); }
     if(b.dataset.nav==='insights') missionEvent('insights');
     const map={opps:'opps',insights:'insights',help:'help',search:'search',create:'create',forgot:'forgot',territory:'territory',pinsights:'pinsights',affiliates:'affiliates'};
     if(map[b.dataset.nav]==='help'){ if(!state.demoMode) loadConfig().catch(()=>{}); enterHelpDesk(); return; }
@@ -12566,6 +12642,351 @@ function renderContactPopup(){
     <button class="xbtn" id="popupX" aria-label="Close">✕</button>
     <h2>Contact</h2><div class="stack">${btns}</div><button class="bigbtn" id="popupBack" style="margin-top:14px">← Back</button><div class="toast" id="toast"></div></div></div>`, 'contact');
 }
+/* ---- Notes Bank (Deb Scott request, Hayden order 2026-12-16;
+   design NOTES-BANK-DESIGN-2026-12-16; PartnerHQ extension and
+   the terminal Notes field refinement, same day) ----
+   Personal notes on leads and on partner pipeline items. The
+   surfaces: the terminal Notes field on every card's data
+   field list (leadFieldRows / notesFieldRow, fed by the note
+   summaries merged into the /api/leads and
+   /api/partner/pipeline responses), a Notes button carrying
+   the live count on the Lead Profile (leadProfileHtml), the
+   lead detail, and both saved-list runners, opening the one
+   notes popup (Standard 6 census 16), and the Notes Bank
+   page, entered from the Pages panel and from the floor
+   strip's Notes chip, where every note the signed-in person
+   holds in this HQ is managed, edited, or deleted. Notes are
+   the signed-in person's own: the API is author-scoped, so
+   an admin viewing an HQ sees the admin's own notes, never
+   the owner's. The demo runs the same UI over a
+   session-local store (DEMO_NOTES) and never touches the
+   network (Standard 7). */
+const DEMO_NOTES={};
+let demoNoteSeq=0;
+const notesKindForTenant=()=>((tenantEntry(state.tenant)||{}).type==='partner')?'partner_item':'lead';
+/* The notes subject a profile-shaped record carries, or null
+   when the record kind holds no notes (territory records and
+   Tyler's structural records are not leads or pipeline
+   items). Raw leads and lead-adapted records both read as
+   'lead'; the tenant rides along for cross-HQ records (the
+   Floor Feed), defaulting to the HQ on screen. */
+function notesSubjectFor(l){
+  if(!l||!l.id) return null;
+  if(l.kind==='territory') return null;
+  if(l.kind==='partner') return {kind:'partner_item', id:l.id, tenant:l.tenant||state.tenant, title:l.title||'Record'};
+  if(l.kind&&l.kind!=='lead') return null;
+  return {kind:'lead', id:l.id, tenant:l.tenant||state.tenant, title:l.title||'Lead'};
+}
+function notesButtonHtml(l){
+  const s=notesSubjectFor(l);
+  if(!s) return '';
+  const n=l.notesCount||0;
+  return `<div class="stack" style="margin-top:12px"><button class="bigbtn" data-notes-open="${s.kind}:${esc(s.id)}" data-notes-tenant="${esc(s.tenant||'')}">Notes${n?` <span class="count">(${n})</span>`:''}</button></div>`;
+}
+/* My total note count for this HQ, for the floor strip chip:
+   the bank's own total when the bank has been read for this
+   tenant, else the sum of the summaries the loaded records
+   already carry. */
+function notesTotalFor(kind){
+  const bank=state.notesBank;
+  if(bank&&bank.tenant===state.tenant&&bank.kind===kind) return bank.total;
+  if(state.demoMode) return Object.values(DEMO_NOTES).reduce((a,arr)=>a+(arr||[]).length,0);
+  if(kind==='lead'){
+    const list=(typeof DATA!=='undefined'&&DATA[state.tenant]&&DATA[state.tenant].leads)||[];
+    return list.reduce((a,l)=>a+(l.notesCount||0),0);
+  }
+  let total=0;
+  for(const k of Object.keys(state.pipe||{})){
+    const items=(state.pipe[k]&&state.pipe[k].items)||[];
+    for(const it of items) total+=(it.notes&&it.notes.count)||0;
+  }
+  return total;
+}
+function notesChipHtml(kind){
+  return `<span class="bandwidget"><button class="bandwidget-btn" data-notes-bank aria-label="Notes Bank"><span class="floorbandlab">Notes</span><span class="bandwidget-state">${notesTotalFor(kind)}</span></button></span>`;
+}
+function prunNotesCount(it){
+  const item=it&&it.itemId?partnerItemById(it.itemId):null;
+  return (item&&item.notes&&item.notes.count)||0;
+}
+/* The one notes data layer: every read and write passes
+   through here, so the demo's local branch lives in exactly
+   one place and no demo path can reach the network. Note
+   objects carry the API's shape ({id, subjectKind, subjectId,
+   body, createdAt, updatedAt}); the demo mints the same shape
+   locally. */
+function notesSubjectPath(kind, tenant, subjectId){
+  return kind==='partner_item'
+    ? 'https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/items/'+encodeURIComponent(subjectId)+'/notes?tenant='+encodeURIComponent(tenant)
+    : 'https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/leads/'+encodeURIComponent(subjectId)+'/notes?tenant='+encodeURIComponent(tenant);
+}
+function notesNotePath(kind, noteId){
+  return kind==='partner_item'
+    ? 'https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/notes/'+encodeURIComponent(noteId)
+    : 'https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/notes/'+encodeURIComponent(noteId);
+}
+async function notesListSubject(kind, tenant, subjectId){
+  if(state.demoMode){
+    return [...(DEMO_NOTES[subjectId]||[])]
+      .sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)));
+  }
+  const r=await api(notesSubjectPath(kind, tenant, subjectId));
+  return r.notes||[];
+}
+async function notesCreate(kind, tenant, subjectId, body){
+  if(state.demoMode){
+    const now=new Date().toISOString();
+    const note={id:'demo-note-'+(++demoNoteSeq), subjectKind:kind, subjectId, body, createdAt:now, updatedAt:now};
+    (DEMO_NOTES[subjectId]??=[]).unshift(note);
+    return note;
+  }
+  const r=await api(notesSubjectPath(kind, tenant, subjectId), {method:'POST', body:JSON.stringify({body})});
+  return r.note;
+}
+async function notesUpdate(kind, noteId, body){
+  if(state.demoMode){
+    for(const arr of Object.values(DEMO_NOTES)){
+      const hit=(arr||[]).find(n=>n.id===noteId);
+      if(hit){ hit.body=body; hit.updatedAt=new Date().toISOString(); return hit; }
+    }
+    return null;
+  }
+  const r=await api(notesNotePath(kind, noteId), {method:'PATCH', body:JSON.stringify({body})});
+  return r.note;
+}
+async function notesDelete(kind, noteId){
+  if(state.demoMode){
+    for(const key of Object.keys(DEMO_NOTES)) DEMO_NOTES[key]=DEMO_NOTES[key].filter(n=>n.id!==noteId);
+    return true;
+  }
+  await api(notesNotePath(kind, noteId), {method:'DELETE'});
+  return true;
+}
+async function notesBankRead(kind, tenant){
+  if(state.demoMode){
+    const notes=[];
+    const demoLeads=(typeof DATA!=='undefined'&&DATA[DEMO_SLUG]&&DATA[DEMO_SLUG].leads)||[];
+    for(const [subjectId, arr] of Object.entries(DEMO_NOTES)){
+      const lead=demoLeads.find(x=>x.id===subjectId);
+      for(const n of arr||[]) notes.push({...n, subjectRef:subjectId, title:lead?lead.title:null, status:lead?lead.status:null, resolvable:!!lead});
+    }
+    notes.sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)));
+    return {tenant, kind, total:notes.length, notes};
+  }
+  const path=kind==='partner_item'
+    ? 'https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/notes?tenant='+encodeURIComponent(tenant)
+    : 'https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/notes?tenant='+encodeURIComponent(tenant);
+  return api(path);
+}
+/* After a subject's notes change, every surface that carries
+   its summary learns the new count + latest at once: the
+   tenant's loaded lead list, the pipeline caches, and the
+   orb records. A held bank total moves by the same delta. */
+function applyNotesSummary(kind, tenant, subjectId, notes, prevCount){
+  const sorted=[...notes].sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)));
+  const latest=sorted[0]?{body:sorted[0].body, updatedAt:sorted[0].updatedAt}:null;
+  const setLead=rec=>{ if(rec){ rec.notesCount=notes.length; rec.notesLatest=latest; } };
+  if(kind==='lead'){
+    const list=(typeof DATA!=='undefined'&&DATA[tenant]&&DATA[tenant].leads)||[];
+    setLead(list.find(x=>x.id===subjectId));
+    const rec=typeof orbRecord==='function'?orbRecord(subjectId):null;
+    if(rec&&rec.lead) setLead(rec.lead);
+  }else{
+    const it=partnerItemById(subjectId);
+    if(it) it.notes={count:notes.length, latest};
+    const rec=typeof orbRecord==='function'?orbRecord(subjectId):null;
+    if(rec&&rec.item) rec.item.notes={count:notes.length, latest};
+  }
+  const bank=state.notesBank;
+  if(bank&&bank.tenant===tenant&&bank.kind===kind&&typeof prevCount==='number'){
+    bank.total=Math.max(0, bank.total+(notes.length-prevCount));
+  }
+}
+const noteDateLabel=iso=>{
+  const d=iso?new Date(iso):null;
+  return d&&!Number.isNaN(d.getTime())?d.toLocaleDateString(undefined,{month:'short',day:'numeric'}):'';
+};
+/* One note row, shared by the popup and the Bank page: the
+   text, its updated stamp, Edit and Delete; Edit swaps in
+   the inline editor, Delete arms an inline confirm first
+   (no window.confirm anywhere in this feature). The surface
+   names the state object and the data-attribute prefix. */
+function noteRowHtml(n, surface){
+  const bank=surface==='bank';
+  const st=bank?state.notesBankUi:state.notesPopup;
+  const pre=bank?'bnote':'note';
+  if(st&&st.editingId===n.id){
+    return `<div class="row" style="display:block">
+      <textarea class="field" id="${pre}EditBody" rows="3" maxlength="2000" aria-label="Edit note">${esc(n.body)}</textarea>
+      <div class="stack" style="margin-top:10px"><button class="bigbtn primary" data-${pre}-save="${esc(n.id)}">Save</button><button class="bigbtn" data-${pre}-edit-cancel="1">Cancel</button></div>
+    </div>`;
+  }
+  const confirming=st&&st.confirmDeleteId===n.id;
+  return `<div class="row" style="display:block">
+    <p class="notebody" style="margin:0">${esc(n.body)}</p>
+    <p class="muted" style="margin:6px 0 0; font-size:13px">Updated ${esc(noteDateLabel(n.updatedAt))}</p>
+    ${confirming
+      ?`<div class="stack" style="margin-top:10px"><span>Delete this note?</span><button class="bigbtn" data-${pre}-del-confirm="${esc(n.id)}">Delete</button><button class="bigbtn" data-${pre}-del-cancel="1">Keep</button></div>`
+      :`<div style="margin-top:10px; display:flex; gap:8px"><button class="feedbtn" data-${pre}-edit="${esc(n.id)}">Edit</button><button class="feedbtn" data-${pre}-del="${esc(n.id)}">Delete</button></div>`}
+  </div>`;
+}
+/* The notes popup (Standard 6 census 16): the subject's
+   notes, most recently edited first, an add box, and the
+   per-note edit / delete rows. It opens over whatever
+   surface asked (the Lead Profile panel included, the
+   standing stacking case) and closing it returns there. */
+function openNotesPopup(kind, subjectId, tenant){
+  const t=tenant||state.tenant;
+  let title='';
+  if(kind==='lead'){
+    const l=((typeof DATA!=='undefined'&&DATA[t]&&DATA[t].leads)||[]).find(x=>x.id===subjectId);
+    title=l?l.title:((typeof orbRecord==='function'&&(orbRecord(subjectId)||{}).title)||'');
+  }else{
+    const it=partnerItemById(subjectId);
+    title=it?it.title:'';
+  }
+  state.notesPopup={kind, subjectId, tenant:t, title, notes:null, err:'', editingId:null, confirmDeleteId:null, count:null};
+  renderNotesPopup();
+  notesListSubject(kind, t, subjectId).then(notes=>{
+    if(!state.notesPopup||state.notesPopup.subjectId!==subjectId) return;
+    state.notesPopup.notes=notes;
+    state.notesPopup.count=notes.length;
+    renderNotesPopup();
+  }).catch(()=>{
+    if(!state.notesPopup) return;
+    state.notesPopup.notes=[];
+    state.notesPopup.err='We could not load the notes. Please try again.';
+    renderNotesPopup();
+  });
+}
+function notesPopupHtml(){
+  const p=state.notesPopup;
+  if(!p) return '';
+  const rows=p.notes===null
+    ?`<p class="muted" style="text-align:center">Loading…</p>`
+    :p.notes.length?p.notes.map(n=>noteRowHtml(n,'popup')).join('')
+    :`<p class="muted" style="text-align:center">No notes yet. Add the first one below.</p>`;
+  return `<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Notes">
+    <button class="xbtn" id="popupX" aria-label="Close">✕</button>
+    <h2>Notes</h2>
+    ${p.title?`<p class="muted" style="text-align:center; margin:-8px 0 14px">${esc(p.title)}</p>`:''}
+    <div class="rows">${rows}</div>
+    ${p.err?`<p class="demo" style="color:#ff9d9d">${esc(p.err)}</p>`:''}
+    <textarea class="field" id="noteNewBody" rows="3" maxlength="2000" placeholder="Add a note" aria-label="Add a note" style="margin-top:14px"></textarea>
+    <button class="bigbtn primary" id="noteAddBtn" style="margin-top:10px">Add note</button>
+    <div class="toast" id="toast"></div>
+  </div></div>`;
+}
+function renderNotesPopup(){ if(state.notesPopup) openPopup(notesPopupHtml(), 'notes'); }
+async function notesPopupAdd(){
+  const p=state.notesPopup; if(!p) return;
+  const body=($('noteNewBody')?.value||'').trim();
+  if(!body){ p.err='Write the note first.'; renderNotesPopup(); return; }
+  try{
+    await notesCreate(p.kind, p.tenant, p.subjectId, body);
+    const prev=p.count;
+    p.notes=await notesListSubject(p.kind, p.tenant, p.subjectId);
+    p.count=p.notes.length;
+    p.err=''; p.editingId=null; p.confirmDeleteId=null;
+    applyNotesSummary(p.kind, p.tenant, p.subjectId, p.notes, prev);
+    renderNotesPopup();
+  }catch(e){ p.err='We could not save that note. Please try again.'; renderNotesPopup(); }
+}
+async function notesPopupSave(noteId){
+  const p=state.notesPopup; if(!p) return;
+  const body=($('noteEditBody')?.value||'').trim();
+  if(!body){ p.err='The note cannot be empty.'; renderNotesPopup(); return; }
+  try{
+    await notesUpdate(p.kind, noteId, body);
+    const prev=p.count;
+    p.notes=await notesListSubject(p.kind, p.tenant, p.subjectId);
+    p.count=p.notes.length;
+    p.err=''; p.editingId=null;
+    applyNotesSummary(p.kind, p.tenant, p.subjectId, p.notes, prev);
+    renderNotesPopup();
+  }catch(e){ p.err='We could not save that note. Please try again.'; renderNotesPopup(); }
+}
+async function notesPopupDelete(noteId){
+  const p=state.notesPopup; if(!p) return;
+  try{
+    await notesDelete(p.kind, noteId);
+    const prev=p.count;
+    p.notes=await notesListSubject(p.kind, p.tenant, p.subjectId);
+    p.count=p.notes.length;
+    p.err=''; p.confirmDeleteId=null;
+    applyNotesSummary(p.kind, p.tenant, p.subjectId, p.notes, prev);
+    renderNotesPopup();
+  }catch(e){ p.err='We could not delete that note. Please try again.'; renderNotesPopup(); }
+}
+/* The Notes Bank page: every note the signed-in person holds
+   in this HQ, newest edit first, each under its subject's
+   name; a name tap opens that subject's profile (the lead
+   detail for a lead, the item detail popup for a pipeline
+   item). A note whose subject no longer resolves names that
+   honestly and offers no open action; the note itself stays
+   editable and deletable here. */
+async function loadNotesBank(){
+  const kind=notesKindForTenant();
+  const tenant=state.tenant;
+  try{
+    const r=await notesBankRead(kind, tenant);
+    state.notesBank={tenant, kind, total:r&&typeof r.total==='number'?r.total:(r.notes||[]).length, notes:(r&&r.notes)||[], err:false};
+  }catch(e){
+    state.notesBank={tenant, kind, total:0, notes:[], err:true};
+  }
+  if(state.screen==='notes') render();
+}
+function vNotesBank(){
+  const kind=notesKindForTenant();
+  const bank=state.notesBank;
+  if(!bank||bank.tenant!==state.tenant||bank.kind!==kind){
+    panel(`<h1 class="title">Notes Bank</h1><div class="empty">Loading your notes…</div>`, corners('home'), true);
+    loadNotesBank();
+    return;
+  }
+  const noun=kind==='lead'?'lead':'item';
+  const rows=bank.notes.length?bank.notes.map(n=>{
+    const head=n.resolvable
+      ?`<button class="row leadbtn" data-bank-open="${esc(n.subjectRef||'')}" data-bank-kind="${esc(n.subjectKind||kind)}"><span class="lt">${esc(n.title||'Lead')}</span><span class="lm">${esc(n.status||'')}</span></button>`
+      :`<div class="row"><span>${kind==='lead'?'Lead':'Item'} no longer available</span></div>`;
+    return `<div style="margin-bottom:12px">${head}${noteRowHtml(n,'bank')}</div>`;
+  }).join(''):`<div class="empty">No notes yet in this HQ. Open a ${noun} and add the first one.</div>`;
+  panel(`<h1 class="title">Notes Bank</h1>
+  <p class="muted" style="text-align:center; margin:-6px 0 16px">${bank.total} note${bank.total===1?'':'s'} · yours only</p>
+  ${bank.err?`<p class="demo" style="color:#ff9d9d">We could not load your notes. Please try again.</p>`:''}
+  <div>${rows}</div>`, corners('home'), true);
+}
+function openBankSubject(kind, ref){
+  if(!ref) return;
+  if(kind==='partner_item'){ openInvDetail(ref); return; }
+  const l=leads().find(x=>x.id===ref);
+  if(l){ state.selected=ref; state.detailBack='notes'; go('detail'); }
+}
+async function notesBankSave(noteId){
+  const bank=state.notesBank; if(!bank) return;
+  const body=($('bnoteEditBody')?.value||'').trim();
+  if(!body) return;
+  const note=bank.notes.find(n=>n.id===noteId);
+  try{
+    await notesUpdate(bank.kind, noteId, body);
+    state.notesBankUi.editingId=null;
+    await loadNotesBank();
+    if(note) applyNotesSummary(bank.kind, bank.tenant, note.subjectId, await notesListSubject(bank.kind, bank.tenant, note.subjectId));
+    if(state.screen==='notes') render();
+  }catch(e){ /* the editor stays open on failure */ }
+}
+async function notesBankDelete(noteId){
+  const bank=state.notesBank; if(!bank) return;
+  const note=bank.notes.find(n=>n.id===noteId);
+  try{
+    await notesDelete(bank.kind, noteId);
+    state.notesBankUi.confirmDeleteId=null;
+    await loadNotesBank();
+    if(note) applyNotesSummary(bank.kind, bank.tenant, note.subjectId, await notesListSubject(bank.kind, bank.tenant, note.subjectId));
+    if(state.screen==='notes') render();
+  }catch(e){ /* the row stays on failure */ }
+}
+
 /* ---- Saved Lists (Hayden, 2026-12-01) ----
    Bulk outreach lists backed by /api/lists (Notion store). The
    client suggests list names; the server never invents one. The
@@ -12898,6 +13319,7 @@ function vListRun(){
   const l=state.runList;
   if(!l){ panel(`<h1 class="title">Saved Lists</h1><div class="empty">That list is no longer available.</div>`, corners('lists'), true); return; }
   const it=runCurrent();
+  const rl=it?runLead():null;
   if(!it){
     panel(`<h1 class="title">List complete.</h1>
     <div class="empty">${state.runDoneCount} done · ${state.runSkipCount} skipped</div>`, corners('lists'), true);
@@ -12911,6 +13333,7 @@ function vListRun(){
     <button class="bigbtn primary" id="runActionBtn">${actionLabel}</button>
     <button class="bigbtn" id="runDoneBtn">Done, next</button>
     <button class="bigbtn" id="runSkipBtn">Skip</button>
+    ${rl?`<button class="bigbtn" data-notes-open="lead:${esc(rl.id)}" data-notes-tenant="${esc(state.tenant)}">Notes${rl.notesCount?` <span class="count">(${rl.notesCount})</span>`:''}</button>`:''}
     <button class="quiet" data-back="lists">Stop for now</button>
   </div>
   ${vRunDecisions(it)}`, corners('lists'), true);
@@ -17672,7 +18095,8 @@ function floorBandBarHtml(){
   const dim=state.floorLens.dimension;
   const dimLabel=(FLOOR_DIMENSIONS.find(([k])=>k===dim)||[])[1]||dim;
   return `<span class="bandwidget"><button class="bandwidget-btn" data-strip-widget="bandby" aria-haspopup="true" aria-expanded="false"><span class="floorbandlab">Band by</span><span class="bandwidget-state">${esc(dimLabel)}</span><span class="bandwidget-caret" aria-hidden="true">▾</span></button></span>
-  <span class="bandwidget"><button class="bandwidget-btn" data-strip-widget="show" aria-haspopup="true" aria-expanded="false"><span class="floorbandlab">Show</span><span class="bandwidget-state">${esc(floorShowSummary())}</span><span class="bandwidget-caret" aria-hidden="true">▾</span></button></span>`;
+  <span class="bandwidget"><button class="bandwidget-btn" data-strip-widget="show" aria-haspopup="true" aria-expanded="false"><span class="floorbandlab">Show</span><span class="bandwidget-state">${esc(floorShowSummary())}</span><span class="bandwidget-caret" aria-hidden="true">▾</span></button></span>
+  ${state.screen==='floor'?'':notesChipHtml('lead')}`;
 }
 /* The expansion's contents for the floor lens: the Band by
    widget opens the dimension segment; the Show widget opens
@@ -18533,13 +18957,14 @@ function homeOrbHtml(v, tag){
    Switch HQ. The field is fed by loadOrbData's demo branch;
    nothing here reads the network. The legacy posture keeps
    the classic console instead (vHome's demo branch).
-   Floor Feed door (DEMOFIX, 2026-12-15): signed-in users
-   reach the Floor Feed from the picker landing's Floor Feed
-   button (the same #floorFeedBtn, routed to openFloorFeed by
-   the shared click handler); the demo has no picker, so its
-   landing menu, this action stack, carries the same button,
-   and the demo Opportunities menu carries it too. Both are
-   demo-only: the signed-in homes and menus are unchanged. */
+   Floor Feed door (DEMOFIX, 2026-12-15; REMOVED by Hayden,
+   2026-12-16): the demo once carried the picker's Floor Feed
+   button on this stack, on its legacy console, and in its
+   Opportunities menu. Hayden ruled the demo has no need for
+   it and must match the standard OppHQ buttons, so all three
+   demo doors are gone; the Floor Feed entry point is the
+   signed-in picker's alone, and the floor screen itself is
+   unchanged. */
 function demoOrbHomeHtml(v, tag){
   const open=!!state.homeFeedOpen;
   const queue=[...leads().filter(l=>l.status==='new')]
@@ -18580,7 +19005,6 @@ function demoOrbHomeHtml(v, tag){
     <div class="demobanner"><span>You are viewing a demo with sample data. Nothing here is a real lead.</span><button class="demobtn" data-demo-exit="1">Exit demo</button></div>
     <div class="homeorb-actions">
       <button class="bigbtn primary" data-nav="opps" data-mission-target="feed">Opportunities</button>
-      <button class="bigbtn" id="floorFeedBtn">Floor Feed</button>
     </div>
     <button class="quiet" data-demo-exit="1">Exit demo</button>
   </div>`;
@@ -18637,14 +19061,15 @@ function setHomeFeedOpen(open){
 function pagePanelHtml(kind){
   const open=!!state.pagePanelOpen;
   const listsBtn=listsOnFor(state.tenant)?`<button class="bigbtn" data-nav="lists" data-mission-target="lists">Saved Lists${listsPendingTotal()>0?` <span class="count">(${listsPendingTotal()})</span>`:''}</button>`:'';
+  const notesBtn=`<button class="bigbtn" data-nav="notes">Notes Bank</button>`;
   const helpBtn=`<button class="bigbtn" data-page-go="helpdesk">Help Desk</button>`;
   const profileBtn=`<button class="bigbtn" data-page-go="profile">Profile</button>`;
   const items=kind==='hq'
-    ?`${listsBtn}<button class="bigbtn" data-nav="insights" data-mission-target="insights">Insights</button>${helpBtn}${profileBtn}`
+    ?`${listsBtn}${notesBtn}<button class="bigbtn" data-nav="insights" data-mission-target="insights">Insights</button>${helpBtn}${profileBtn}`
     :kind==='demo'
-    ?`${listsBtn}<button class="bigbtn" data-nav="insights" data-mission-target="insights">Insights</button>${helpBtn}`
+    ?`${listsBtn}${notesBtn}<button class="bigbtn" data-nav="insights" data-mission-target="insights">Insights</button>${helpBtn}${profileBtn}`
     :kind==='partner'
-    ?`${helpBtn}${profileBtn}`
+    ?`${notesBtn}${helpBtn}${profileBtn}`
     :kind==='floor-demo'
     ?`${helpBtn}`
     :`${helpBtn}${profileBtn}`;
@@ -19169,6 +19594,7 @@ function leadProfileHtml(l, ctx={}){
     ${ctx.tenantName?`<p class="muted" style="margin:4px 0 0">${esc(ctx.tenantName)}${l.area?' · '+esc(l.area):''}</p>`:''}
     <div class="fpills"><span class="fpill on" style="border-color:${col}; color:${col}">${esc(l.statusText||statusLabel(l.status))}</span>${sw?`<span class="fpill on" data-comp-field="strength">${esc(sw)}</span>`:''}${hot?'<span class="fpill on">Hot</span>':''}</div>
     <div class="rows" style="margin-top:12px">${leadFieldRows(l)}</div>
+    ${notesButtonHtml(l)}
     ${l.intent?`<p data-comp-field="intent" style="margin:10px 0 0">${esc(l.intent)}</p>`:''}
     ${latest?`<p style="margin:10px 0 0">${esc(latest.summary||latest.type||'')}</p><p class="muted" style="margin:4px 0 0">${esc(latest.actorLabel||'')} · ${esc(relTime(latest.at))}</p>`:''}
   </div>`;
@@ -19435,7 +19861,7 @@ function openHub(page){
    nothing loaded yet runs the center's load (which marks the
    fetched unread as read, as opening the center does). */
 function setHubPage(page){
-  if(state.demoMode) return;
+  if(state.demoMode&&page!=='profile'&&page!=='notifs') return;
   state.hubPage=page;
   if(page==='achievements') loadBellAchievements();
   else stopSphere();
@@ -20172,6 +20598,10 @@ function enterDemo(){
     ? {user:state.user, tenants:state.tenants, tenant:state.tenant, orbView:state.orbView}
     : null;
   state.demoMode=true;
+  /* NOTESBANK: the demo's notes store starts empty on every
+     entry (session-local by design, Standard 7). */
+  for(const k of Object.keys(DEMO_NOTES)) delete DEMO_NOTES[k];
+  state.notesBank=null;
   /* The demo starts its own chat thread: a signed-in thread
      never carries into the demo, and vice versa. */
   state.chatOpen=false; state.chatThread=[]; state.chatBusy=false;
