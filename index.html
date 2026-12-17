@@ -331,6 +331,7 @@ button.row:hover{border-color:rgba(31,226,255,.55)}
 .hdchoice[aria-pressed="true"]{border-color:var(--cyan); box-shadow:0 0 0 2px rgba(31,226,255,.45)}
 .hdstep{font-size:13px; color:var(--muted); font-weight:600; margin:18px 0 4px}
 .hdlabel{display:block; font-size:13px; color:var(--muted); font-weight:600; margin:12px 0 6px}
+.fldlab{display:block; font-size:13px; color:var(--muted); font-weight:600; margin:12px 0 6px; text-align:left}
 .hdbtns{display:flex; gap:12px; margin-top:12px}
 .hdbtns .bigbtn{flex:1; margin-top:0}
 /* Help Desk Part A (GUI plan changes 1 to 3, 2026-12-13):
@@ -2000,6 +2001,7 @@ const state={
   naTerritory:'', naIndustry:'', naErr:'', naMsg:'',
   bidderId:null, bidder:null, bidderErr:'', bidderMsg:'', bidderBusy:false,
   notesPopup:null, notesBank:null, notesBankUi:{editingId:null, confirmDeleteId:null},
+  padd:null,
   hdData:null, hdTenant:null, hdErr:'', hdNotice:'', hdFlow:null, hdCancelArm:null, hdCancelLateFor:null, hdBusy:false, hdPending:null, hdLoadedAt:null,
   engineFor:undefined,
   appStatus:null, appStatusOpen:false,
@@ -5672,6 +5674,7 @@ function vHome(){
     ${stateHtml}${todayHtml}${waitHtml}${onboardHtml}
     <div class="stack" style="margin-top:22px">
       ${navHtml}
+      ${partnerAddBtnHtml()}
     </div>
     <button class="quiet" data-nav="choose" data-mission-target="switch-hq">Switch HQ</button>`, null, true);
     return;
@@ -5833,6 +5836,7 @@ function vPartnerOppHome(s,p,v){
   ${freshnessHtml(v.sync)}
   <div class="stack" style="margin-top:22px">
       ${stackHtml}
+      ${partnerAddBtnHtml()}
     </div>
   ${stateHtml}${waitHtml}${onboardHtml}
   <button class="quiet" data-nav="choose" data-mission-target="switch-hq">Switch HQ</button>`, null, true);
@@ -6413,6 +6417,7 @@ function partnerOrbHtml(s,p,v){
     ${stateHtml}
     <div class="homeorb-actions">
       ${partnerStartStack(s)}
+      ${partnerAddBtnHtml()}
     </div>
     <button class="quiet" data-nav="choose" data-mission-target="switch-hq">Switch HQ</button>
   </div>`;
@@ -9083,6 +9088,7 @@ function vPartnerTodayHome(s,p,v){
   ${freshnessHtml(v.sync)}
   <div class="stack" style="margin-top:22px">
       ${stackHtml}
+      ${partnerAddBtnHtml()}
     </div>
   ${stateHtml}${todayHtml}${waitHtml}${onboardHtml}
   <button class="quiet" data-nav="choose" data-mission-target="switch-hq">Switch HQ</button>`, null, true);
@@ -12282,6 +12288,11 @@ document.addEventListener('click',e=>{
   if(b.dataset.bnoteDelCancel!==undefined){ state.notesBankUi.confirmDeleteId=null; render(); return }
   if(b.dataset.bnoteDelConfirm){ notesBankDelete(b.dataset.bnoteDelConfirm); return }
   if(b.dataset.bankOpen){ openBankSubject(b.dataset.bankKind, b.dataset.bankOpen); return }
+  /* PARTNERADD (2026-12-17): the Add lead button on every
+     partner home and the form popup's own controls. */
+  if(b.dataset.paddOpen){ openPartnerAddPopup(); return }
+  if(b.id==='paddSubmitBtn'){ submitPartnerAdd(false); return }
+  if(b.id==='paddAnywayBtn'){ submitPartnerAdd(true); return }
   if(b.dataset.homeLead){openOrbCard(b.dataset.homeLead); return}
   if(state.screen==='feed'&&state.feedSwipeAt&&Date.now()-state.feedSwipeAt<250) return;
   if(state.screen==='invfeed'&&state.pfeedSwipeAt&&Date.now()-state.pfeedSwipeAt<250) return;
@@ -12831,7 +12842,8 @@ function noteRowHtml(n, surface){
       :`<div style="margin-top:10px; display:flex; gap:8px"><button class="feedbtn" data-${pre}-edit="${esc(n.id)}">Edit</button><button class="feedbtn" data-${pre}-del="${esc(n.id)}">Delete</button></div>`}
   </div>`;
 }
-/* The notes popup (Standard 6 census 16): the subject's
+/* The notes popup (Standard 6 census 17 since PARTNERADD,
+   2026-12-17, added the Add lead form popup): the subject's
    notes, most recently edited first, an add box, and the
    per-note edit / delete rows. It opens over whatever
    surface asked (the Lead Profile panel included, the
@@ -12918,6 +12930,160 @@ async function notesPopupDelete(noteId){
     applyNotesSummary(p.kind, p.tenant, p.subjectId, p.notes, prev);
     renderNotesPopup();
   }catch(e){ p.err='We could not delete that note. Please try again.'; renderNotesPopup(); }
+}
+/* Partner-added leads (PARTNERADD, 2026-12-17): the Add lead
+   button and form popup (Standard 6 census 17). The button
+   sits in every partner home's action row (the orb home's
+   action cluster, both Start stacks, the legacy console stack),
+   outside partnerStartStack, whose verbatim output PARTNERORB
+   item 11 pins. One form serves all four lanes; the
+   classification control adapts to the tenant: Michael picks a
+   stream (Gator / Non-Gator PML), Austin a track (REIStacked /
+   ParkOS), Regene an ICP (Trucker / Courier / W-2 Employee /
+   1099 Worker), Tyler names an industry and may pick one of
+   his territories for the seat-lead candidate. The house
+   contact gate rides along: at least one of email, phone, or
+   a profile / website link, with the error stated in the form
+   (and enforced again server-side). A duplicate answer from
+   the server (same email, or same name + phone, already in
+   this pipeline) shows the existing lead by name with an
+   explicit Add anyway: nothing is blocked silently and
+   nothing duplicates silently. The optional First note files
+   through the notes store on the new item, authored by the
+   person adding. In Hayden's admin view of a partner HQ the
+   same button and form work: the add records under his
+   identity, the house rule for admin-view writes. */
+const PARTNER_ADD_KIND={michael:'inventory_lead', austin:'operator_lead', regene:'trucker_lead', tyler:'sales_candidate'};
+function partnerAddBtnHtml(){ return `<button class="bigbtn" data-padd-open="1">Add lead</button>`; }
+function openPartnerAddPopup(){
+  state.padd={err:'', dup:null, busy:false, fields:{name:'', company:'', email:'', phone:'', link:'', area:'', note:'', stream:'gator', track:'REIStacked', icp:'Trucker', industry:'', territory:''}};
+  renderPartnerAddPopup();
+}
+function renderPartnerAddPopup(){ if(state.padd) openPopup(partnerAddPopupHtml(), 'partner-add'); }
+function partnerAddClassHtml(f){
+  if(state.tenant==='michael'){
+    return `<label class="fldlab" for="padd-stream">Stream</label>
+    <select class="field" id="padd-stream" aria-label="Stream">
+      <option value="gator"${f.stream==='gator'?' selected':''}>Gator</option>
+      <option value="pml"${f.stream==='pml'?' selected':''}>Non-Gator PML</option>
+    </select>`;
+  }
+  if(state.tenant==='austin'){
+    return `<label class="fldlab" for="padd-track">Track</label>
+    <select class="field" id="padd-track" aria-label="Track">
+      <option value="REIStacked"${f.track==='REIStacked'?' selected':''}>REIStacked</option>
+      <option value="ParkOS"${f.track==='ParkOS'?' selected':''}>ParkOS</option>
+    </select>`;
+  }
+  if(state.tenant==='regene'){
+    return `<label class="fldlab" for="padd-icp">ICP</label>
+    <select class="field" id="padd-icp" aria-label="ICP">
+      ${['Trucker','Courier','W-2 Employee','1099 Worker'].map(x=>`<option value="${esc(x)}"${f.icp===x?' selected':''}>${esc(x)}</option>`).join('')}
+    </select>`;
+  }
+  if(state.tenant==='tyler'){
+    const terrs=seatTerritories()||[];
+    return `<label class="fldlab" for="padd-industry">Industry</label>
+    <input class="field" id="padd-industry" type="text" placeholder="Industry (for example, Roofing)" aria-label="Industry" value="${esc(f.industry)}">
+    <label class="fldlab" for="padd-territory">Territory</label>
+    <select class="field" id="padd-territory" aria-label="Territory">
+      <option value="">No territory yet</option>
+      ${terrs.map(t=>`<option value="${esc(t.sourceId||'')}"${f.territory===(t.sourceId||'')?' selected':''}>${esc(t.name||t.county||'Territory')}</option>`).join('')}
+    </select>`;
+  }
+  return '';
+}
+function partnerAddPopupHtml(){
+  const p=state.padd;
+  if(!p) return '';
+  const f=p.fields;
+  return `<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Add lead">
+    <button class="xbtn" id="popupX" aria-label="Close">✕</button>
+    <h2>Add lead</h2>
+    <p class="muted" style="text-align:center; margin:-8px 0 14px">Adds straight to your pipeline, no sync needed.</p>
+    <label class="fldlab" for="padd-name">Name</label>
+    <input class="field" id="padd-name" type="text" placeholder="Name" aria-label="Name" value="${esc(f.name)}">
+    <label class="fldlab" for="padd-company">Company</label>
+    <input class="field" id="padd-company" type="text" placeholder="Company (optional)" aria-label="Company" value="${esc(f.company)}">
+    ${partnerAddClassHtml(f)}
+    <label class="fldlab" for="padd-email">Email</label>
+    <input class="field" id="padd-email" type="email" placeholder="Email" aria-label="Email" value="${esc(f.email)}">
+    <label class="fldlab" for="padd-phone">Phone</label>
+    <input class="field" id="padd-phone" type="tel" placeholder="Phone" aria-label="Phone" value="${esc(f.phone)}">
+    <label class="fldlab" for="padd-link">Website or profile link</label>
+    <input class="field" id="padd-link" type="url" placeholder="Website or social profile link" aria-label="Website or profile link" value="${esc(f.link)}">
+    <label class="fldlab" for="padd-area">City / area</label>
+    <input class="field" id="padd-area" type="text" placeholder="City / area (optional)" aria-label="City or area" value="${esc(f.area)}">
+    <label class="fldlab" for="padd-note">First note</label>
+    <textarea class="field" id="padd-note" rows="3" maxlength="2000" placeholder="First note (optional)" aria-label="First note">${esc(f.note)}</textarea>
+    ${p.dup?`<div class="err" style="margin-top:12px">${p.dup.title?`A lead named ${esc(p.dup.title)} is already in your pipeline with this contact info.`:'A lead with this contact info is already in your pipeline.'}</div>
+    <button class="bigbtn" id="paddAnywayBtn" style="margin-top:10px">Add anyway</button>`:''}
+    ${p.err?`<p class="demo" style="color:#ff9d9d">${esc(p.err)}</p>`:''}
+    <button class="bigbtn primary" id="paddSubmitBtn" style="margin-top:12px">Add lead</button>
+    <div class="toast" id="toast"></div>
+  </div></div>`;
+}
+/* The add submit reads its error body (api() discards it): the
+   duplicate warning needs the existing item the server named. */
+async function partnerAddPost(payload){
+  const r=await fetch('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/actions',{method:'POST', headers:{'Content-Type':'application/json', ...(ACCESS_TOKEN?{Authorization:'Bearer '+ACCESS_TOKEN}:{}), 'Idempotency-Key':crypto.randomUUID()}, body:JSON.stringify({tenant:state.tenant, kind:'item_add', confirmed:true, payload})});
+  let j={}; try{ j=await r.json(); }catch{}
+  if(!r.ok) throw Object.assign(new Error(j.error||('HTTP '+r.status)), {status:r.status, code:j.error, body:j});
+  return j;
+}
+function paddReadFields(){
+  const f=state.padd.fields;
+  const v=id=>{ const el=$('padd-'+id); return el?el.value.trim():''; };
+  f.name=v('name'); f.company=v('company'); f.email=v('email'); f.phone=v('phone'); f.link=v('link'); f.area=v('area'); f.note=v('note');
+  if(state.tenant==='michael') f.stream=v('stream')||'gator';
+  if(state.tenant==='austin') f.track=v('track')||'REIStacked';
+  if(state.tenant==='regene') f.icp=v('icp')||'Trucker';
+  if(state.tenant==='tyler'){ f.industry=v('industry'); f.territory=v('territory'); }
+  return f;
+}
+async function submitPartnerAdd(anyway){
+  const p=state.padd; if(!p||p.busy) return;
+  const f=paddReadFields();
+  p.err='';
+  if(!f.name){ p.err='Give the lead a name.'; renderPartnerAddPopup(); return; }
+  if(!f.email&&!f.phone&&!f.link){ p.err='Add at least one way to reach them: an email, a phone number, or a profile or website link.'; renderPartnerAddPopup(); return; }
+  if(state.tenant==='tyler'&&!f.industry){ p.err='Name the industry for this seat lead.'; renderPartnerAddPopup(); return; }
+  const payload={name:f.name, company:f.company||null, email:f.email||null, phone:f.phone||null, link:f.link||null, area:f.area||null};
+  if(state.tenant==='michael') payload.stream=f.stream;
+  if(state.tenant==='austin') payload.track=f.track;
+  if(state.tenant==='regene') payload.icp=f.icp;
+  if(state.tenant==='tyler'){
+    payload.industry=f.industry;
+    const t=(seatTerritories()||[]).find(x=>(x.sourceId||'')===f.territory);
+    if(t){ payload.territorySourceId=t.sourceId; payload.county=t.county||t.name||null; }
+  }
+  if(anyway) payload.confirmDuplicate=true;
+  p.busy=true;
+  try{
+    const r=await partnerAddPost(payload);
+    const itemId=r&&r.action?r.action.itemId:null;
+    const kind=PARTNER_ADD_KIND[state.tenant];
+    if(kind) await loadPipelineKind(kind);
+    let noteErr=false;
+    if(f.note&&itemId){
+      try{
+        await notesCreate('partner_item', state.tenant, itemId, f.note);
+        if(kind) await loadPipelineKind(kind);
+      }catch(e){ noteErr=true; }
+    }
+    state.padd=null;
+    closePopup();
+    render();
+    const t=$('toast'); if(t) t.textContent=noteErr?'Lead added. The first note could not be saved.':'Lead added.';
+  }catch(e){
+    p.busy=false;
+    if(e&&e.code==='duplicate_item'){
+      p.dup=(e.body&&e.body.existing)||{title:''};
+    } else {
+      p.err='That lead could not be added. Try again.';
+    }
+    renderPartnerAddPopup();
+  }
 }
 /* The Notes Bank page: every note the signed-in person holds
    in this HQ, newest edit first, each under its subject's
