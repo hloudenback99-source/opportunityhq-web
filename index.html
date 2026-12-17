@@ -5702,6 +5702,7 @@ function vHome(){
     <button class="bigbtn primary" data-nav="opps" data-mission-target="feed">Opportunities</button>
     ${listsOnFor(state.tenant)?`<button class="bigbtn" data-nav="lists" data-mission-target="lists">Saved Lists${listsPendingTotal()>0?` <span class="count">(${listsPendingTotal()})</span>`:''}</button>`:''}
     <button class="bigbtn" data-nav="insights" data-mission-target="insights">Insights</button>
+    <button class="bigbtn" data-nav="search" data-mission-target="search">Search</button>
   </div>
   <button class="quiet" data-demo-exit="1">Exit demo</button>`, null, true);
     return;
@@ -18950,13 +18951,21 @@ function homeOrbHtml(v, tag){
 /* The demo home's orb field (Hayden, 2026-12-14): the demo
    carries the same orb home a client HQ carries, over the
    sample store: the full-window field, the Feed tab with the
-   sample 'new' queue, the verdict line, and the demo's own
-   action set (the console set it has always carried:
-   Opportunities, Saved Lists, Insights), with the
-   demo banner and Exit demo riding the cluster in place of
-   Switch HQ. The field is fed by loadOrbData's demo branch;
-   nothing here reads the network. The legacy posture keeps
-   the classic console instead (vHome's demo branch).
+   sample 'new' queue, the verdict line, and the standard
+   home's action cluster itself (DEMOCLUSTER, Hayden,
+   2026-12-16: the cluster is harmonised to the signed-in
+   single-HQ home's, Search included, in both postures; the
+   Search button opens the same Search screen, which reads
+   only the sample store here). The one signed-in member the
+   demo does not render is the AI Engine link: it is gated on
+   state.engineFor, the probe that finds an engine for the
+   HQ, and the demo runs no probe (Standard 7), so the gate
+   is false and the link is absent exactly as on a signed-in
+   HQ with no engine. The demo banner and Exit demo ride the
+   cluster in place of Switch HQ. The field is fed by
+   loadOrbData's demo branch; nothing here reads the network.
+   The legacy posture keeps the classic console instead
+   (vHome's demo branch), with the same harmonised set.
    Floor Feed door (DEMOFIX, 2026-12-15; REMOVED by Hayden,
    2026-12-16): the demo once carried the picker's Floor Feed
    button on this stack, on its legacy console, and in its
@@ -19005,6 +19014,7 @@ function demoOrbHomeHtml(v, tag){
     <div class="demobanner"><span>You are viewing a demo with sample data. Nothing here is a real lead.</span><button class="demobtn" data-demo-exit="1">Exit demo</button></div>
     <div class="homeorb-actions">
       <button class="bigbtn primary" data-nav="opps" data-mission-target="feed">Opportunities</button>
+      <button class="bigbtn" data-nav="search" data-mission-target="search">Search</button>
     </div>
     <button class="quiet" data-demo-exit="1">Exit demo</button>
   </div>`;
