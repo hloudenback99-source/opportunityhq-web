@@ -7456,6 +7456,15 @@ function partnerDetailRows(it){
     ...Object.entries(ev)
       .filter(([k,v])=>k!=='lane'&&v!=null&&v!==''&&!(Array.isArray(v)&&!v.length))
       .map(([k,v])=>evRow(evKeyLabel(k), Array.isArray(v)?v.join(', '):v)),
+    /* The terminal Notes field (NOTESBANK refinement, Hayden,
+       2026-12-16): the detail record's field list ends with
+       Notes like every other card's. The raw item carries the
+       merged summary as it.notes (the /api/partner/pipeline
+       merge, keyed on the item's own id for synced and
+       partner-added items alike); the adapter reads the same
+       summary for the Lead Profile. Always present, empty
+       until the signed-in person has a note on the item. */
+    notesFieldRow({kind:'partner', notesLatest:(it.notes&&it.notes.latest)||null}),
   ].join('');
 }
 function openInvDetail(itemId, directItem){
@@ -7467,7 +7476,7 @@ function openInvDetail(itemId, directItem){
   const rows=partnerDetailRows(it);
   openPopup(`<div class="overlay overlay-panel" id="overlay"><div class="popup" role="dialog" aria-label="Lead details">
     <button class="xbtn" id="popupX" aria-label="Close">✕</button>
-    <div class="panel-scroll"><h2>${esc(it.title)}</h2><div class="rows">${rows||'<div class="empty">No further detail recorded.</div>'}</div></div>
+    <div class="panel-scroll"><h2>${esc(it.title)}</h2><div class="rows">${rows||'<div class="empty">No further detail recorded.</div>'}</div>${notesButtonHtml({kind:'partner', id:it.id, title:it.title, notesCount:(it.notes&&it.notes.count)||0})}</div>
     <div class="panel-actions"><button class="bigbtn" id="popupBack">← Back</button><div class="toast" id="toast"></div></div></div></div>`, 'partner-detail');
 }
 /* Archived (2026-12-09): Tyler's archived seat leads,
