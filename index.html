@@ -1055,15 +1055,17 @@ select.field.notifselect{width:auto; min-height:44px; padding:8px 12px; margin:0
   font-size:14px; font-weight:700; letter-spacing:.8px; cursor:pointer;
   box-shadow:0 10px 26px rgba(0,0,0,.4);
 }
-/* The Feed tab live dot (Hayden, 2026-12-12): a small dot
-   before the tab's word, carrying the surface feed's real
-   state. Live (the feed loaded and its refresh is healthy)
-   is red and pulses slowly; loading, failed, or stale is a
-   steady amber. The color and pulse are set from the feed
-   state the shell tracks (feedLive), never decorated.
+/* The Feed tab live dot (Hayden, 2026-12-12; live color
+   green, Hayden, 2026-12-17): a small dot before the tab's
+   word, carrying the surface feed's real state. Live (the
+   feed loaded and its refresh is healthy) is green (the
+   house approved green, #5da87c) and pulses slowly; loading,
+   failed, or stale is a steady amber. The color and pulse
+   are set from the feed state the shell tracks (feedLive),
+   never decorated.
    Reduced motion: no pulse, steady colors. */
 .feeddot{display:inline-block; width:8px; height:8px; border-radius:50%; background:#dfa63e; margin-inline-end:7px}
-.feeddot.live{background:#e5484d; animation:feedpulse 2.2s ease-in-out infinite}
+.feeddot.live{background:#5da87c; animation:feedpulse 2.2s ease-in-out infinite}
 @keyframes feedpulse{0%,100%{opacity:1}50%{opacity:.3}}
 @media (prefers-reduced-motion: reduce){ .feeddot.live{animation:none} }
 .orbstream{
