@@ -12384,6 +12384,22 @@ document.addEventListener('click',e=>{
     return; }
   if(b.closest&&b.closest('#pagePanel')) setPagePanelOpen(false);
   if(b.dataset.gatecat){ state.chooseCat=b.dataset.gatecat; state.chooseSearch=''; go('choose'); return }
+  /* Demo Back floor (DEMOBACK, Hayden, 2026-12-18): in demo
+     mode there is no picker to go back to. A Back float armed
+     at the picker (the Profile hub's pages arm theirs there
+     whenever the center was not opened from Home) would route
+     through enterPicker() into go()'s chooser guard, which
+     EXITS the demo: on a signed-out entry the demo is torn
+     down and the login screen renders, on a signed-in entry
+     the demo still ends at the chooser. The float bottoms out
+     at the demo home instead. Leaving the demo stays where it
+     belongs: the Exit demo buttons, and the browser's own
+     Back through the history stack (the path the chooser
+     guard exists for). Checked before both panelback lines
+     below so their pinned forms stay untouched, the same
+     placement the gate special case uses; signed-in routing
+     is unchanged. */
+  if(state.demoMode&&(b.dataset.panelback==='choose'||b.dataset.panelback==='choosegate')){ go('home'); return }
   /* The gate category list's floating Back (Standard 6,
      2026-12-10): its panelback target is 'choosegate', and the
      action is the exact one the list's old in-flow Back button
@@ -12706,10 +12722,12 @@ function notesButtonHtml(l){
   const n=l.notesCount||0;
   return `<div class="stack" style="margin-top:12px"><button class="bigbtn" data-notes-open="${s.kind}:${esc(s.id)}" data-notes-tenant="${esc(s.tenant||'')}">Notes${n?` <span class="count">(${n})</span>`:''}</button></div>`;
 }
-/* My total note count for this HQ, for the floor strip chip:
-   the bank's own total when the bank has been read for this
-   tenant, else the sum of the summaries the loaded records
-   already carry. */
+/* My total note count for this HQ: the bank's own total when
+   the bank has been read for this tenant, else the sum of the
+   summaries the loaded records already carry. The floor
+   strip chip used to print this total beside its label; it
+   no longer does (STRIPNOTES, Hayden, 2026-12-18), and this
+   helper stays as the one place that knows the total. */
 function notesTotalFor(kind){
   const bank=state.notesBank;
   if(bank&&bank.tenant===state.tenant&&bank.kind===kind) return bank.total;
@@ -12725,8 +12743,14 @@ function notesTotalFor(kind){
   }
   return total;
 }
+/* The strip chip (STRIPNOTES, Hayden, 2026-12-18): the chip
+   reads just "Notes" now, no count beside the label; the
+   totals stay on the Notes buttons that carry them (the Lead
+   Profile, the partner detail, both list runners). The kind
+   argument stays for the two call sites (the lead floor
+   strip, the partner band bar), which are unchanged. */
 function notesChipHtml(kind){
-  return `<span class="bandwidget"><button class="bandwidget-btn" data-notes-bank aria-label="Notes Bank"><span class="floorbandlab">Notes</span><span class="bandwidget-state">${notesTotalFor(kind)}</span></button></span>`;
+  return `<span class="bandwidget"><button class="bandwidget-btn" data-notes-bank aria-label="Notes Bank"><span class="floorbandlab">Notes</span></button></span>`;
 }
 function prunNotesCount(it){
   const item=it&&it.itemId?partnerItemById(it.itemId):null;
