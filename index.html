@@ -5389,9 +5389,11 @@ function updateChooseList(){
    time, then renewed or reclaimed by HaydenWorks for
    reauction. Picker TerritoryHQs are instances under that
    definition (territory seats), never a person: a tenant joins
-   TerritoryHQs when its config type is 'territory'. No tenant
-   in the current config carries that type, so the category is
-   empty today and renders its honest empty line. */
+   TerritoryHQs when its config type is 'territory'. The first
+   tenant of that type is the Demo TerritoryHQ (Hayden ruling,
+   2026-12-19), the shared demo seat; the category still
+   renders its honest empty line for anyone holding no
+   territory-type membership. */
 /* Admin gate (Hayden, 2026-12-10): an identity holding an admin
    role on two or more of the picker's entries is an admin across
    the HQ set (in practice Hayden). His picker lands on the gate
@@ -6999,6 +7001,7 @@ function vNewTerritory(){
       ${leadProfileHtml(territoryAdapter(t))}
     </div>
     <div class="feeddecide"><button class="feedbtn" data-ntcollapse="1">Collapse</button><button class="feedbtn" data-ntnav="prev">Previous</button>${detailBtn}<button class="feedbtn" data-ntnav="next">Next</button></div>
+    ${ntActivationHtml(t)}
   </div>`
     : `<div class="feedcard" id="ntCard">${partnerFaceHtml(territoryAdapter(t))}
     ${lines.map(l=>`<div class="feedmeta">${esc(l)}</div>`).join('')}
@@ -7018,8 +7021,26 @@ function ntFeedNav(delta){
   const terrs=ntQueue();
   if(!terrs.length) return;
   state.ntExpanded=false;
+  state.ntActFor=null; state.ntActErr='';
   state.ntIndex=Math.min(terrs.length-1, Math.max(0, state.ntIndex+delta));
   render();
+}
+/* The territory deck's approval block (Hayden ruling,
+   2026-12-19): the same act as the county detail's Approve
+   control, in the expanded card, under the navigation row.
+   An activated territory renders its record line; the
+   exception record renders nothing. The confirm step states
+   what approval starts before it fires, exactly as the
+   detail's does. */
+function ntActivationHtml(t){
+  const act=territoryActivation(t);
+  if(act) return `<div class="pstateline">Activated${act.recordedAt?(' · '+pDateText(act.recordedAt)):''}. The scanner is working this territory's top industries.</div>`;
+  if(!t||t.exception) return '';
+  const key=t.sourceId||t.territoryId||t.name;
+  if(state.ntActFor===key){
+    return `${state.ntActErr?`<div class="err">${esc(state.ntActErr)}</div>`:''}<p class="consoleintro">Approving activates the scanner for this territory's top three industries and stands up a TerritoryHQ for each, populated with the top companies.</p><div class="feeddecide"><button class="feedbtn" data-ntactback="1">Back</button><button class="feedbtn primary" data-ntactconfirm="1">Confirm approval</button></div>`;
+  }
+  return `${state.ntActErr?`<div class="err">${esc(state.ntActErr)}</div>`:''}<div class="feeddecide"><button class="feedbtn primary" data-ntact="1">Approve this territory</button></div>`;
 }
 function wireTerritoryCard(){
   const card=$('ntCard'); if(!card) return;
@@ -7045,19 +7066,44 @@ function wireTerritoryCard(){
    territory + industry has no leads yet, the honest empty
    state says so. */
 const SEAT_STATUSES=['Working','Auction Ready','Approved','Archived'];
+/* The territory a seat lead belongs to, when it belongs to
+   one (the seatTerritoryMatch contract): the All
+   Opportunities scope names it on the lead's card, and the
+   aggregate deck includes only leads that belong to some
+   territory, exactly as the per-territory decks do. */
+function seatLeadTerritory(item){
+  return seatTerritories().find(tr=>seatTerritoryMatch(item, tr))||null;
+}
 function loSelection(){
   const terrs=seatTerritories();
-  if(!terrs.length) return { terr:null, industries:[], leads:seatLeads() };
+  const leads=seatLeads();
+  /* All Opportunities (Hayden ruling, 2026-12-19): the
+     aggregate scope. No territory is selected; the industry
+     list is the union across territories, in territory
+     order, each territory contributing its own industries
+     in seatIndustries order. The industry pick then opens
+     that industry's opportunities across every territory. */
+  if(state.loAll){
+    const industries=[];
+    const push=x=>{ if(x&&!industries.includes(x)) industries.push(x); };
+    for(const tr of terrs) for(const i of seatIndustries(tr, leads||[])) push(i);
+    if(!state.loIndustry||!industries.includes(state.loIndustry)) state.loIndustry=industries[0]||'';
+    return { terr:null, industries, leads };
+  }
+  if(!terrs.length) return { terr:null, industries:[], leads };
   if(!state.loTerritory||!terrs.some(t=>t.sourceId===state.loTerritory)) state.loTerritory=terrs[0].sourceId;
   const terr=terrs.find(t=>t.sourceId===state.loTerritory);
-  const leads=seatLeads();
   const industries=seatIndustries(terr, leads||[]);
   if(!state.loIndustry||!industries.includes(state.loIndustry)) state.loIndustry=industries[0]||'';
   return { terr, industries, leads };
 }
 function loDeck(){
   const { terr, leads }=loSelection();
-  if(!terr||!leads||!state.loIndustry) return [];
+  if(!leads||!state.loIndustry) return [];
+  if(state.loAll){
+    return leads.filter(it=>((it.evidence||{}).industry===state.loIndustry)&&invGroupOf(it)==='working'&&!!seatLeadTerritory(it));
+  }
+  if(!terr) return [];
   return leads.filter(it=>seatLeadFor(it, terr, state.loIndustry)&&invGroupOf(it)==='working');
 }
 function vLiveOpps(){
@@ -7081,7 +7127,8 @@ function vLiveOpps(){
      the audited pipeline_status action; the drag, the zones,
      and the keys navigate only, with the navigation glow. */
   const selectors=`<div class="feedfilters" data-nogesture>
-    <select class="field" id="loTerritorySel" aria-label="Territory">${terrOpts}</select>
+    <button class="chip${state.loAll?' on':''}" id="loAllToggle" aria-pressed="${!!state.loAll}">Scope: ${state.loAll?'All Opportunities':'Territory'}</button>
+    ${state.loAll?'':`<select class="field" id="loTerritorySel" aria-label="Territory">${terrOpts}</select>`}
     ${industries.length?`<select class="field" id="loIndustrySel" aria-label="Industry">${industries.map(i=>`<option value="${esc(i)}"${i===state.loIndustry?' selected':''}>${esc(i)}</option>`).join('')}</select>`:''}
   </div>
   <div class="feedfilters" data-nogesture>
@@ -7090,14 +7137,22 @@ function vLiveOpps(){
     ${state.loView==='list'?pfSortSelect('loSortSel', state.loSort)+`<button class="chip${state.loAdvanced?' on':''}" id="loAdvancedToggle" aria-pressed="${state.loAdvanced}">Advanced</button>`:''}
   </div>`;
   if(!industries.length){
-    panel(`<h1 class="title">LIVE Opps</h1>${pfeedScopeHtml()}${selectors}<div class="empty">No industries recorded for this territory yet.</div>`, corners('opphub'), true);
+    panel(`<h1 class="title">LIVE Opps</h1>${pfeedScopeHtml()}${selectors}<div class="empty">${state.loAll?'No industries recorded yet.':'No industries recorded for this territory yet.'}</div>`, corners('opphub'), true);
     return;
   }
+  /* The industry level reads as the territory's industries
+     opportunities page (Hayden ruling, 2026-12-19): the
+     heading names the industry and, per scope, the territory
+     it belongs to or the All Opportunities aggregate. */
+  const headingHtml=`<h2 class="sect">${state.loAll?('All Opportunities · '+esc(state.loIndustry)):(esc(state.loIndustry)+' opportunities · '+esc(terr?(terr.name||'Territory'):'Territory'))}</h2>`;
   const deck=loDeck();
   const errHtml=state.loErr?`<p class="demo" style="color:#ff9d9d">${esc(state.loErr)}</p>`:'';
   if(!deck.length){
     stopDeckDemo();
-    panel(`<h1 class="title">LIVE Opps</h1>${pfeedScopeHtml()}${selectors}<div class="empty">No seat leads for ${esc(terr.name||'this territory')} · ${esc(state.loIndustry)} yet. Leads appear here as they are staged for this territory and industry.</div>${errHtml}`, corners('opphub'), true);
+    const emptyMsg=state.loAll
+      ? `No seat leads for ${esc(state.loIndustry)} in any territory yet. Leads appear here as they are staged for an industry.`
+      : `No seat leads for ${esc(terr.name||'this territory')} · ${esc(state.loIndustry)} yet. Leads appear here as they are staged for this territory and industry.`;
+    panel(`<h1 class="title">LIVE Opps</h1>${pfeedScopeHtml()}${selectors}${headingHtml}<div class="empty">${emptyMsg}</div>${errHtml}`, corners('opphub'), true);
     return;
   }
   if(state.loView==='list'){
@@ -7105,11 +7160,12 @@ function vLiveOpps(){
     const sorted=partnerSortItems(deck, state.loSort);
     const rows=sorted.map(it=>{
       const iev=it.evidence||{};
-      const imeta=[it.stage?('Status: '+it.stage):'Status: Working', it.nextAction?('Next: '+it.nextAction):'', iev.location||''].filter(Boolean).join(' · ');
+      const lt=state.loAll?seatLeadTerritory(it):null;
+      const imeta=[it.stage?('Status: '+it.stage):'Status: Working', it.nextAction?('Next: '+it.nextAction):'', lt?(lt.name||''):'' , iev.location||''].filter(Boolean).join(' · ');
       const adv=state.loAdvanced?`<div class="rows feedlist-fields">${leadFieldRows(partnerItemAdapter(it))}</div>`:'';
       return `<div class="feedlist-item"><div class="row leadbtn"><span class="lt">${esc(it.title)}</span>${imeta?`<span class="lm">${esc(imeta)}</span>`:''}<span class="invacts">${partnerContactRoutes(it).length?`<button class="feedbtn primary" data-locontact="${esc(it.id)}">Contact</button>`:''}<button class="feedbtn" data-loview="${esc(it.id)}">View</button></span></div>${adv}</div>`;
     }).join('');
-    panel(`<h1 class="title">LIVE Opps</h1>${pfeedScopeHtml()}${selectors}
+    panel(`<h1 class="title">LIVE Opps</h1>${pfeedScopeHtml()}${selectors}${headingHtml}
   <div class="rows">${rows}</div>
   ${errHtml}`, corners('opphub'), true);
     return;
@@ -7139,11 +7195,13 @@ function vLiveOpps(){
   const navRow=state.loSwipe
     ? `<div class="feeddecide"><button class="feedbtn" data-lofeednav="prev">Previous</button><button class="feedbtn primary" data-locontact="${esc(it.id)}">Contact</button><button class="feedbtn" data-lofeednav="next">Next</button></div>`
     : `<div class="feeddecide"><button class="feedbtn" data-lobtn="prev">Previous</button><button class="feedbtn primary" data-locontact="${esc(it.id)}">Contact</button><button class="feedbtn" data-lobtn="next">Next</button></div>`;
+  const loTerrLine=(()=>{ if(!state.loAll) return ''; const tr=seatLeadTerritory(it); return tr?`<div class="feedmeta">${esc(tr.name||'')}</div>`:''; })();
   const card=state.loExpanded
     ? `<div class="feedcard expanded" id="loCard">
     <div class="feedscroll">
       ${leadProfileHtml(partnerItemAdapter(it))}
     </div>
+    ${loTerrLine}
     <div class="stack" style="margin-top:16px">
       <button class="bigbtn primary" data-locontact="${esc(it.id)}">Contact</button>
       <button class="bigbtn" data-psave="${esc(it.id)}">Save</button>
@@ -7152,12 +7210,13 @@ function vLiveOpps(){
     <div class="feeddecide"><button class="feedbtn" data-locollapse="1">Collapse</button><button class="feedbtn" data-lofeednav="prev">Previous</button><button class="feedbtn" data-lofeednav="next">Next</button></div>
   </div>`
     : `<div class="feedcard" id="loCard">${partnerFaceHtml(partnerItemAdapter(it))}
+    ${loTerrLine}
     ${state.loSwipe?'':navRow}
     <button class="feedmore" data-lomore="1">More info</button>
   </div>`;
   const demo=state.loSwipe
     ? `<div class="feeddemo" id="loDemoTip" aria-hidden="true"></div><span class="sr-only">Swipe up or right for the next lead, down or left for the previous lead.</span>`:'';
-  panel(`<h1 class="title">LIVE Opps</h1>${pfeedScopeHtml()}${selectors}
+  panel(`<h1 class="title">LIVE Opps</h1>${pfeedScopeHtml()}${selectors}${headingHtml}
   <div class="feedpos">${state.loIndex+1} of ${deck.length} · ${deck.length-state.loIndex-1} left</div>
   <div class="feedstage">${card}${demo}</div>
   ${errHtml}`, corners('opphub'), true);
@@ -9544,7 +9603,7 @@ const moneyText=n=>n==null?'':'$'+Number(n).toLocaleString('en-US');
 function territoryRowHtml(t){
   const place=t.place?(t.place.name||t.place.address):'';
   const area=[t.county,t.state].filter(Boolean).join(', ')||place;
-  const meta=[t.territoryId,area,t.exception?'Pre-model record':(t.stage?('Stage: '+t.stage):''),t.strength?('Strength: '+t.strength):'',t.seatStatus?('Seat: '+t.seatStatus):'',t.partnerSelection||''].filter(Boolean).join(' · ');
+  const meta=[t.territoryId,area,t.exception?'Pre-model record':(t.stage?('Stage: '+t.stage):''),territoryActivation(t)?'Activated':'',t.strength?('Strength: '+t.strength):'',t.seatStatus?('Seat: '+t.seatStatus):'',t.partnerSelection||''].filter(Boolean).join(' · ');
   const key=t.sourceId||t.territoryId||t.name;
   return `<button class="row leadbtn" data-terr="${esc(key)}"><span class="lt">${esc(t.name)}</span>${meta?`<span class="lm">${esc(meta)}</span>`:''}</button>`;
 }
@@ -9671,11 +9730,35 @@ function vTerritoryDetail(){
          <input class="field" id="lockIndustry" type="text" placeholder="Industry (for example, Roofing)" aria-label="Industry" value="${esc(state.lockIndustry||'')}">
          <div class="stack" style="margin-top:12px"><button class="bigbtn" id="lockStartBtn">Lock in ${esc(t.county||t.name)}</button></div>`;
   }
+  /* Approval / activation (Hayden ruling, 2026-12-19): a
+     separate act from the lock-in above. The lock-in is the
+     one-county scope approval; approval of the territory is
+     what activates the scanner and the TerritoryHQ builds.
+     Once an activation is recorded for this territory the
+     section renders the record and offers no second one;
+     the Escambia exception record carries no approval
+     control, as it carries no lock-in control. */
+  const act=territoryActivation(t);
+  let actHtml='';
+  if(act){
+    actHtml=`<h2 class="sect">Activation</h2><div class="rows"><div class="row"><span>Activated${act.territoryId?(' · '+esc(act.territoryId)):''}</span><b>${esc(act.recordedAt?pDateText(act.recordedAt):'Recorded')}</b></div></div><p class="consoleintro">Approval activated this territory: the scanner works its top three industries and a TerritoryHQ is stood up for each, populated with the top companies. The activation is recorded once and does not fire twice.</p>`;
+  } else if(!t.exception){
+    actHtml=state.tdActConfirm
+      ? `<h2 class="sect">Approve ${esc(t.name)}</h2>
+         <p class="consoleintro">This is the activation. Approving records ${esc(t.name)} as approved and starts the scanner on the territory's top three industries, standing up a TerritoryHQ for each with the top companies in it, so there is something to demo. The industries recorded are the ones this territory's record carries now; the top-three ranking itself comes from the scanner's scoring.</p>
+         ${state.tdActErr?`<div class="err">${esc(state.tdActErr)}</div>`:''}
+         <div class="stack"><button class="bigbtn primary" id="tdActConfirmBtn">Confirm approval</button><button class="bigbtn" id="tdActBackBtn">Back</button></div>`
+      : `<h2 class="sect">Approve this territory</h2>
+         <p class="consoleintro">Approval is the activation: the scanner starts on the top three industries and a TerritoryHQ is stood up for each.</p>
+         ${state.tdActErr?`<div class="err">${esc(state.tdActErr)}</div>`:''}
+         <div class="stack" style="margin-top:12px"><button class="bigbtn" id="tdActStartBtn">Approve ${esc(t.county||t.name)}</button></div>`;
+  }
   panel(`<h1 class="title">${esc(t.name)}</h1>
   ${stageHtml}
   <div class="rows">${evRows}</div>
   ${textRows}
-  ${lockHtml}`, corners('territory'), true);
+  ${lockHtml}
+  ${actHtml}`, corners('territory'), true);
 }
 async function submitLockIn(){
   const t=territorySel();
@@ -9695,6 +9778,49 @@ async function submitLockIn(){
     render();
   }catch(e){
     state.lockErr=(e&&e.message&&/lock_in_exists/.test(e.message))?'A lock-in is already recorded for your HQ.':'The lock-in could not be recorded. Try again.';
+    render();
+  }
+}
+/* Territory activation (APPROVAL MUST ACTIVATE, Hayden
+   ruling, 2026-12-19): approving a territory is the
+   activation. The approval records a territory_activate
+   action through the same audited path as the lock-in; the
+   scanner lane reads it from the actions queue and executes
+   it (the scan for the territory's top three industries and
+   the three TerritoryHQ builds start from that record). A
+   territory's Activated state derives from the recorded
+   actions on the territories payload, never from a field on
+   the territory record, and a territory activates once: the
+   server refuses a second activation, so the control is
+   offered only while no activation exists. The payload
+   carries the territory's identity and the industry list
+   exactly as its record carries it now; the server
+   re-stamps both from the record itself, and the ranking
+   that picks the top three is the scanner's own scoring
+   data, marked as such on the action. */
+function territoryActivation(t){
+  const td=territoryInfo();
+  if(!td||!t||!t.sourceId) return null;
+  return (td.activations||[]).find(a=>a.territorySourceId===t.sourceId)||null;
+}
+async function submitTerritoryActivate(t){
+  const td=territoryInfo();
+  if(!t||!td) return;
+  state.tdActErr=''; state.ntActErr='';
+  try{
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/partner/actions',{method:'POST',headers:{'Idempotency-Key':crypto.randomUUID()},body:JSON.stringify({
+      tenant:state.tenant, kind:'territory_activate', confirmed:true,
+      payload:{territorySourceId:t.sourceId||null, territoryId:t.territoryId||null, name:t.name||'', county:t.county||null, state:t.state||null, counties:t.countyState||[], industries:t.markets||[]},
+    })});
+    if(r&&r.action){
+      td.activations=[r.action, ...(td.activations||[])];
+      state.tdActConfirm=false; state.ntActFor=null;
+    }
+    render();
+  }catch(e){
+    const msg=(e&&e.message)||'';
+    const text=/territory_already_activated/.test(msg)?'This territory is already activated.':/territory_not_found/.test(msg)?'That territory is not in your scanned set.':'The approval could not be recorded. Try again.';
+    state.tdActErr=text; state.ntActErr=text;
     render();
   }
 }
@@ -12750,7 +12876,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.seatopen){ state.seatOpenKey=state.seatOpenKey===b.dataset.seatopen?null:b.dataset.seatopen; render(); return }
   if(b.dataset.viewauction){ state.bidsOpenId=b.dataset.viewauction; state.pauctions=null; loadPartnerAuctions(true).then(()=>{ if(state.screen==='manageauctions') render(); }); return go('manageauctions'); }
   if(b.dataset.seatterr){ return go('territory'); }
-  if(b.dataset.gotoopps){ state.loTerritory=b.dataset.gotoopps; state.loIndustry=b.dataset.gotoind||''; state.loIndex=0; state.loExpanded=false; loadPipelineKind('sales_candidate'); return go('liveopps'); }
+  if(b.dataset.gotoopps){ state.loAll=false; state.loTerritory=b.dataset.gotoopps; state.loIndustry=b.dataset.gotoind||''; state.loIndex=0; state.loExpanded=false; loadPipelineKind('sales_candidate'); return go('liveopps'); }
   if(b.id==='naCreateBtn'){ submitNewAuction(); return }
   if(b.dataset.bidsfor){ state.bidsOpenId=state.bidsOpenId===b.dataset.bidsfor?null:b.dataset.bidsfor; render(); return }
   if(b.dataset.endauction){ if(state.endConfirmId===b.dataset.endauction){ submitAuctionManage(b.dataset.endauction, 'end'); } else { state.endConfirmId=b.dataset.endauction; render(); } return }
@@ -12771,14 +12897,21 @@ document.addEventListener('click',e=>{
   if(b.dataset.ntcollapse){ ntAction('collapse'); return }
   if(b.dataset.ntbtn){ ntAction(b.dataset.ntbtn); return }
   if(b.id==='loViewToggle'){ state.loView=state.loView==='list'?'cards':'list'; state.loExpanded=false; render(); return }
+  if(b.id==='loAllToggle'){ state.loAll=!state.loAll; state.loIndustry=''; state.loIndex=0; state.loErr=''; state.loExpanded=false; render(); return }
   if(b.id==='loSwipeToggle'){ state.loSwipe=!state.loSwipe; render(); return }
   if(b.id==='loAdvancedToggle'){ state.loAdvanced=!state.loAdvanced; render(); return }
   if(b.dataset.lobtn){ loAction(b.dataset.lobtn); return }
   if(b.dataset.loview){ const deck=loDeck(); const ix=deck.findIndex(x=>x.id===b.dataset.loview); if(ix>=0){ state.loIndex=ix; state.loView='cards'; state.loExpanded=true; } render(); return }
-  if(b.dataset.terr){ state.tsel=b.dataset.terr; state.lockConfirm=false; state.lockErr=''; return go('tdetail'); }
+  if(b.dataset.terr){ state.tsel=b.dataset.terr; state.lockConfirm=false; state.lockErr=''; state.tdActConfirm=false; state.tdActErr=''; return go('tdetail'); }
   if(b.id==='lockStartBtn'){ const inp=$('lockIndustry'); state.lockIndustry=inp?inp.value:''; if(!state.lockIndustry.trim()){ state.lockErr='Name the industry for this lock-in.'; render(); return } state.lockErr=''; state.lockConfirm=true; render(); return }
   if(b.id==='lockBackBtn'){ state.lockConfirm=false; state.lockErr=''; render(); return }
   if(b.id==='lockConfirmBtn'){ submitLockIn(); return }
+  if(b.id==='tdActStartBtn'){ state.tdActConfirm=true; state.tdActErr=''; render(); return }
+  if(b.id==='tdActBackBtn'){ state.tdActConfirm=false; state.tdActErr=''; render(); return }
+  if(b.id==='tdActConfirmBtn'){ submitTerritoryActivate(territorySel()); return }
+  if(b.dataset.ntact){ const t=ntQueue()[state.ntIndex]; if(t){ state.ntActFor=t.sourceId||t.territoryId||t.name; state.ntActErr=''; render(); } return }
+  if(b.dataset.ntactback){ state.ntActFor=null; state.ntActErr=''; render(); return }
+  if(b.dataset.ntactconfirm){ const t=ntQueue()[state.ntIndex]; if(t) submitTerritoryActivate(t); return }
   if(b.dataset.watchremove){ watchlistAction('remove', b.dataset.watchremove, b.dataset.watchstate||''); return }
   if(b.id==='watchAddBtn'){ const sel=$('watchAddSel'); if(sel&&sel.value){ const parts=sel.value.split('|'); watchlistAction('add', parts[0], parts[1]||''); } return }
   if(b.dataset.pick){ state.pickConfirm={county:b.dataset.pick, state:b.dataset.pickstate||''}; state.pickErr=''; render(); return }
