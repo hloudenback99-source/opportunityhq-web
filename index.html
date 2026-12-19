@@ -13947,7 +13947,11 @@ async function runMark(nextState){
    can still be navigated up through the reserved band.
    setViewInsetTop(px) changes it live and re-clamps the pan;
    stats() reports it. At zero (the default) the geometry is
-   exactly the 1.9.0 geometry.
+   exactly the 1.9.0 geometry. ZOOMFIX (library 1.14.0): the
+   downward pan bound is derived from the shifted centre as
+   well, so the top rim the centre shift pushes up stays
+   reachable at every zoom; at zero inset the box is the
+   standing law unchanged.
 
    The empty-space band probe (library 1.11.0, BANDLABEL,
    Standard 13): bandAt(x, y) answers which band's ring holds
@@ -14768,7 +14772,26 @@ async function runMark(nextState){
          reserved header band instead of stopping at the old clamp
          (Hayden: "It won't navigate above where it's at now"). */
       var limYUp = limY + viewInsetTop;
-      view.y = clamp(view.y, -limYUp, limY);
+      /* ZOOMFIX (1.14.0): the downward bound is also derived
+         from the SHIFTED centre, not only the geometric one.
+         center() lifts the field by half the inset, which
+         pushes the top rim the same half-inset further out of
+         reach, but MOBILEFIX widened only the upward bound:
+         the pan that reveals the top rim kept the geometric
+         bound, so on a phone-tier home mount the top rim (the
+         archived band's top arc) sat off-screen at every zoom,
+         and zooming in on a top-arc dot slid it away as the
+         clamp cut the anchor pan back. The downward bound is
+         now the larger of the standing law and the reach the
+         shifted centre needs (field radius x scale less the
+         centre's distance to the top edge, plus the slack), so
+         the top rim can always be panned to the slack inside
+         the top edge, at any zoom. At zero inset the
+         shifted-centre reach never exceeds the standing law,
+         so every other mount's box is unchanged. */
+      var limYDown = Math.max(limY,
+        Math.max(0, fieldRadius() * view.scale - center().y) + D.PAN_BASE_FRAC * Math.min(cssW, cssH));
+      view.y = clamp(view.y, -limYUp, limYDown);
     }
     /* Zoom by factor around a screen point: the field point
        under the pointer stays under the pointer. A zoom that
@@ -17360,7 +17383,7 @@ async function runMark(nextState){
     };
   }
 
-  return { create: create, createCompleteness: createCompleteness, DEFAULTS: DEFAULTS, THEMES: THEMES, VERSION: '1.13.0',
+  return { create: create, createCompleteness: createCompleteness, DEFAULTS: DEFAULTS, THEMES: THEMES, VERSION: '1.14.0',
     GUIDE_PULSE_ON_MS: GUIDE_PULSE_ON_MS, GUIDE_PULSE_OFF_MS: GUIDE_PULSE_OFF_MS };
 });
 /* ==== END HW ORB LIBRARY ==== */
