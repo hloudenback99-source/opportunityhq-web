@@ -7109,12 +7109,19 @@ function loDeck(){
 function vLiveOpps(){
   const leads=seatLeads();
   const terrs=seatTerritories();
+  /* SWIPEFIX (2026-12-19): the loading and no-territories
+     branches carry the Floor set scope bar too, so every
+     branch of this deck renders it while a set is scoped —
+     the same coverage the deck's other branches and the New
+     Territory deck already had. The bar itself stays gated
+     on an active set (pfeedScopeHtml), exactly as on the
+     decide decks and the OppHQ feed. */
   if(leads===null){
-    panel(`<h1 class="title">LIVE Opps</h1>${skelRowsHtml(3)}`, corners('opphub'), true);
+    panel(`<h1 class="title">LIVE Opps</h1>${pfeedScopeHtml()}${skelRowsHtml(3)}`, corners('opphub'), true);
     return;
   }
   if(!terrs.length){
-    panel(`<h1 class="title">LIVE Opps</h1><div class="empty">No territories yet. Your scanned territories appear here as they are recorded.</div>`, corners('opphub'), true);
+    panel(`<h1 class="title">LIVE Opps</h1>${pfeedScopeHtml()}<div class="empty">No territories yet. Your scanned territories appear here as they are recorded.</div>`, corners('opphub'), true);
     return;
   }
   const { terr, industries }=loSelection();
