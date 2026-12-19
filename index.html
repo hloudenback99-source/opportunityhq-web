@@ -891,6 +891,7 @@ html[data-theme="light"] .panel-profile{
   .engleg,.engleg.engpulse{animation:none}
 }
 .badge.hot{background:var(--gold)}
+.badge.lane{background:rgba(127,179,200,.16); color:var(--cyan); border:1px solid rgba(127,179,200,.5)}
 .chips{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px}
 .chip{
   padding:10px 16px; border-radius:999px; background:rgba(22,35,58,.55);
@@ -6937,7 +6938,7 @@ function vNewTerritory(){
   const kids=partnerHubChildren(state.pitem);
   const kidBtns=kids.length?`<div class="stack" style="margin-top:16px">${kids.map(it=>`<button class="bigbtn" data-pnav="${esc(it.key)}">${esc(it.label)}${it.state==='building'?' <span class="navstate">· Building</span>':it.state==='gated'?' <span class="navstate">· Gated</span>':''}</button>`).join('\n      ')}</div>`:'';
   if(!terrs.length){
-    panel(`<h1 class="title">New Territory</h1><div class="empty">No territories yet. Scanned territories appear here as they are recorded.</div>${kidBtns}`, corners('home'), true);
+    panel(`<h1 class="title">New Territory</h1>${pfeedScopeHtml()}<div class="empty">No territories yet. Scanned territories appear here as they are recorded.</div>${kidBtns}`, corners('home'), true);
     return;
   }
   /* T1 (Hayden, 2026-12-12): the New Territory deck is an
@@ -6962,8 +6963,9 @@ function vNewTerritory(){
     ${strengths.length>1?optRow('ntStrengthSel','Strength',[['all','All strengths'],...strengths.map(s=>[s,s])],state.ntStrength):''}
   </div>`;
   if(state.ntView==='list'){
+    stopDeckDemo();
     const rows=ntListQueue();
-    panel(`<h1 class="title">New Territory</h1>${controls}
+    panel(`<h1 class="title">New Territory</h1>${pfeedScopeHtml()}${controls}
   ${rows.length?`<div class="rows">${rows.map(territoryRowHtml2).join('')}</div>`:`<div class="empty">No territories match this filter.</div>`}${kidBtns}`, corners('home'), true);
     return;
   }
@@ -6971,17 +6973,25 @@ function vNewTerritory(){
   if(state.ntIndex<0) state.ntIndex=0;
   const t=queue[state.ntIndex]||null;
   if(!t){
-    panel(`<h1 class="title">New Territory</h1>${controls}<div class="empty">No territories match this filter.</div>${kidBtns}`, corners('home'), true);
+    stopDeckDemo();
+    panel(`<h1 class="title">New Territory</h1>${pfeedScopeHtml()}${controls}<div class="empty">No territories match this filter.</div>${kidBtns}`, corners('home'), true);
     return;
   }
-  const meta=[t.county&&t.state?(t.county+', '+t.state):'', t.exception?'Stage: Auction':(t.stage?('Stage: '+t.stage):''), t.strength?('Strength: '+t.strength):''].filter(Boolean).join(' · ');
+  /* SWIPEPARITY (Hayden, 2026-12-19): the territory face is
+     the feed's face through territoryAdapter — the chips row
+     (the record's strength, New, Hot), the title, the county ·
+     industries meta line, the seat value in the amount slot,
+     and the Posted line — and the demand evidence lines ride
+     under it as data lines, as they did. The county detail
+     button leaves the swipe face for the expanded card's row
+     (the feed's placement rule); in button mode the face
+     carries the Previous / county detail / Next row, as the
+     feed's face carries its button row. */
   const lines=[];
-  if((t.markets||[]).length) lines.push('Industries: '+t.markets.join(', '));
   if(t.entryOfferDemand) lines.push('Entry demand: '+t.entryOfferDemand+(t.entryOfferFreshLeads!=null?(' · '+t.entryOfferFreshLeads+' fresh leads'):''));
   if(t.strategicOpportunityDemand) lines.push('Strategic demand: '+t.strategicOpportunityDemand+(t.strategicFreshLeads!=null?(' · '+t.strategicFreshLeads+' fresh leads'):''));
   if(t.strongestAudienceBuyer) lines.push('Strongest buyer: '+t.strongestAudienceBuyer);
   if(t.strongestProductService) lines.push('Strongest product: '+t.strongestProductService);
-  if(t.seatValueCurrent!=null) lines.push('Seat value: '+moneyText(t.seatValueCurrent));
   const detailBtn=`<button class="feedbtn primary" data-terr="${esc(t.sourceId||t.name||'')}">View county detail</button>`;
   const card=state.ntExpanded
     ? `<div class="feedcard expanded" id="ntCard">
@@ -6990,21 +7000,19 @@ function vNewTerritory(){
     </div>
     <div class="feeddecide"><button class="feedbtn" data-ntcollapse="1">Collapse</button><button class="feedbtn" data-ntnav="prev">Previous</button>${detailBtn}<button class="feedbtn" data-ntnav="next">Next</button></div>
   </div>`
-    : `<div class="feedcard" id="ntCard">
-    <div class="feedtitle">${esc(t.name||'Territory')}</div>
-    ${meta?`<div class="feedmeta">${esc(meta)}</div>`:''}
+    : `<div class="feedcard" id="ntCard">${partnerFaceHtml(territoryAdapter(t))}
     ${lines.map(l=>`<div class="feedmeta">${esc(l)}</div>`).join('')}
-    ${state.ntSwipe
-      ? `<div class="feeddecide"><button class="feedbtn" data-ntnav="prev">Previous</button>${detailBtn}<button class="feedbtn" data-ntnav="next">Next</button></div>
-    <button class="feedmore" data-ntmore="1">More info</button>`
-      : `<div class="feeddecide"><button class="feedbtn" data-ntbtn="prev">Previous</button>${detailBtn}<button class="feedbtn" data-ntbtn="next">Next</button></div>
-    <button class="feedmore" data-ntmore="1">More info</button>`}
+    ${state.ntSwipe?'':`<div class="feeddecide"><button class="feedbtn" data-ntbtn="prev">Previous</button>${detailBtn}<button class="feedbtn" data-ntbtn="next">Next</button></div>`}
+    <button class="feedmore" data-ntmore="1">More info</button>
   </div>`;
-  panel(`<h1 class="title">New Territory</h1>${controls}
+  const demo=state.ntSwipe
+    ? `<div class="feeddemo" id="ntDemoTip" aria-hidden="true"></div><span class="sr-only">Swipe up or right for the next territory, down or left for the previous territory.</span>`:'';
+  panel(`<h1 class="title">New Territory</h1>${pfeedScopeHtml()}${controls}
   <div class="feedpos">${state.ntIndex+1} of ${queue.length} · ${queue.length-state.ntIndex-1} left</div>
-  <div class="feedstage">${card}</div>${kidBtns}`, corners('home'), true);
+  <div class="feedstage">${card}${demo}</div>${kidBtns}`, corners('home'), true);
   renderFeedGlow(true);
   if(!state.ntExpanded&&state.ntSwipe){ wireTerritoryCard(); buildPartnerZones('ntCard', ntAction, NAV_ZONE_MAP); }
+  if(state.ntSwipe){ armDeckIdle('nt'); startDeckDemo('nt'); } else { clearDeckIdle(); stopDeckDemo(); }
 }
 function ntFeedNav(delta){
   const terrs=ntQueue();
@@ -7018,6 +7026,7 @@ function wireTerritoryCard(){
   wireSwipeCard(card, {
     glow:'nav',
     stamp:()=>{ state.ntSwipeAt=Date.now(); },
+    demo:'nt',
     act:(dir)=>{ const step=queueNavStep(dir); if(step) ntFeedNav(step); },
   });
 }
@@ -7081,16 +7090,18 @@ function vLiveOpps(){
     ${state.loView==='list'?pfSortSelect('loSortSel', state.loSort)+`<button class="chip${state.loAdvanced?' on':''}" id="loAdvancedToggle" aria-pressed="${state.loAdvanced}">Advanced</button>`:''}
   </div>`;
   if(!industries.length){
-    panel(`<h1 class="title">LIVE Opps</h1>${selectors}<div class="empty">No industries recorded for this territory yet.</div>`, corners('opphub'), true);
+    panel(`<h1 class="title">LIVE Opps</h1>${pfeedScopeHtml()}${selectors}<div class="empty">No industries recorded for this territory yet.</div>`, corners('opphub'), true);
     return;
   }
   const deck=loDeck();
   const errHtml=state.loErr?`<p class="demo" style="color:#ff9d9d">${esc(state.loErr)}</p>`:'';
   if(!deck.length){
-    panel(`<h1 class="title">LIVE Opps</h1>${selectors}<div class="empty">No seat leads for ${esc(terr.name||'this territory')} · ${esc(state.loIndustry)} yet. Leads appear here as they are staged for this territory and industry.</div>${errHtml}`, corners('opphub'), true);
+    stopDeckDemo();
+    panel(`<h1 class="title">LIVE Opps</h1>${pfeedScopeHtml()}${selectors}<div class="empty">No seat leads for ${esc(terr.name||'this territory')} · ${esc(state.loIndustry)} yet. Leads appear here as they are staged for this territory and industry.</div>${errHtml}`, corners('opphub'), true);
     return;
   }
   if(state.loView==='list'){
+    stopDeckDemo();
     const sorted=partnerSortItems(deck, state.loSort);
     const rows=sorted.map(it=>{
       const iev=it.evidence||{};
@@ -7098,7 +7109,7 @@ function vLiveOpps(){
       const adv=state.loAdvanced?`<div class="rows feedlist-fields">${leadFieldRows(partnerItemAdapter(it))}</div>`:'';
       return `<div class="feedlist-item"><div class="row leadbtn"><span class="lt">${esc(it.title)}</span>${imeta?`<span class="lm">${esc(imeta)}</span>`:''}<span class="invacts">${partnerContactRoutes(it).length?`<button class="feedbtn primary" data-locontact="${esc(it.id)}">Contact</button>`:''}<button class="feedbtn" data-loview="${esc(it.id)}">View</button></span></div>${adv}</div>`;
     }).join('');
-    panel(`<h1 class="title">LIVE Opps</h1>${selectors}
+    panel(`<h1 class="title">LIVE Opps</h1>${pfeedScopeHtml()}${selectors}
   <div class="rows">${rows}</div>
   ${errHtml}`, corners('opphub'), true);
     return;
@@ -7106,24 +7117,25 @@ function vLiveOpps(){
   if(state.loIndex>=deck.length) state.loIndex=Math.max(0, deck.length-1);
   if(state.loIndex<0) state.loIndex=0;
   const it=deck[state.loIndex];
-  const ev=it.evidence||{};
-  const meta=[it.stage?('Status: '+it.stage):'Status: Working', it.nextAction?('Next: '+it.nextAction):'', ev.location||''].filter(Boolean).join(' · ');
   const curStatus=SEAT_STATUSES.includes(it.stage)?it.stage:'Working';
   const statusOpts=SEAT_STATUSES.map(s=>`<option value="${esc(s)}"${s===curStatus?' selected':''}>${esc(s)}</option>`).join('');
   const statusBlock=`<div style="margin-top:12px"><label class="lm" for="loStatusSel">Status</label><select class="field" id="loStatusSel" data-lostatus="${esc(it.id)}">${statusOpts}</select></div>`;
   /* Card parity (Hayden, 2026-12-09), through the unified
-     shape (Adapter build, 2026-12-12): the seat card's face
-     carries navigation and Contact only — Save is not a
-     card-face control. More info expands the card in place,
-     in the OppHQ feed's idiom: the lead's full record as the
-     Lead Profile in the scroll region, Contact and Save in
-     the stack under it, the status control (his write path,
-     not a button), and a Collapse row at the bottom. While
+     shape (Adapter build, 2026-12-12), and SWIPEPARITY
+     (Hayden, 2026-12-19): the seat card's face is the feed's
+     face through the adapter — chips, title, county · industry
+     meta, Posted — with More info as its only swipe-mode
+     control. More info expands the card in place, in the
+     OppHQ feed's idiom: the lead's full record as the Lead
+     Profile in the scroll region, Contact and Save in the
+     stack under it, the status control (his write path, not
+     a button), and a Collapse row at the bottom. While
      expanded the drag wiring stays off, so the expansion is
      a reading surface exactly as on the feed. In button mode
-     (swipe off) the face's navigation row is the same row,
+     (swipe off) the face carries the navigation row instead,
      dispatched through loAction instead of the direct nav
-     handlers, mirroring the feed's button mode. */
+     handlers, mirroring the feed's button mode: the same row
+     the expansion's bottom carries, with Contact in it. */
   const navRow=state.loSwipe
     ? `<div class="feeddecide"><button class="feedbtn" data-lofeednav="prev">Previous</button><button class="feedbtn primary" data-locontact="${esc(it.id)}">Contact</button><button class="feedbtn" data-lofeednav="next">Next</button></div>`
     : `<div class="feeddecide"><button class="feedbtn" data-lobtn="prev">Previous</button><button class="feedbtn primary" data-locontact="${esc(it.id)}">Contact</button><button class="feedbtn" data-lobtn="next">Next</button></div>`;
@@ -7139,19 +7151,19 @@ function vLiveOpps(){
     ${statusBlock}
     <div class="feeddecide"><button class="feedbtn" data-locollapse="1">Collapse</button><button class="feedbtn" data-lofeednav="prev">Previous</button><button class="feedbtn" data-lofeednav="next">Next</button></div>
   </div>`
-    : `<div class="feedcard" id="loCard">
-    <div class="feedtitle">${esc(it.title)}</div>
-    ${meta?`<div class="feedmeta">${esc(meta)}</div>`:''}
-    ${navRow}
-    ${statusBlock}
+    : `<div class="feedcard" id="loCard">${partnerFaceHtml(partnerItemAdapter(it))}
+    ${state.loSwipe?'':navRow}
     <button class="feedmore" data-lomore="1">More info</button>
   </div>`;
-  panel(`<h1 class="title">LIVE Opps</h1>${selectors}
+  const demo=state.loSwipe
+    ? `<div class="feeddemo" id="loDemoTip" aria-hidden="true"></div><span class="sr-only">Swipe up or right for the next lead, down or left for the previous lead.</span>`:'';
+  panel(`<h1 class="title">LIVE Opps</h1>${pfeedScopeHtml()}${selectors}
   <div class="feedpos">${state.loIndex+1} of ${deck.length} · ${deck.length-state.loIndex-1} left</div>
-  <div class="feedstage">${card}</div>
+  <div class="feedstage">${card}${demo}</div>
   ${errHtml}`, corners('opphub'), true);
   renderFeedGlow(true);
   if(!state.loExpanded&&state.loSwipe){ wireSeatCard(); buildPartnerZones('loCard', loAction, NAV_ZONE_MAP); }
+  if(state.loSwipe){ armDeckIdle('lo'); startDeckDemo('lo'); } else { clearDeckIdle(); stopDeckDemo(); }
 }
 function loFeedNav(delta){
   const deck=loDeck();
@@ -7165,6 +7177,7 @@ function wireSeatCard(){
   wireSwipeCard(card, {
     glow:'nav',
     stamp:()=>{ state.loSwipeAt=Date.now(); },
+    demo:'lo',
     act:(dir)=>{ const step=queueNavStep(dir); if(step) loFeedNav(step); },
   });
 }
@@ -7426,6 +7439,35 @@ function territoryAdapter(t){
     capabilities:{canDecide:false, canContact:false, decisionVerbs:[], writeKind:null},
     territory:t,
   };
+}
+/* The partner card face (SWIPEPARITY, Hayden, 2026-12-19):
+   every partner deck's collapsed card renders through the
+   OppHQ feed's face template, fed by the unified shape: the
+   chips row (the strength badge in the feed's gold tint, the
+   New badge while the record stands in its canonical new
+   state, the Hot badge inside the feed's own freshness window
+   — a new record stamped under 12 hours ago, the fresh()
+   rule — and, in the merged browser, the lane badge), the
+   title, the area · type meta line, the amount line when the
+   record carries an amount, and the Posted line when the
+   record carries a stamp. A slot the record does not carry
+   renders nothing, exactly as the feed's own face omits its
+   amount line for a lead with none: no value is ever filled
+   in. The face carries no deck control in swipe mode; each
+   deck's own write lives in its expanded card, as the feed's
+   decisions live in its expansion and bottom row. */
+function partnerFaceHtml(ad, opts={}){
+  const chips=[ad.strengthText?`<span class="badge strength">${esc(ad.strengthText)}</span>`:'',
+    ad.status==='new'?'<span class="badge">New</span>':'',
+    ad.status==='new'&&ad.age!=null&&ad.age<12?'<span class="badge hot">Hot</span>':'',
+    opts.lane&&ad.laneLabel?`<span class="badge lane">${esc(ad.laneLabel)}</span>`:''].join('');
+  const meta=[ad.area||'', ad.typeText||''].filter(Boolean).join(' · ');
+  const amt=amountText(ad.amount);
+  return `<div class="feedchips">${chips}</div>
+    <div class="feedtitle">${esc(ad.title)}${opts.titleSuffix||''}</div>
+    ${meta?`<div class="feedmeta">${esc(meta)}</div>`:''}
+    ${amt?`<div class="feedamount">${esc(amt)}</div>`:''}
+    ${ad.postedText?`<div class="feedmeta">Posted ${esc(ad.postedText)}</div>`:''}`;
 }
 function openInvContact(itemId){
   const it=partnerItemById(itemId); if(!it) return;
@@ -8579,6 +8621,7 @@ function vInvFeed(){
   const groupItems=items.filter(it=>invGroupOf(it)===g);
   const errHtml=state.pfeedErr?`<p class="demo" style="color:#ff9d9d">${esc(state.pfeedErr)}</p>`:'';
   if(g!=='working'){
+    stopDeckDemo();
     const noun=INV_NOUN[state.pfeedLane]||'leads';
     const emptyGroup=g==='approved'?`No approved ${noun} yet.`:`No archived ${noun} yet.`;
     panel(`<h1 class="title">${esc(label)} · ${g==='approved'?'Approved':'Archives'}</h1>
@@ -8613,6 +8656,7 @@ function vInvFeed(){
   </div>`;
   const controls=pfeedScopeHtml()+viewToggle+filterRow+pfeedFreshnessHtml();
   if(state.pfeedView==='list'){
+    stopDeckDemo();
     const sorted=partnerSortItems(queue, state.pfeedSort);
     panel(`<h1 class="title">${esc(label)}</h1>${controls}
   ${sorted.length?`<div class="rows">${sorted.map(pfeedListRow).join('')}</div>`:`<div class="empty">You are all caught up.</div>`}
@@ -8623,31 +8667,34 @@ function vInvFeed(){
   if(state.pfeedIndex>=queue.length) state.pfeedIndex=Math.max(0,queue.length-1);
   const it=queue[state.pfeedIndex]||null;
   if(!it){
+    stopDeckDemo();
     panel(`<h1 class="title">${esc(label)}</h1>${controls}
   <div class="empty">You are all caught up.</div>
   ${pfeedUndoHtml()}
   ${errHtml}`, corners('invmenu'), true);
     return;
   }
-  const owner=it.nextActionOwner==='partner'?'You':it.nextActionOwner==='haydenworks'?'HaydenWorks':'';
-  const meta=[it.stage?('Stage: '+it.stage):'', it.nextAction?('Next: '+it.nextAction):'', owner].filter(Boolean).join(' · ');
   const ad=partnerItemAdapter(it);
-  /* Card parity (Hayden, 2026-12-09), now through the unified
-     shape (Adapter build, 2026-12-12): the card face carries
-     NO button row in swipe mode — the OppHQ feed's placement
-     rule — and the expansion is the Lead Profile, the same
-     format every kind renders through. The face gains the
-     feed's strength chip and, in the merged browser, the
-     lane chip, so the current record's lane and strength read
-     at a glance. In button mode (swipe off) the face carries
-     the button row instead, mirroring the feed's button mode:
-     the same actions, through the same dispatcher. The
-     expanded card keeps what it carried: Contact (only when
-     the record carries a contact value), Save, and the
-     Collapse / Approve / Archive row at the bottom. While
-     expanded the drag wiring stays off, so the expansion is a
-     reading surface exactly as on the feed. */
-  const chips=`<div class="fpills" style="margin-top:10px">${ad.strengthText?`<span class="fpill on">${esc(ad.strengthText)}</span>`:''}${ad.laneLabel&&state.pfeedLane==='all'?`<span class="fpill on">${esc(ad.laneLabel)}</span>`:''}</div>`;
+  /* Card parity (Hayden, 2026-12-09), through the unified
+     shape (Adapter build, 2026-12-12), and SWIPEPARITY
+     (Hayden, 2026-12-19): the card face IS the OppHQ feed's
+     face, rendered by partnerFaceHtml through the adapter —
+     the chips row (strength in the feed's gold tint, New,
+     Hot, and the lane badge in the merged browser), the
+     title, the area · type meta line, the amount line when
+     the record carries one, and the Posted line — and NO
+     button row in swipe mode, the feed's placement rule, with
+     More info as its only control. The record's stage and
+     next step read in the expansion's Lead Profile, as a
+     lead's status reads in its profile. In button mode
+     (swipe off) the face carries the button row instead,
+     mirroring the feed's button mode: the same actions,
+     through the same dispatcher. The expanded card keeps
+     what it carried: Contact (only when the record carries
+     a contact value), Save, and the Collapse / Approve /
+     Archive row at the bottom. While expanded the drag
+     wiring stays off, so the expansion is a reading surface
+     exactly as on the feed. */
   const card=state.pfeedExpanded
     ? `<div class="feedcard expanded" id="invCard">
     <div class="feedscroll">
@@ -8659,24 +8706,25 @@ function vInvFeed(){
     </div>
     <div class="feeddecide"><button class="feedbtn" data-pcollapse="1">Collapse</button><button class="feedbtn primary" data-pdecide="approve" data-pitem="${esc(it.id)}">Approve</button><button class="feedbtn" data-pdecide="archive" data-pitem="${esc(it.id)}">Archive</button></div>
   </div>`
-    : `<div class="feedcard" id="invCard">
-    <div class="feedtitle">${esc(it.title)}</div>
-    ${meta?`<div class="feedmeta">${esc(meta)}</div>`:''}
-    ${chips}
+    : `<div class="feedcard" id="invCard">${partnerFaceHtml(ad,{lane:state.pfeedLane==='all'})}
     ${state.pfeedSwipe?`<button class="feedmore" data-pmore="1">More info</button>`:pfeedCardBtns()}
   </div>`;
+  const demo=state.pfeedSwipe
+    ? `<div class="feeddemo" id="invDemoTip" aria-hidden="true"></div><span class="sr-only">Swipe up for next lead, down for previous lead, right to approve, left to archive.</span>`:'';
   panel(`<h1 class="title">${esc(label)}</h1>${controls}
   <div class="feedpos">${state.pfeedIndex+1} of ${queue.length} · ${queue.length-state.pfeedIndex-1} left</div>
-  <div class="feedstage">${card}</div>
+  <div class="feedstage">${card}${demo}</div>
   ${pfeedUndoHtml()}
   ${errHtml}`, corners('invmenu'), true);
   /* The directional edge glow layer rides this screen too
      (panel() cleared it; the decide drag lights it), exactly
      as on the Opportunities feed. Swipe mode also builds the
      tap zones: the feed's gesture map, dispatching through
-     pfeedAction. */
+     pfeedAction. The teach demo starts with the card, as on
+     the feed. */
   renderFeedGlow(true);
   if(!state.pfeedExpanded&&state.pfeedSwipe){ wireInvCard(); buildPartnerZones('invCard', pfeedAction, DECIDE_ZONE_MAP); }
+  if(state.pfeedSwipe){ armDeckIdle('inv'); startDeckDemo('inv'); } else { clearDeckIdle(); stopDeckDemo(); }
 }
 function invFeedNav(delta){
   const items=pfeedQueue();
@@ -8739,7 +8787,18 @@ async function submitPipelineDecision(itemId, decision){
    approve, left archive, up next, down previous, exactly the
    feed's map, judged on the RAW displacement at the feed's
    threshold, with the rendered card chasing the magnet-mapped
-   pointer and the glow tracking the rendered position. */
+   pointer and the glow tracking the rendered position.
+   SWIPEPARITY (Hayden, 2026-12-19): the engine below is now
+   the one partner drag engine (wireDeckCard), reached through
+   the wireSwipeCard delegate, with its opts normalized at the
+   door — and the partner decks gain the feed's teach demo
+   (the deck demo engine beside it), the feed's face, and the
+   feed's scope bar, so the partner browsing experience is the
+   OppHQ experience, not a parallel one. wireFeedCard itself
+   stays bound to the feed screen (its demo, its tap zones,
+   its server-backed undo history ride feed globals), so the
+   decks share the feed's primitives and this engine rather
+   than the feed's wiring function. */
 function swipeRelease(dx,dy){
   if(Math.max(Math.abs(dx),Math.abs(dy))<FEED_DRAG_THRESHOLD) return null;
   const ax=Math.abs(dx), ay=Math.abs(dy);
@@ -8753,6 +8812,33 @@ function queueNavStep(dir){
   return dir==='up'||dir==='archive'?1:-1;
 }
 function wireSwipeCard(card,opts){
+  /* The partner decks' one drag entry point (SWIPEPARITY,
+     Hayden, 2026-12-19): a thin delegate over the shared deck
+     drag engine below, so every partner deck runs the one
+     engine and the established wirings keep their call. */
+  return wireDeckCard(card,opts);
+}
+/* The shared partner drag engine (SWIPEPARITY, 2026-12-19):
+   the partner decks' single drag implementation, on the
+   feed's shared primitives — the magnet mapping
+   (magnetOffset), the spring chase, the directional edge
+   glow (feedGlow through glowIntensity), the
+   FEED_DRAG_THRESHOLD release point judged by the pure
+   swipeRelease, the spring-back and the fly-off — so a
+   partner card drags, glows, and registers exactly as an
+   OppHQ feed card does. The opts are normalized at the door:
+   a wiring that omits busy, fliesOff, or alive gets the safe
+   defaults (never busy, settle in place, always alive). The
+   territory and seat wirings omit all three, and the engine's
+   unconditional calls used to throw on those decks at
+   pointerdown, before a drag could start; normalization is
+   what lets their drags run at all. opts.demo names the deck
+   for the teach demo: a press stops the demo before the drag
+   takes over (and flags the drag for the demo engine), and a
+   registered release counts toward the demo's hide threshold,
+   exactly as the feed's press and feedAction treat its demo. */
+function wireDeckCard(card,opts){
+  opts=Object.assign({busy:()=>false, fliesOff:()=>false, alive:()=>true, stamp:null, glow:false, demo:null},opts||{});
   let sx=0, sy=0, dx=0, dy=0, pid=null;
   /* Rendered displacement (rx, ry): the magnet-mapped target,
      chased frame by frame, exactly as on the feed. */
@@ -8800,6 +8886,7 @@ function wireSwipeCard(card,opts){
   const onUp=e=>{
     if(pid===null||e.pointerId!==pid) return;
     pid=null;
+    deckDragActive=false;
     chaseStop();
     if(opts.glow) feedGlowClear();
     document.removeEventListener('pointermove',onMove);
@@ -8810,6 +8897,7 @@ function wireSwipeCard(card,opts){
     if(Math.max(Math.abs(dx),Math.abs(dy))>=10&&opts.stamp) opts.stamp();
     const dir=swipeRelease(dx,dy);
     if(!dir){ springBack(); return; }
+    if(opts.demo) noteDeckDirectional(opts.demo);
     if(!opts.fliesOff(dir)||REDUCED_MOTION()){ springBack(); opts.act(dir); return; }
     const offX=dir==='approve'?window.innerWidth+80:dir==='archive'?-(window.innerWidth+80):rx;
     const offY=dir==='up'?-(window.innerHeight+80):ry;
@@ -8821,12 +8909,181 @@ function wireSwipeCard(card,opts){
   card.addEventListener('pointerdown',e=>{
     if(e.target.closest('button,select,input,textarea,a,[data-nogesture]')) return;
     if(opts.busy()||pid!==null) return;
+    /* The teach demo drives the same transform: a press stops
+       it before the drag takes over, exactly as on the feed. */
+    if(opts.demo){ stopDeckDemo(); deckDragActive=true; }
     if(opts.glow) feedGlowClear();
     pid=e.pointerId; sx=e.clientX; sy=e.clientY; dx=0; dy=0; rx=0; ry=0;
     card.style.transition='none';
     document.addEventListener('pointermove',onMove);
     document.addEventListener('pointerup',onUp);
   });
+}
+/* Teach-the-swipe demo for the partner decks (SWIPEPARITY,
+   Hayden, 2026-12-19): the OppHQ feed's card-pull demo,
+   generalized over the four partner decks. The feed's own
+   engine is bound to the feed screen and stays exactly as it
+   is; this engine runs the same animation — the same step
+   geometry, the same FEED_DEMO_* timing constants, the same
+   pull, hold, and return — on each partner deck's card, with
+   the deck's own verbs: the decide browsers teach the feed's
+   four steps verbatim (Next lead / Approve / Previous lead /
+   Archive, the FEED_DEMO_STEPS table itself); the navigation
+   decks (Regene's queue, Tyler's territory and seat decks)
+   teach navigation only — Next on the up and right steps,
+   Previous on the down and left — because no direction on
+   those cards decides anything, and their glow speaks the
+   navigation edges, never a decision color. The trigger
+   conditions are the feed's, adapted per deck: the demo
+   starts when a swipe-mode card renders, hides after
+   FEED_DEMO_HIDE_AFTER directional actions (a drag release,
+   a tap zone, an arrow key, or a button-mode press, counted
+   in the deck's dispatcher and in the drag engine's
+   release), re-arms after FEED_DEMO_IDLE_MS of inactivity
+   measured from the deck's renders, and never runs on an
+   expanded card, in list view, in button mode, in the
+   caught-up state (no card on screen), or under reduced
+   motion. A press on the card stops the demo on the spot
+   (the drag engine's demo hook) and the engine never applies
+   a transform while a drag is active, exactly as on the
+   feed. */
+const DECK_DEMO_NAV_STEPS=Object.freeze([
+  {dir:'up', cls:'up', text:'Next', x:0, y:-36, rot:0},
+  {dir:'approve', cls:'right', text:'Next', x:36, y:0, rot:3},
+  {dir:'down', cls:'down', text:'Previous', x:0, y:36, rot:0},
+  {dir:'archive', cls:'left', text:'Previous', x:-36, y:0, rot:-3},
+]);
+const DECK_DEMOS={
+  inv:{screen:'invfeed', card:'invCard', tip:'invDemoTip', nav:false},
+  queue:{screen:'invfeed', card:'queueCard', tip:'queueDemoTip', nav:true},
+  nt:{screen:'newterritory', card:'ntCard', tip:'ntDemoTip', nav:true},
+  lo:{screen:'liveopps', card:'loCard', tip:'loDemoTip', nav:true},
+};
+let deckDemoTimer=null;
+let deckDemoIdleTimer=null;
+let deckDemoDeck=null;
+let deckDemoStep=0;
+let deckDemoActive=false;
+let deckDemoApplied=false;
+let deckDragActive=false;
+const deckDemoHidden={};
+const deckDemoActions={};
+function deckSwipeOn(deck){
+  return deck==='inv'||deck==='queue'?state.pfeedSwipe:deck==='nt'?state.ntSwipe:state.loSwipe;
+}
+function deckExpanded(deck){
+  return deck==='inv'||deck==='queue'?state.pfeedExpanded:deck==='nt'?state.ntExpanded:state.loExpanded;
+}
+function deckAtFirst(deck){
+  return (deck==='inv'||deck==='queue'?state.pfeedIndex:deck==='nt'?state.ntIndex:state.loIndex)<=0;
+}
+/* The demo may run only on a live, unexpanded partner card in
+   swipe mode, before the hide threshold, and never under
+   reduced motion — the feed's rule, per deck. The card's
+   presence on screen is the caught-up gate: a deck with no
+   current card renders no card element. */
+function deckDemoWanted(deck){
+  const cfg=DECK_DEMOS[deck]; if(!cfg) return false;
+  return state.screen===cfg.screen&&deckSwipeOn(deck)&&!deckDemoHidden[deck]&&!deckExpanded(deck)&&!!$(cfg.card)&&!REDUCED_MOTION();
+}
+/* Stop the deck demo completely: timers cleared, and if the
+   demo had pulled the card, its transform is cleared too
+   (only then, so a drag fly-off already in flight is never
+   snapped back). The floating description fades out. */
+function stopDeckDemo(){
+  if(deckDemoTimer){ clearTimeout(deckDemoTimer); deckDemoTimer=null; }
+  deckDemoActive=false;
+  if(deckDemoApplied&&deckDemoDeck){
+    deckDemoApplied=false;
+    const card=$(DECK_DEMOS[deckDemoDeck].card);
+    if(card){ card.style.transition=''; card.style.transform=''; card.style.opacity=''; }
+  }
+  if(deckDemoDeck){ const tip=$(DECK_DEMOS[deckDemoDeck].tip); if(tip) tip.classList.remove('show'); }
+  feedGlowClear();
+}
+function startDeckDemo(deck){
+  stopDeckDemo();
+  deckDemoDeck=deck;
+  if(!deckDemoWanted(deck)||deckDragActive) return;
+  deckDemoActive=true; deckDemoStep=0;
+  deckDemoTimer=setTimeout(deckDemoPull,FEED_DEMO_START_MS);
+}
+/* One demo beat: pull the card slightly toward the step's
+   direction while its description pops up on that side, hold,
+   then ease back to center and fade the text (deckDemoReturn).
+   The pulled edge glows at the intensity the pull distance
+   earns through the feed's mapping; on a navigation deck the
+   glow speaks the navigation edges (cyan for next, violet for
+   previous), as its drag glow does. */
+function deckDemoPull(){
+  deckDemoTimer=null;
+  if(!deckDemoActive||deckDragActive||!deckDemoDeck||!deckDemoWanted(deckDemoDeck)){ deckDemoActive=false; return; }
+  const cfg=DECK_DEMOS[deckDemoDeck];
+  const card=$(cfg.card); const tip=$(cfg.tip);
+  if(!card||!tip){ stopDeckDemo(); return; }
+  const steps=cfg.nav?DECK_DEMO_NAV_STEPS:FEED_DEMO_STEPS;
+  const s=steps[deckDemoStep%steps.length];
+  /* Down means previous, and at the first record there is no
+     previous record to go back to: the down step is skipped
+     in place, as on the feed. */
+  if(s.dir==='down'&&deckAtFirst(deckDemoDeck)){
+    deckDemoStep++;
+    deckDemoTimer=setTimeout(deckDemoPull,FEED_DEMO_PAUSE_MS);
+    return;
+  }
+  tip.textContent=s.text;
+  tip.className='feeddemo '+s.cls+' show';
+  card.style.transition=`transform ${FEED_DEMO_PULL_MS}ms cubic-bezier(.22,1.36,.36,1)`;
+  card.style.transform=`translate(${s.x}px,${s.y}px) rotate(${s.rot}deg)`;
+  feedGlow(cfg.nav?(s.dir==='up'||s.dir==='approve'?'up':'down'):s.dir, glowIntensity(Math.max(Math.abs(s.x),Math.abs(s.y))));
+  deckDemoApplied=true;
+  deckDemoTimer=setTimeout(deckDemoReturn,FEED_DEMO_PULL_MS+FEED_DEMO_HOLD_MS);
+}
+function deckDemoReturn(){
+  deckDemoTimer=null;
+  if(!deckDemoActive||!deckDemoDeck) return;
+  const cfg=DECK_DEMOS[deckDemoDeck];
+  const card=$(cfg.card); const tip=$(cfg.tip);
+  if(tip) tip.classList.remove('show');
+  feedGlowClear();
+  if(card){ card.style.transition=`transform ${FEED_DEMO_RETURN_MS}ms cubic-bezier(.34,1.3,.64,1)`; card.style.transform=''; }
+  deckDemoApplied=false;
+  deckDemoStep++;
+  deckDemoTimer=setTimeout(deckDemoPull,FEED_DEMO_RETURN_MS+FEED_DEMO_PAUSE_MS);
+}
+/* One directional action on a partner deck (drag release, tap
+   zone, arrow key, or the button-mode row — the dispatchers
+   and the drag engine's release land here): count it, and
+   hide the deck's demo at the feed's threshold. The threshold
+   is the feed's FEED_DEMO_HIDE_AFTER, restated as a literal so
+   this chunk stays self-contained under its executed tests;
+   the two values must move together. */
+const DECK_DEMO_HIDE_AFTER=3;
+function noteDeckDirectional(deck){
+  if(!deck||deckDemoHidden[deck]) return;
+  deckDemoActions[deck]=(deckDemoActions[deck]||0)+1;
+  if(deckDemoActions[deck]>=DECK_DEMO_HIDE_AFTER){ deckDemoHidden[deck]=true; stopDeckDemo(); }
+}
+function clearDeckIdle(){ if(deckDemoIdleTimer){ clearTimeout(deckDemoIdleTimer); deckDemoIdleTimer=null; } }
+/* Arm the idle timer at the end of a deck's card render, as
+   vFeed arms its own on every render: any activity that
+   re-renders pushes the restart out by a full idle window.
+   On firing, a demo hidden by the action threshold comes
+   back (counter reset, so another threshold of actions hides
+   it again), and a demo merely paused by a drag resumes in
+   place. */
+function armDeckIdle(deck){
+  clearDeckIdle();
+  if(!DECK_DEMOS[deck]||state.screen!==DECK_DEMOS[deck].screen) return;
+  if(!deckSwipeOn(deck)) return;
+  deckDemoIdleTimer=setTimeout(()=>{ deckDemoIdleTimer=null;
+    if(deckDemoHidden[deck]){ deckDemoHidden[deck]=false; deckDemoActions[deck]=0; render(); }
+    else if(!deckDemoActive) startDeckDemo(deck);
+  },FEED_DEMO_IDLE_MS);
+}
+function stopDeckChrome(){
+  clearDeckIdle();
+  stopDeckDemo();
 }
 /* Slider parity helpers (Adapter build, Hayden, 2026-12-12):
    the OppHQ slider's remaining mechanics, generalized over the
@@ -8916,6 +9173,9 @@ const pfSortSelect=(id, cur)=>`<select class="field feedselect" id="${id}" aria-
    'more' and 'collapse' move the expansion, never a record. */
 function pfeedAction(name){
   if($('popupRoot').innerHTML) return;
+  /* A directional action counts toward the teach demo's hide
+     threshold, exactly as feedAction counts its own. */
+  noteDeckDirectional('inv');
   if(name==='approve'||name==='archive'){
     feedParticles(name);
     pfeedGlowPulse(name, state.pfeedSwipe);
@@ -8951,6 +9211,7 @@ function pfeedCardBtns(){
    through either dispatcher can reach a decision path. */
 function queueAction(name){
   if($('popupRoot').innerHTML) return;
+  noteDeckDirectional('queue');
   if(name==='next'){ feedParticles('up'); pfeedGlowPulse('up', state.pfeedSwipe); queueFeedNav(1); return; }
   if(name==='prev'){ feedParticles('down'); pfeedGlowPulse('down', state.pfeedSwipe); queueFeedNav(-1); return; }
   if(name==='more'){ state.pfeedExpanded=true; render(); return; }
@@ -8958,6 +9219,7 @@ function queueAction(name){
 }
 function ntAction(name){
   if($('popupRoot').innerHTML) return;
+  noteDeckDirectional('nt');
   if(name==='next'){ feedParticles('up'); pfeedGlowPulse('up', state.ntSwipe); ntFeedNav(1); return; }
   if(name==='prev'){ feedParticles('down'); pfeedGlowPulse('down', state.ntSwipe); ntFeedNav(-1); return; }
   if(name==='more'){ state.ntExpanded=true; render(); return; }
@@ -8965,6 +9227,7 @@ function ntAction(name){
 }
 function loAction(name){
   if($('popupRoot').innerHTML) return;
+  noteDeckDirectional('lo');
   if(name==='next'){ feedParticles('up'); pfeedGlowPulse('up', state.loSwipe); loFeedNav(1); return; }
   if(name==='prev'){ feedParticles('down'); pfeedGlowPulse('down', state.loSwipe); loFeedNav(-1); return; }
   if(name==='more'){ state.loExpanded=true; render(); return; }
@@ -8984,6 +9247,7 @@ function wireInvCard(){
     busy:()=>state.pfeedBusy,
     stamp:()=>{ state.pfeedSwipeAt=Date.now(); },
     alive:()=>state.screen==='invfeed',
+    demo:'inv',
     fliesOff:dir=>dir!=='down',
     act:dir=>{
       if(dir==='approve'||dir==='archive'){
@@ -9010,6 +9274,7 @@ function wireQueueCard(){
     busy:()=>false,
     stamp:()=>{ state.pfeedSwipeAt=Date.now(); },
     alive:()=>state.screen==='invfeed',
+    demo:'queue',
     fliesOff:dir=>queueNavStep(dir)>0,
     act:dir=>{ queueFeedNav(queueNavStep(dir)); },
   });
@@ -9175,6 +9440,7 @@ function vQueueFeed(entry, items){
   const g=state.pfeedGroup||'all';
   const groupItems=queueGroupItems(items, g);
   if(g!=='all'){
+    stopDeckDemo();
     const title=g==='watch'?'Watch':g.slice(6);
     panel(`<h1 class="title">${esc(label)} · ${esc(title)}</h1>
   ${pfeedScopeHtml()}
@@ -9198,6 +9464,7 @@ function vQueueFeed(entry, items){
     ${state.pfeedView==='list'?pfSortSelect('pfeedSortSel', state.pfeedSort)+`<button class="chip${state.pfeedAdvanced?' on':''}" id="pfeedAdvancedToggle" aria-pressed="${state.pfeedAdvanced}">Advanced</button>`:''}
   </div>`;
   if(state.pfeedView==='list'){
+    stopDeckDemo();
     const sorted=partnerSortItems(groupItems, state.pfeedSort);
     panel(`<h1 class="title">${esc(label)}</h1>${pfeedScopeHtml()}${viewToggle}${pfeedFreshnessHtml()}
   ${sorted.length?`<div class="rows">${sorted.map(queueListRow).join('')}</div>`:`<div class="empty">You are all caught up.</div>`}`, corners('invmenu'), true);
@@ -9206,19 +9473,31 @@ function vQueueFeed(entry, items){
   if(state.pfeedIndex>=groupItems.length) state.pfeedIndex=Math.max(0,groupItems.length-1);
   const it=groupItems[state.pfeedIndex]||null;
   if(!it){
+    stopDeckDemo();
     panel(`<h1 class="title">${esc(label)}</h1>${pfeedScopeHtml()}${viewToggle}
   <div class="empty">You are all caught up.</div>`, corners('invmenu'), true);
     return;
   }
   const ev=it.evidence||{};
   const watch=ev.tierV3==='watch';
-  const meta=[TIER_LABELS[ev.tierV3]||'Tier not recorded', ev.location||'', it.stage?('Status: '+it.stage):'', it.nextAction?('Next: '+it.nextAction):''].filter(Boolean).join(' · ');
   const rateBlock=watch
     ? '<div class="feedmeta">Watch: strain only, counted separately. Watch records carry no rating.</div>'
     : `<div class="feeddecide">${queueRateHtml(it)}</div>`;
   const navRow=state.pfeedSwipe
     ? `<div class="feeddecide"><button class="feedbtn" data-qfeednav="prev">Previous</button><button class="feedbtn" data-qfeednav="next">Next</button></div>`
     : `<div class="feeddecide"><button class="feedbtn" data-qbtn="prev">Previous</button><button class="feedbtn" data-qbtn="next">Next</button></div>`;
+  /* SWIPEPARITY (Hayden, 2026-12-19): the queue face is the
+     feed's face through the adapter — chips, title (the Watch
+     tag rides it, as it did), area · type meta, Posted — with
+     the rating block under it (his one write, a control, not
+     a decision row) and More info as the face's only other
+     control in swipe mode. The Previous / Next row leaves the
+     swipe face for the expanded card's bottom row, as the
+     feed's buttons leave its face; in button mode the row
+     stays on the face, dispatched through queueAction,
+     mirroring the feed's button mode. The tier reads in the
+     expansion's Lead Profile, as a lead's status reads in
+     its profile. */
   const card=state.pfeedExpanded
     ? `<div class="feedcard expanded" id="queueCard">
     <div class="feedscroll">
@@ -9227,22 +9506,24 @@ function vQueueFeed(entry, items){
     </div>
     <div class="feeddecide"><button class="feedbtn" data-qcollapse="1">Collapse</button><button class="feedbtn" data-qfeednav="prev">Previous</button><button class="feedbtn" data-qfeednav="next">Next</button></div>
   </div>`
-    : `<div class="feedcard" id="queueCard">
-    <div class="feedtitle">${esc(it.title)}${watch?' <span class="tag">Watch</span>':''}</div>
-    ${meta?`<div class="feedmeta">${esc(meta)}</div>`:''}
+    : `<div class="feedcard" id="queueCard">${partnerFaceHtml(partnerItemAdapter(it),{titleSuffix:watch?' <span class="tag">Watch</span>':''})}
     ${rateBlock}
-    ${navRow}
+    ${state.pfeedSwipe?'':navRow}
     <button class="feedmore" data-qmore="1">More info</button>
   </div>`;
+  const demo=state.pfeedSwipe
+    ? `<div class="feeddemo" id="queueDemoTip" aria-hidden="true"></div><span class="sr-only">Swipe up or right for the next lead, down or left for the previous lead.</span>`:'';
   panel(`<h1 class="title">${esc(label)}</h1>${pfeedScopeHtml()}${viewToggle}${pfeedFreshnessHtml()}
   <div class="feedpos">${state.pfeedIndex+1} of ${groupItems.length} · ${groupItems.length-state.pfeedIndex-1} left</div>
-  <div class="feedstage">${card}</div>`, corners('invmenu'), true);
+  <div class="feedstage">${card}${demo}</div>`, corners('invmenu'), true);
   renderFeedGlow(true);
   /* Drag navigation rides the same card (wireQueueCard):
      the drag moves between cards and writes nothing. In
      swipe mode the tap zones ride along, dispatching through
-     queueAction's navigation-only set. */
+     queueAction's navigation-only set. The teach demo starts
+     with the card, as on the feed. */
   if(!state.pfeedExpanded&&state.pfeedSwipe){ wireQueueCard(); buildPartnerZones('queueCard', queueAction, NAV_ZONE_MAP); }
+  if(state.pfeedSwipe){ armDeckIdle('queue'); startDeckDemo('queue'); } else { clearDeckIdle(); stopDeckDemo(); }
 }
 /* TerritoryHQ, Insights, and Affiliates (Phase B, 2026-12-04):
    Tyler's territory surfaces, native in the app over the synced
@@ -12015,7 +12296,7 @@ function paletteTrapTab(e){
 }
 function render(){
   if(state.screen!=='feed') stopFeedChrome();
-  if(!['invfeed','newterritory','liveopps'].includes(state.screen)) clearPartnerZones();
+  if(!['invfeed','newterritory','liveopps'].includes(state.screen)){ clearPartnerZones(); stopDeckChrome(); }
   if(!orbSurface()) stopOrb();
   syncOrbOverlayClass();
   /* A full render rebuilds the panel. If it interrupts typing in
