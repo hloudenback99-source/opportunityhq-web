@@ -562,6 +562,36 @@ button.row:hover{border-color:rgba(31,226,255,.55)}
 .adminbanner-pending{background:transparent}
 .adminbanner-pending .adminbanner-line{background:transparent; cursor:default}
 html[data-theme="light"] .adminbanner-panel{background:rgba(232,242,248,.97); color:#10202f}
+/* OppHQ term banner (Hayden ruling, 2026-12-22): while an
+   OppHQ's monthly term is running out (or has run out), a
+   quiet strip rides the top of that HQ on every screen
+   inside it, above the panel, carrying the days left and a
+   Fix button to the booking scheduler. It is IN FLOW (never
+   fixed, never an overlay), so it can cover nothing: the
+   panel simply starts below it, and the HQ behind it stays
+   fully usable. The banner informs only; it blocks, hides,
+   and disables nothing. It renders only inside the tenant
+   it belongs to (never the picker, never another HQ, never
+   the demo), from the server-computed term state on the
+   tenant's /api/me entry. Expired adds a red edge to the
+   strip; the wording itself carries the difference, never
+   colour alone. */
+#termBannerRoot{width:100%}
+.termbanner{
+  max-width:1180px; margin:0 auto 12px;
+  display:flex; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap;
+  padding:9px 14px; border-radius:10px;
+  background:rgba(18,28,46,.94); border:1px solid var(--line);
+  color:var(--ink); font-size:13.5px; font-weight:600; text-align:center;
+}
+.termbanner.expired{border-color:rgba(229,72,77,.55)}
+.termbanner-text{line-height:1.4}
+.termbanner-fix{
+  flex:none; display:inline-block; padding:6px 16px; border-radius:999px;
+  background:var(--cyan); color:#06222e; font-size:13px; font-weight:800;
+  text-decoration:none; cursor:pointer;
+}
+html[data-theme="light"] .termbanner{background:rgba(232,242,248,.97); color:#10202f}
 /* Search HQ (ADMINBANNER): the field inside the expanded
    banner, its recommendations dropping under it as an
    overlay list. Each row names the HQ and its type in
@@ -1854,6 +1884,7 @@ html[data-theme="light"] .pstateline{border-color:rgba(31,120,168,.4)}
 </head>
 <body>
 <div id="adminBannerRoot"></div>
+<div id="termBannerRoot"></div>
 <main class="panel enter" id="panel" aria-live="polite"></main>
 <div id="panelBackRoot"></div>
 <div id="feedBackRoot"></div>
@@ -2424,6 +2455,7 @@ function panel(html,cornersHtml,concierge){
   renderBell();
   renderMissionTracker();
   renderAdminBanner();
+  renderTermBanner();
   refreshMissionPulse();
   renderAppCluster();
   renderHwfeed();
@@ -2446,6 +2478,7 @@ function bare(html,cornersHtml,concierge){
   renderBell();
   renderMissionTracker();
   renderAdminBanner();
+  renderTermBanner();
   refreshMissionPulse();
   renderAppCluster();
   renderHwfeed();
@@ -4728,6 +4761,50 @@ function adminOwnerName(){
   const o=state.adminOwner&&state.adminOwner.owner;
   if(!o) return '';
   return o.name||o.tenantName||chooseTenantName(tenantEntry(state.tenant)||{})||'';
+}
+/* ---- OppHQ term banner (Hayden ruling, 2026-12-22) ----
+   When an OppHQ client's monthly payment is running out, a
+   banner at the top of the HQ says "You have X days left of
+   lead gen and access to OppHQ" with a Fix button to the
+   OppHQ Calendly scheduler; once it has run out, the banner
+   says "Your OppHQ monthly usage has run out." with the same
+   Fix button. The term state is computed SERVER-side and
+   rides the tenant's /api/me entry (entry.term: state,
+   daysLeft, termEnd); the shell renders only what it is
+   served and does no date math of its own. The Fix target is
+   the fix_booking_url /api/config serves. The banner is
+   informational only: it blocks, hides, and disables
+   nothing, and it renders only inside the HQ it belongs to:
+   never on the picker or the auth screens, never on the
+   cross-tenant Floor Feed, never in the demo, never in
+   another HQ. */
+/* Screens where no single HQ is open (the picker, the auth
+   screens, the public bidder page) plus the cross-tenant
+   Floor Feed: the term banner never shows there, even though
+   state.tenant may still name the last HQ visited. */
+const TERM_BANNER_OFF_SCREENS=new Set([...ADMIN_VIEW_OFF_SCREENS,'floor']);
+function termBannerFor(){
+  if(state.demoMode||!state.user||!state.tenant) return null;
+  if(TERM_BANNER_OFF_SCREENS.has(state.screen)) return null;
+  const term=tenantEntry(state.tenant)?.term;
+  if(!term||(term.state!=='expiring'&&term.state!=='expired')) return null;
+  return term;
+}
+/* Rendered from panel()/bare() like every other chrome root,
+   so it rides every screen while its HQ is open and clears
+   the moment the HQ closes or the term state lifts. */
+function renderTermBanner(){
+  const root=$('termBannerRoot'); if(!root) return;
+  const term=termBannerFor();
+  if(!term){ root.innerHTML=''; return; }
+  const url=CONFIG?.fix_booking_url||'';
+  const fix=url?`<a class="termbanner-fix" href="${esc(url)}" target="_blank" rel="noopener">Fix</a>`:'';
+  if(term.state==='expired'){
+    root.innerHTML=`<div class="termbanner expired" role="note"><span class="termbanner-text">Your OppHQ monthly usage has run out.</span>${fix}</div>`;
+    return;
+  }
+  const label=term.daysLeft===1?'1 day':`${term.daysLeft} days`;
+  root.innerHTML=`<div class="termbanner" role="note"><span class="termbanner-text">You have ${label} left of lead gen and access to OppHQ</span>${fix}</div>`;
 }
 /* The banner: rendered from panel()/bare() like every other
    fixed chrome root, so it rides every screen while its HQ is
