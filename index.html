@@ -576,7 +576,20 @@ html[data-theme="light"] .adminbanner-panel{background:rgba(232,242,248,.97); co
    tenant's /api/me entry. Expired adds a red edge to the
    strip; the wording itself carries the difference, never
    colour alone. */
-#termBannerRoot{width:100%}
+/* TERMFIX (2026-12-22): the root is POSITIONED (relative, so
+   it keeps its in-flow slot at the top of the body and still
+   pushes nothing around) with a z-index that lifts the strip
+   ABOVE the HQ home's orb field layer (.orbdash, fixed,
+   z-index 2, opaque): as a plain in-flow block the strip
+   painted UNDER that fixed full-window layer and was
+   invisible on the home screen even though it rendered
+   (the admin banner's line, fixed at z-index 60, was the
+   only top element still showing). z-index 30 keeps the
+   strip below every float, popup, and the admin banner
+   itself, so nothing else's layering changes. The strip is
+   never collapsed and never hover-gated, in admin view and
+   client view alike: no rule anywhere hides it. */
+#termBannerRoot{position:relative; z-index:30; width:100%}
 .termbanner{
   max-width:1180px; margin:0 auto 12px;
   display:flex; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap;
@@ -1402,6 +1415,17 @@ body.profile-panel-open .mext,body.profile-panel-open .mext-line{right:calc(min(
    cluster is fixed, so it holds its place while the field
    animates beneath it; the floats keep their own corners. */
 .homeorb-top{position:fixed; top:12px; left:50%; transform:translateX(-50%); z-index:6; width:min(620px,calc(100% - 24px)); text-align:center; pointer-events:none}
+/* TERMFIX (2026-12-22): while an OppHQ term banner stands
+   (body.termbanner-on, kept by renderTermBanner), the home
+   cluster steps down below the strip instead of sliding
+   under it, the same courtesy an in-flow strip would get
+   from an in-flow header. The moment the banner clears,
+   the cluster returns to its resting seat above. Only a
+   tenant carrying an expiring or expired term ever sets
+   the class: every other HQ is untouched. The phone
+   tier's step lives in the phone block beside this
+   cluster's phone seat (the strip wraps taller there). */
+body.termbanner-on .homeorb-top{top:84px}
 /* MOBILEFIX item 8 (Hayden, 2026-12-15): the header stack is a
    fixed SIBLING of the orb dashboard, so it painted ON TOP of
    the dashboard's own overlays (the Feed stream, the Queue):
@@ -1841,6 +1865,10 @@ html[data-theme="light"] .pstateline{border-color:rgba(31,120,168,.4)}
   body.profile-panel-open .profile-float,
   body.profile-panel-open .mext,body.profile-panel-open .mext-line{display:none}
   .homeorb-top{top:76px}
+  /* TERMFIX (2026-12-22): the term banner's phone step
+     (the strip wraps taller at this tier, so the home
+     cluster steps further down while one stands). */
+  body.termbanner-on .homeorb-top{top:136px}
   /* ---- MOBILEFIX phone pass (Hayden, 2026-12-15) ----
      A real small-screen treatment for the surfaces his iPhone
      screenshots showed in desktop dress. Desktop rules above
@@ -4796,6 +4824,12 @@ function termBannerFor(){
 function renderTermBanner(){
   const root=$('termBannerRoot'); if(!root) return;
   const term=termBannerFor();
+  /* TERMFIX (2026-12-22): the body class steps the orb home's
+     fixed header cluster down below the strip while a banner
+     stands (see the CSS beside .termbanner); it tracks the
+     strip exactly, on and off, in admin view and client view
+     alike (this render has no admin branch). */
+  if(typeof document!=='undefined'&&document.body&&document.body.classList) document.body.classList.toggle('termbanner-on', !!term);
   if(!term){ root.innerHTML=''; return; }
   const url=CONFIG?.fix_booking_url||'';
   const fix=url?`<a class="termbanner-fix" href="${esc(url)}" target="_blank" rel="noopener">Fix</a>`:'';
