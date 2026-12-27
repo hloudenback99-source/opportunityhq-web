@@ -196,28 +196,35 @@ a.bigbtn{display:block;text-decoration:none}
 .hadosstrip-counts{display:flex; flex-wrap:wrap; gap:4px 16px; margin-top:6px}
 .hadosstrip-top{margin-top:10px}
 .hadosstrip-note{color:var(--muted)}
-/* VALUECHIPS (Hayden ruling, 2026-12-27): the estimated
-   lead value rides as a small floating chip stack, not an
-   in-flow card (the VALUECARD card was too large and
-   visually invasive). The stack is one borderless button in
-   the floor strip's idiom: quiet text, no outline box, the
-   two-layer scrim shadow the shell's floating chrome uses
-   over the field. It seats in the bottom-right utility
-   corner, above the app cluster, right-aligned under
-   nothing else that floats: the medallion owns top right,
-   the Orb Intro top left, the home cluster top center, the
-   HWFeed pill bottom left, and the floor strip bottom
-   center, so the corner above the cluster is the one seat
-   that touches none of them. The whole stack is the tap
-   target; the tap opens the detail popup (valuePopupHtml),
-   whose rows reuse the .valuecard-* classes below. */
-.valuechips{position:fixed; right:16px; bottom:188px; z-index:6; display:flex; flex-direction:column; align-items:flex-end; gap:5px; background:transparent; border:0; padding:0; font:inherit; color:var(--ink); text-align:right}
-.valuechips .vc-label{display:block; font-size:13px; font-weight:700; color:var(--cyan); text-shadow:0 1px 8px rgba(0,0,0,.9), 0 0 3px rgba(0,0,0,.65); padding:2px 4px}
-.valuechips .vc-chip{display:block; font-size:13px; white-space:nowrap; text-shadow:0 1px 8px rgba(0,0,0,.9), 0 0 3px rgba(0,0,0,.65); padding:2px 4px}
-.valuecard-rows{margin-top:8px}
-.valuecard-row{display:flex; justify-content:space-between; gap:12px; padding:3px 0}
-.valuecard-sub{margin:8px 0 0; color:var(--muted)}
-.valuecard-note{margin:4px 0 0; color:var(--muted); font-size:13.5px}
+/* VALUECHIPS2 (Hayden ruling, 2026-12-27): the estimated
+   lead value is the ONLY value status on screen: one chip,
+   "TERRITORY VALUE: $X (Est. 90 Days)", where X is the
+   territory-wide 90-day estimate the server sums across
+   every HQ sharing the tenant's territory (the card's
+   territory90; see valueChipHtml). The Approved and
+   Contacted figures and the tap popup the VALUECHIPS stack
+   carried are gone (the popup leaves the Standard 6
+   census: 18 back to 17); the buckets still ride the
+   payload, only the rendering narrowed. The chip is plain
+   text, not a button: no tap action. It seats fixed at
+   body level (rendered into #valueChipsRoot by
+   renderValueChips, the VALUECHIPSFIX mount, whose
+   ancestor chain carries no transform, filter, or
+   will-change), horizontally centered directly below the
+   top widget row: the home cluster (.homeorb-top, top
+   center) bottoms out near 76px on desktop widths (its
+   12px seat plus the action row and the Switch HQ line),
+   so the chip's 88px seat clears it by about 12px; the
+   phone tier's seat is computed beside the cluster's own
+   phone seat below. Its z-index matches the cluster's, so
+   popups (which ride far above) are never under it. While
+   a term banner stands the cluster steps down and the
+   chip steps with it, the TERMFIX courtesy; while an orb
+   overlay is open the cluster steps aside and the chip
+   steps aside with it, the MOBILEFIX item 8 courtesy. */
+.valuechip{position:fixed; top:88px; left:50%; transform:translateX(-50%); z-index:6; font-size:13.5px; font-weight:700; letter-spacing:.4px; white-space:nowrap; color:var(--ink); text-shadow:0 1px 8px rgba(0,0,0,.9), 0 0 3px rgba(0,0,0,.65); padding:2px 4px}
+body.termbanner-on .valuechip{top:160px}
+body.orb-overlay-open .valuechip{display:none}
 .navstate{color:var(--muted); font-size:15px; font-weight:500}
 .sect{margin:28px 0 14px; font-size:20px; font-weight:720; text-align:center}
 /* Connections catalog (Standard 11, 2026-12-13): every entry's
@@ -1791,7 +1798,7 @@ html[data-theme="light"] .homeorb-title{text-shadow:0 1px 10px rgba(255,255,255,
 html[data-theme="light"] .floorstrip-cap{text-shadow:0 1px 8px rgba(255,255,255,.85)}
 html[data-theme="light"] .bandwidget-btn{text-shadow:0 1px 8px rgba(255,255,255,.85)}
 html[data-theme="light"] .bandpop .chip,html[data-theme="light"] .bandpop .pfseg-btn{text-shadow:0 1px 8px rgba(255,255,255,.85)}
-html[data-theme="light"] .valuechips .vc-label,html[data-theme="light"] .valuechips .vc-chip{text-shadow:0 1px 8px rgba(255,255,255,.85)}
+html[data-theme="light"] .valuechip{text-shadow:0 1px 8px rgba(255,255,255,.85)}
 html[data-theme="light"] .homeorb-top .quiet{text-shadow:0 1px 8px rgba(255,255,255,.8)}
 html[data-theme="light"] .belltab,
 html[data-theme="light"] .mcard,
@@ -1821,7 +1828,15 @@ html[data-theme="light"] .pstateline{border-color:rgba(31,120,168,.4)}
      label-hiding rule is gone because the label IS the word. */
   .concierge-float{font-size:14px}
   .concierge-float{bottom:68px}
-  .valuechips{right:12px; bottom:172px}
+  /* VALUECHIPS2 phone seat: the home cluster drops to
+     top:76px at this tier (below the Orb Intro row and the
+     bell) and bottoms out near 132px with its wrapped
+     action row and Switch HQ line, so the chip seats at
+     146px, the same ~14px clear it keeps on desktop; the
+     term banner's phone step (+60px, the cluster's own)
+     moves the chip to 206px while one stands. */
+  .valuechip{top:146px}
+  body.termbanner-on .valuechip{top:206px}
   .concierge-chat{bottom:112px}
   .appbtn{padding:8px 13px}
   .appbtn.icononly{padding:9px}
@@ -2887,16 +2902,17 @@ function renderAppCluster(){
    carries a backdrop filter, either of which re-anchors fixed
    descendants. The body-level root's ancestor chain (the root
    itself, body, html) carries no transform, filter, or
-   will-change, so the stack's fixed position resolves against
+   will-change, so the chip's fixed position resolves against
    the viewport, the same pattern as the app cluster and the
    HWFeed pill. panel() and bare() call this on every render,
-   so exactly one stack exists on the HQ home and none anywhere
+   so exactly one chip exists on the HQ home and none anywhere
    else: the gate is the home screen (demo excluded, as its
-   homes never carried the stack) plus valueChipsHtml's own
-   value_card check, exactly the VALUECHIPS gate. */
+   homes never carried the stack) plus valueChipHtml's own
+   territory90 check, exactly the VALUECHIPS gate narrowed by
+   VALUECHIPS2 to the one on-screen figure. */
 function renderValueChips(){
   const root=$('valueChipsRoot'); if(!root) return;
-  root.innerHTML=(state.screen==='home'&&!state.demoMode)?valueChipsHtml():'';
+  root.innerHTML=(state.screen==='home'&&!state.demoMode)?valueChipHtml():'';
 }
 async function loadAppStatus(){
   try{
@@ -5682,7 +5698,7 @@ function hadosAsOfText(iso){
   if(Number.isNaN(d.getTime())) return String(iso||'');
   return d.toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 }
-/* VALUECARD (2026-12-27) payload, VALUECHIPS presentation
+/* VALUECARD (2026-12-27) payload, VALUECHIPS2 presentation
    (Hayden ruling, 2026-12-27): the server computes the
    estimated lead value on GET /api/leads for a tenant whose
    config carries a sourced value_basis and rides it on the
@@ -5692,46 +5708,27 @@ function hadosAsOfText(iso){
    estimates from the named basis, never a seat price;
    aggregates only, no lead or contact data. The first
    presentation was an in-flow card on the HQ home; Hayden
-   ruled it too large and visually invasive the same day, so
-   the home now carries only the floating chip stack
-   (valueChipsHtml, CSS at .valuechips) and the full detail
-   moved into the tap popup (valuePopupHtml). VALUECHIPSFIX
-   (2026-12-27): the stack mounts in the body-level
-   #valueChipsRoot via renderValueChips, never inside the
-   home templates; see renderValueChips for why. */
+   ruled it too large and visually invasive the same day, and
+   the VALUECHIPS floating stack (four chips plus a tap
+   popup) replaced it. VALUECHIPS2 (Hayden ruling, later the
+   same day) narrows the on-screen figure to ONE: the
+   territory-wide 90-day estimate, "TERRITORY VALUE: $X
+   (Est. 90 Days)", on a single chip below the top widget
+   row (valueChipHtml, CSS at .valuechip). The Approved and
+   Contacted chips and the detail popup are gone; the
+   buckets still ride the payload, unrendered. The chip is
+   plain text, not a button. VALUECHIPSFIX (2026-12-27): the
+   chip mounts in the body-level #valueChipsRoot via
+   renderValueChips, never inside the home templates; see
+   renderValueChips for why. */
 function valueMoney(n){
   return '$'+Math.round(Number(n)||0).toLocaleString('en-US');
 }
-function valueChipsHtml(){
+function valueChipHtml(){
   const vc=info()?.valueCard;
-  if(!vc||!vc.buckets) return '';
-  const b=vc.buckets;
-  const chip=(label,bucket)=>`<span class="vc-chip">${label} ${bucket.count} · ${valueMoney(bucket.est)}</span>`;
-  const r30=vc.recent30||{count:0,est:0};
-  return `<button class="valuechips" data-value-open aria-label="Estimated lead value details"><span class="vc-label">Est. lead value</span>${chip('All leads',b.all)}${chip('Approved',b.approved)}${chip('Contacted',b.contacted)}<span class="vc-chip">30d ${r30.count} · ${valueMoney(r30.est)}</span></button>`;
-}
-function valuePopupHtml(){
-  const vc=info()?.valueCard;
-  if(!vc||!vc.buckets) return '';
-  const b=vc.buckets;
-  const leadWord=(n)=>n===1?'lead':'leads';
-  const row=(label,bucket)=>`<div class="valuecard-row"><span>${label}</span><b>${bucket.count} ${leadWord(bucket.count)} · ${valueMoney(bucket.est)}</b></div>`;
-  const r30=vc.recent30||{count:0,est:0};
-  const note=['Estimates based on '+((vc.basis&&vc.basis.basis_label)||'the estimate basis of record')+'.'];
-  if(vc.basis&&vc.basis.basis_source) note.push(vc.basis.basis_source+'.');
-  if(vc.lead_specific_count>0) note.push('Includes '+vc.lead_specific_count+' lead-stated '+(vc.lead_specific_count===1?'figure':'figures')+'.');
-  return `<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Estimated lead value">
-    <button class="xbtn" id="popupX" aria-label="Close">✕</button>
-    <h2>Estimated lead value</h2>
-    <div class="valuecard-rows">${row('All leads',b.all)}${row('Approved',b.approved)}${row('Contacted',b.contacted)}</div>
-    <p class="valuecard-sub">Last 30 days: ${r30.count} ${leadWord(r30.count)} · ${valueMoney(r30.est)} est.</p>
-    <p class="valuecard-note">${esc(note.join(' '))}</p>
-    <p class="valuecard-note">Estimates only, not a seat price.</p>
-  </div></div>`;
-}
-function openValuePopup(){
-  const html=valuePopupHtml();
-  if(html) openPopup(html, 'value');
+  const t90=vc&&vc.territory90;
+  if(!t90||typeof t90.est!=='number'||!Number.isFinite(t90.est)) return '';
+  return `<span class="valuechip">TERRITORY VALUE: ${valueMoney(t90.est)} (Est. 90 Days)</span>`;
 }
 function hadosStripHtml(){
   if(state.tenant!=='hados-buyers') return '';
@@ -13190,7 +13187,6 @@ document.addEventListener('click',e=>{
   if(b.id==='feedContactBtn'){const fl=feedCurrent(); if(fl){state.selected=fl.id; openContact();} return}
   if(b.dataset.county){state.oppView='county'; state.county=b.dataset.county; return go('list')}
   if(b.dataset.lcontact){state.selected=b.dataset.lcontact; state.missionFromSearch=state.screen==='search'; openContact(); return}
-  if(b.dataset.valueOpen!==undefined){openValuePopup(); return}
   if(b.dataset.hadosOpen){state.selected=b.dataset.hadosOpen; state.detailBack=state.screen==='feed'?'feed':'home'; return go('detail')}
   if(b.dataset.lead){state.selected=b.dataset.lead; state.missionFromSearch=state.screen==='search'; missionEvent('lead-profile'); state.detailBack=state.screen==='feed'?'feed':'list'; return go('detail')}
   if(b.dataset.insight){state.lastInsightsView=b.dataset.insight; missionEvent('insights'); return go('insights')}
