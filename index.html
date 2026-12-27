@@ -206,25 +206,45 @@ a.bigbtn{display:block;text-decoration:none}
    carried are gone (the popup leaves the Standard 6
    census: 18 back to 17); the buckets still ride the
    payload, only the rendering narrowed. The chip is plain
-   text, not a button: no tap action. It seats fixed at
-   body level (rendered into #valueChipsRoot by
+   text, not a button: no tap action.
+   TERRITORIES (Hayden ruling, 2026-12-27): the chip is now
+   a chip CARD (the --card ground, the --line border, a
+   pill radius, real padding, a soft shadow in place of
+   the scrim text shadow) and it no longer seats alone:
+   it rides the top of a small body-level stack
+   (.valuestack, rendered into #valueChipsRoot by
    renderValueChips, the VALUECHIPSFIX mount, whose
    ancestor chain carries no transform, filter, or
-   will-change), horizontally centered directly below the
-   top widget row: the home cluster (.homeorb-top, top
-   center) bottoms out near 76px on desktop widths (its
-   12px seat plus the action row and the Switch HQ line),
-   so the chip's 88px seat clears it by about 12px; the
-   phone tier's seat is computed beside the cluster's own
-   phone seat below. Its z-index matches the cluster's, so
-   popups (which ride far above) are never under it. While
-   a term banner stands the cluster steps down and the
-   chip steps with it, the TERMFIX courtesy; while an orb
-   overlay is open the cluster steps aside and the chip
-   steps aside with it, the MOBILEFIX item 8 courtesy. */
-.valuechip{position:fixed; top:88px; left:50%; transform:translateX(-50%); z-index:6; font-size:13.5px; font-weight:700; letter-spacing:.4px; white-space:nowrap; color:var(--ink); text-shadow:0 1px 8px rgba(0,0,0,.9), 0 0 3px rgba(0,0,0,.65); padding:2px 4px}
-body.termbanner-on .valuechip{top:160px}
-body.orb-overlay-open .valuechip{display:none}
+   will-change) and, in the orb posture, the home's
+   Switch HQ button rides BELOW the chip in the same
+   stack (the cluster gives its own up; see homeOrbHtml
+   and valueStackHtml, which read the one valueChipActive
+   condition). The stack seats horizontally centered
+   DIRECTLY below the top widget row: on these homes the
+   cluster (.homeorb-top, top center) no longer carries
+   the Switch HQ line, so it bottoms out near 53px on
+   desktop widths (its 12px seat plus the ~41px action
+   row), and the stack's 64px seat clears it by about
+   11px; the phone tier's seat is computed beside the
+   cluster's own phone seat below. In the legacy posture
+   the stack is the chip card alone (Switch HQ stays in
+   the console where it always was) and keeps the
+   VALUECHIPS2 seat (the .legacy offsets below: 88px
+   desktop, 146px phone). The stack's z-index matches the
+   cluster's, so popups (which ride far above) are never
+   under it. While a term banner stands the cluster steps
+   down and the stack steps with it, the TERMFIX courtesy
+   (the banner's own steps: +72px desktop, +60px phone,
+   mirrored per posture); while an orb overlay is open
+   the cluster steps aside and the stack steps aside with
+   it, the MOBILEFIX item 8 courtesy. */
+.valuestack{position:fixed; top:64px; left:50%; transform:translateX(-50%); z-index:6; display:flex; flex-direction:column; align-items:center; gap:6px}
+.valuestack.legacy{top:88px}
+.valuechip{background:var(--card); border:1px solid var(--line); border-radius:999px; padding:8px 16px; box-shadow:0 10px 30px rgba(0,0,0,.35); font-size:13.5px; font-weight:700; letter-spacing:.4px; white-space:nowrap; color:var(--ink)}
+.valuestack .quiet{text-shadow:0 1px 8px rgba(0,0,0,.9), 0 0 3px rgba(0,0,0,.65)}
+body.termbanner-on .valuestack{top:136px}
+body.termbanner-on .valuestack.legacy{top:160px}
+body.orb-overlay-open .valuestack{display:none}
 .navstate{color:var(--muted); font-size:15px; font-weight:500}
 .sect{margin:28px 0 14px; font-size:20px; font-weight:720; text-align:center}
 /* Connections catalog (Standard 11, 2026-12-13): every entry's
@@ -1798,7 +1818,7 @@ html[data-theme="light"] .homeorb-title{text-shadow:0 1px 10px rgba(255,255,255,
 html[data-theme="light"] .floorstrip-cap{text-shadow:0 1px 8px rgba(255,255,255,.85)}
 html[data-theme="light"] .bandwidget-btn{text-shadow:0 1px 8px rgba(255,255,255,.85)}
 html[data-theme="light"] .bandpop .chip,html[data-theme="light"] .bandpop .pfseg-btn{text-shadow:0 1px 8px rgba(255,255,255,.85)}
-html[data-theme="light"] .valuechip{text-shadow:0 1px 8px rgba(255,255,255,.85)}
+html[data-theme="light"] .valuestack .quiet{text-shadow:0 1px 8px rgba(255,255,255,.8)}
 html[data-theme="light"] .homeorb-top .quiet{text-shadow:0 1px 8px rgba(255,255,255,.8)}
 html[data-theme="light"] .belltab,
 html[data-theme="light"] .mcard,
@@ -1828,15 +1848,21 @@ html[data-theme="light"] .pstateline{border-color:rgba(31,120,168,.4)}
      label-hiding rule is gone because the label IS the word. */
   .concierge-float{font-size:14px}
   .concierge-float{bottom:68px}
-  /* VALUECHIPS2 phone seat: the home cluster drops to
+  /* TERRITORIES phone seat: the home cluster drops to
      top:76px at this tier (below the Orb Intro row and the
-     bell) and bottoms out near 132px with its wrapped
-     action row and Switch HQ line, so the chip seats at
-     146px, the same ~14px clear it keeps on desktop; the
-     term banner's phone step (+60px, the cluster's own)
-     moves the chip to 206px while one stands. */
-  .valuechip{top:146px}
-  body.termbanner-on .valuechip{top:206px}
+     bell); on a value home it no longer carries the Switch
+     HQ line, so its wrapped action row bottoms out near
+     112px and the value stack seats at 124px, the same
+     ~12px clear it keeps on desktop; the term banner's
+     phone step (+60px, the cluster's own) moves the stack
+     to 184px while one stands. The legacy posture's stack
+     keeps the VALUECHIPS2 phone seat (146px, 206px under
+     the banner), where the console's own Switch HQ line
+     still stands above it. */
+  .valuestack{top:124px}
+  .valuestack.legacy{top:146px}
+  body.termbanner-on .valuestack{top:184px}
+  body.termbanner-on .valuestack.legacy{top:206px}
   .concierge-chat{bottom:112px}
   .appbtn{padding:8px 13px}
   .appbtn.icononly{padding:9px}
@@ -2905,14 +2931,40 @@ function renderAppCluster(){
    will-change, so the chip's fixed position resolves against
    the viewport, the same pattern as the app cluster and the
    HWFeed pill. panel() and bare() call this on every render,
-   so exactly one chip exists on the HQ home and none anywhere
-   else: the gate is the home screen (demo excluded, as its
-   homes never carried the stack) plus valueChipHtml's own
-   territory90 check, exactly the VALUECHIPS gate narrowed by
-   VALUECHIPS2 to the one on-screen figure. */
+   so exactly one stack exists on the HQ home and none anywhere
+   else: the gate is the home screen plus the one
+   valueChipActive condition (the demo excluded, as its homes
+   never carried the stack; a tenant whose payload carries no
+   territory90 has no card), exactly the VALUECHIPS gate
+   narrowed by VALUECHIPS2 to the one on-screen figure and
+   widened by TERRITORIES (2026-12-27) to the stack below. */
+/* The one condition both Switch HQ seats read (TERRITORIES,
+   Hayden ruling, 2026-12-27): the value chip card renders
+   for this tenant on this home. homeOrbHtml suppresses its
+   cluster's Switch HQ button on exactly this condition and
+   valueStackHtml seats the button under the chip on exactly
+   this condition, so the two can never both show or both
+   vanish. The demo is excluded here, as its homes never
+   carried the chip; its cluster keeps its own exits. */
+function valueChipActive(){
+  return !state.demoMode&&valueChipHtml()!=='';
+}
+/* The value stack (TERRITORIES, 2026-12-27): the chip card,
+   and below it — in the orb posture only — the home's
+   Switch HQ button, moved out of the top cluster so the
+   order on a TerritoryHQ home reads: the widget row, the
+   territory value, then Switch HQ. The legacy posture keeps
+   its console's own Switch HQ, so there the stack is the
+   chip card alone (the .legacy seat in the CSS) and no
+   second Switch HQ ever renders. */
+function valueStackHtml(){
+  if(!valueChipActive()) return '';
+  const legacy=state.orbView==='legacy';
+  return `<div class="valuestack${legacy?' legacy':''}">${valueChipHtml()}${legacy?'':`<button class="quiet" data-nav="choose" data-mission-target="switch-hq">Switch HQ</button>`}</div>`;
+}
 function renderValueChips(){
   const root=$('valueChipsRoot'); if(!root) return;
-  root.innerHTML=(state.screen==='home'&&!state.demoMode)?valueChipHtml():'';
+  root.innerHTML=state.screen==='home'?valueStackHtml():'';
 }
 async function loadAppStatus(){
   try{
@@ -5720,7 +5772,12 @@ function hadosAsOfText(iso){
    plain text, not a button. VALUECHIPSFIX (2026-12-27): the
    chip mounts in the body-level #valueChipsRoot via
    renderValueChips, never inside the home templates; see
-   renderValueChips for why. */
+   renderValueChips for why. TERRITORIES (Hayden ruling,
+   later still the same day): the chip is a chip CARD and
+   heads a small stack (valueStackHtml): in the orb posture
+   the home's Switch HQ button sits below the card, out of
+   the top cluster; the card's text and the payload are
+   unchanged. */
 function valueMoney(n){
   return '$'+Math.round(Number(n)||0).toLocaleString('en-US');
 }
@@ -7065,6 +7122,12 @@ function vHub(title, key, back){
 function vMore(){ const it=hubItemByScreen('more'); vHub(it?it.label:'More', it?it.key:null, 'home'); }
 function vOppHub(){ const it=hubItemByScreen('opphub'); vHub(it?it.label:'Opportunities', it?it.key:null, 'home'); }
 function vAuctionsHub(){ const it=hubItemByScreen('auctionshub'); vHub(it?it.label:'Auctions', it?it.key:null, 'home'); }
+/* TERRITORIES (2026-12-27): Manage Opps is dissolved
+   (migration 056 deletes Tyler's manage_opps map item and
+   re-homes its children under Inventory). No map routes to
+   this screen any more; the code stays, dormant, and the
+   Saved / Archived screens' Back corners now target the
+   Inventory screen, their new parent. */
 function vManageOpps(){ const it=hubItemByScreen('manageopps'); vHub(it?it.label:'Manage Opps', it?it.key:null, 'opphub'); }
 /* Tyler's seat leads (2026-12-09): his sales_candidate
    pipeline items, read through the same pipeline store the
@@ -7137,7 +7200,7 @@ function vNewTerritory(){
   const kids=partnerHubChildren(state.pitem);
   const kidBtns=kids.length?`<div class="stack" style="margin-top:16px">${kids.map(it=>`<button class="bigbtn" data-pnav="${esc(it.key)}">${esc(it.label)}${it.state==='building'?' <span class="navstate">· Building</span>':it.state==='gated'?' <span class="navstate">· Gated</span>':''}</button>`).join('\n      ')}</div>`:'';
   if(!terrs.length){
-    panel(`<h1 class="title">New Territory</h1>${pfeedScopeHtml()}<div class="empty">No territories yet. Scanned territories appear here as they are recorded.</div>${kidBtns}`, corners('home'), true);
+    panel(`<h1 class="title">New</h1>${pfeedScopeHtml()}<div class="empty">No territories yet. Scanned territories appear here as they are recorded.</div>${kidBtns}`, corners('home'), true);
     return;
   }
   /* T1 (Hayden, 2026-12-12): the New Territory deck is an
@@ -7164,7 +7227,7 @@ function vNewTerritory(){
   if(state.ntView==='list'){
     stopDeckDemo();
     const rows=ntListQueue();
-    panel(`<h1 class="title">New Territory</h1>${pfeedScopeHtml()}${controls}
+    panel(`<h1 class="title">New</h1>${pfeedScopeHtml()}${controls}
   ${rows.length?`<div class="rows">${rows.map(territoryRowHtml2).join('')}</div>`:`<div class="empty">No territories match this filter.</div>`}${kidBtns}`, corners('home'), true);
     return;
   }
@@ -7173,7 +7236,7 @@ function vNewTerritory(){
   const t=queue[state.ntIndex]||null;
   if(!t){
     stopDeckDemo();
-    panel(`<h1 class="title">New Territory</h1>${pfeedScopeHtml()}${controls}<div class="empty">No territories match this filter.</div>${kidBtns}`, corners('home'), true);
+    panel(`<h1 class="title">New</h1>${pfeedScopeHtml()}${controls}<div class="empty">No territories match this filter.</div>${kidBtns}`, corners('home'), true);
     return;
   }
   /* SWIPEPARITY (Hayden, 2026-12-19): the territory face is
@@ -7207,7 +7270,7 @@ function vNewTerritory(){
   </div>`;
   const demo=state.ntSwipe
     ? `<div class="feeddemo" id="ntDemoTip" aria-hidden="true"></div><span class="sr-only">Swipe up or right for the next territory, down or left for the previous territory.</span>`:'';
-  panel(`<h1 class="title">New Territory</h1>${pfeedScopeHtml()}${controls}
+  panel(`<h1 class="title">New</h1>${pfeedScopeHtml()}${controls}
   <div class="feedpos">${state.ntIndex+1} of ${queue.length} · ${queue.length-state.ntIndex-1} left</div>
   <div class="feedstage">${card}${demo}</div>${kidBtns}`, corners('home'), true);
   renderFeedGlow(true);
@@ -7314,11 +7377,11 @@ function vLiveOpps(){
      on an active set (pfeedScopeHtml), exactly as on the
      decide decks and the OppHQ feed. */
   if(leads===null){
-    panel(`<h1 class="title">LIVE Opps</h1>${pfeedScopeHtml()}${skelRowsHtml(3)}`, corners('opphub'), true);
+    panel(`<h1 class="title">Active</h1>${pfeedScopeHtml()}${skelRowsHtml(3)}`, corners('opphub'), true);
     return;
   }
   if(!terrs.length){
-    panel(`<h1 class="title">LIVE Opps</h1>${pfeedScopeHtml()}<div class="empty">No territories yet. Your scanned territories appear here as they are recorded.</div>`, corners('opphub'), true);
+    panel(`<h1 class="title">Active</h1>${pfeedScopeHtml()}<div class="empty">No territories yet. Your scanned territories appear here as they are recorded.</div>`, corners('opphub'), true);
     return;
   }
   const { terr, industries }=loSelection();
@@ -7341,7 +7404,7 @@ function vLiveOpps(){
     ${state.loView==='list'?pfSortSelect('loSortSel', state.loSort)+`<button class="chip${state.loAdvanced?' on':''}" id="loAdvancedToggle" aria-pressed="${state.loAdvanced}">Advanced</button>`:''}
   </div>`;
   if(!industries.length){
-    panel(`<h1 class="title">LIVE Opps</h1>${pfeedScopeHtml()}${selectors}<div class="empty">${state.loAll?'No industries recorded yet.':'No industries recorded for this territory yet.'}</div>`, corners('opphub'), true);
+    panel(`<h1 class="title">Active</h1>${pfeedScopeHtml()}${selectors}<div class="empty">${state.loAll?'No industries recorded yet.':'No industries recorded for this territory yet.'}</div>`, corners('opphub'), true);
     return;
   }
   /* The industry level reads as the territory's industries
@@ -7356,7 +7419,7 @@ function vLiveOpps(){
     const emptyMsg=state.loAll
       ? `No seat leads for ${esc(state.loIndustry)} in any territory yet. Leads appear here as they are staged for an industry.`
       : `No seat leads for ${esc(terr.name||'this territory')} · ${esc(state.loIndustry)} yet. Leads appear here as they are staged for this territory and industry.`;
-    panel(`<h1 class="title">LIVE Opps</h1>${pfeedScopeHtml()}${selectors}${headingHtml}<div class="empty">${emptyMsg}</div>${errHtml}`, corners('opphub'), true);
+    panel(`<h1 class="title">Active</h1>${pfeedScopeHtml()}${selectors}${headingHtml}<div class="empty">${emptyMsg}</div>${errHtml}`, corners('opphub'), true);
     return;
   }
   if(state.loView==='list'){
@@ -7369,7 +7432,7 @@ function vLiveOpps(){
       const adv=state.loAdvanced?`<div class="rows feedlist-fields">${leadFieldRows(partnerItemAdapter(it))}</div>`:'';
       return `<div class="feedlist-item"><div class="row leadbtn"><span class="lt">${esc(it.title)}</span>${imeta?`<span class="lm">${esc(imeta)}</span>`:''}<span class="invacts">${partnerContactRoutes(it).length?`<button class="feedbtn primary" data-locontact="${esc(it.id)}">Contact</button>`:''}<button class="feedbtn" data-loview="${esc(it.id)}">View</button></span></div>${adv}</div>`;
     }).join('');
-    panel(`<h1 class="title">LIVE Opps</h1>${pfeedScopeHtml()}${selectors}${headingHtml}
+    panel(`<h1 class="title">Active</h1>${pfeedScopeHtml()}${selectors}${headingHtml}
   <div class="rows">${rows}</div>
   ${errHtml}`, corners('opphub'), true);
     return;
@@ -7420,7 +7483,7 @@ function vLiveOpps(){
   </div>`;
   const demo=state.loSwipe
     ? `<div class="feeddemo" id="loDemoTip" aria-hidden="true"></div><span class="sr-only">Swipe up or right for the next lead, down or left for the previous lead.</span>`:'';
-  panel(`<h1 class="title">LIVE Opps</h1>${pfeedScopeHtml()}${selectors}${headingHtml}
+  panel(`<h1 class="title">Active</h1>${pfeedScopeHtml()}${selectors}${headingHtml}
   <div class="feedpos">${state.loIndex+1} of ${deck.length} · ${deck.length-state.loIndex-1} left</div>
   <div class="feedstage">${card}${demo}</div>
   ${errHtml}`, corners('opphub'), true);
@@ -7797,12 +7860,12 @@ function seatRowHtml(it){
 function vPartnerArchived(){
   const leads=seatLeads();
   if(leads===null){
-    panel(`<h1 class="title">Archived</h1>${skelRowsHtml(3)}`, corners('manageopps'), true);
+    panel(`<h1 class="title">Archived</h1>${skelRowsHtml(3)}`, corners('seatinventory'), true);
     return;
   }
   const archived=leads.filter(it=>invGroupOf(it)==='archived');
   if(!archived.length){
-    panel(`<h1 class="title">Archived</h1><div class="empty">No archived leads yet.</div>`, corners('manageopps'), true);
+    panel(`<h1 class="title">Archived</h1><div class="empty">No archived leads yet.</div>`, corners('seatinventory'), true);
     return;
   }
   const terrs=seatTerritories();
@@ -7814,7 +7877,7 @@ function vPartnerArchived(){
     groups.get(label).push(it);
   }
   const html=[...groups.entries()].map(([label, items])=>`<h2 class="sect">${esc(label)}</h2><div class="rows">${items.map(seatRowHtml).join('')}</div>`).join('');
-  panel(`<h1 class="title">Archived</h1>${html}`, corners('manageopps'), true);
+  panel(`<h1 class="title">Archived</h1>${html}`, corners('seatinventory'), true);
 }
 /* Seat Inventory (2026-12-09): territory + industry cards
    grouped by state bucket — Active / Approved, In Auction,
@@ -7858,18 +7921,27 @@ function seatInventoryCards(){
   return [...combos.values()];
 }
 function vSeatInventory(){
+  /* TERRITORIES (2026-12-27): Manage Opps is dissolved and
+     its children (Saved Lists, Archived Leads) are re-homed
+     under this item (migration 056), so the map's children
+     of the Inventory item ride at the foot of this page as
+     its buttons, the New Territory deck's kidBtns pattern
+     exactly. A map with no children for the item (every
+     other tenant's Inventory) renders nothing extra. */
+  const kids=partnerHubChildren(state.pitem);
+  const kidBtns=kids.length?`<div class="stack" style="margin-top:16px">${kids.map(it=>`<button class="bigbtn" data-pnav="${esc(it.key)}">${esc(it.label)}${it.state==='building'?' <span class="navstate">· Building</span>':it.state==='gated'?' <span class="navstate">· Gated</span>':''}</button>`).join('\n      ')}</div>`:'';
   const leads=seatLeads();
   if(leads===null||state.pauctions===null){
-    panel(`<h1 class="title">Inventory</h1>${skelRowsHtml(3)}`, corners('opphub'), true);
+    panel(`<h1 class="title">Inventory</h1>${skelRowsHtml(3)}${kidBtns}`, corners('opphub'), true);
     return;
   }
   if(state.pauctionsErr){
-    panel(`<h1 class="title">Inventory</h1><div class="empty">${esc(state.pauctionsErr)}</div>`, corners('opphub'), true);
+    panel(`<h1 class="title">Inventory</h1><div class="empty">${esc(state.pauctionsErr)}</div>${kidBtns}`, corners('opphub'), true);
     return;
   }
   const cards=seatInventoryCards();
   if(!cards.length){
-    panel(`<h1 class="title">Inventory</h1><div class="empty">No territory inventory yet. Cards appear here as territories and industries are recorded.</div>`, corners('opphub'), true);
+    panel(`<h1 class="title">Inventory</h1><div class="empty">No territory inventory yet. Cards appear here as territories and industries are recorded.</div>${kidBtns}`, corners('opphub'), true);
     return;
   }
   const buckets=[['active','Active / Approved'],['auction','In Auction'],['contract','Under Contract'],['archived','Archived']];
@@ -7898,7 +7970,7 @@ function vSeatInventory(){
     if(!inBucket.length) return '';
     return `<h2 class="sect">${esc(label)}</h2><div class="rows">${inBucket.map(cardHtml).join('')}</div>`;
   }).join('');
-  panel(`<h1 class="title">Inventory</h1>${html}`, corners('opphub'), true);
+  panel(`<h1 class="title">Inventory</h1>${html}${kidBtns}`, corners('opphub'), true);
 }
 /* Auctions (2026-12-09): Tyler's auction hub. The auction
    records extend the existing partner_auctions model
@@ -7989,7 +8061,7 @@ function vNewAuction(){
   const defaultBid=existing?(existing.currentBid??existing.bidStart??''):'';
   const gateHtml=`
   <div class="pstateline">Gate 1 · TerritoryHQ: ${operational?'operational for this territory.':'NOT operational for this territory yet'+(terr.stage?(' (stage: '+esc(terr.stage)+')'):'')+'. An auction can only be created once this gate passes.'}</div>
-  <div class="pstateline">Gate 2 · Auction Ready leads: ${ready} of 3 needed for this territory and industry.${ready>=3?'':' Mark more leads Auction Ready in LIVE Opps to pass this gate.'}</div>`;
+  <div class="pstateline">Gate 2 · Auction Ready leads: ${ready} of 3 needed for this territory and industry.${ready>=3?'':' Mark more leads Auction Ready in Active to pass this gate.'}</div>`;
   panel(`<h1 class="title">New Auction</h1>
   <div class="feedfilters" data-nogesture>
     <select class="field" id="naTerritorySel" aria-label="Territory">${terrs.map(t=>`<option value="${esc(t.sourceId)}"${t.sourceId===state.naTerritory?' selected':''}>${esc(t.name||t.county||'Territory')}</option>`).join('')}</select>
@@ -8143,7 +8215,7 @@ async function plistItemMoveToList(rowId){
 function vPartnerLists(){
   const lists=state.plists;
   if(lists===null){
-    panel(`<h1 class="title">Saved</h1>${skelRowsHtml(3)}`, corners('manageopps'), true);
+    panel(`<h1 class="title">Saved</h1>${skelRowsHtml(3)}`, corners('seatinventory'), true);
     return;
   }
   const top=`<div class="stack" style="margin-bottom:18px">
@@ -8170,7 +8242,7 @@ function vPartnerLists(){
     </div>`;
   }
   if(!lists.length){
-    body+='<div class="empty">No saved lists yet. Save leads from LIVE Opps or a lead browser and they gather here.</div>';
+    body+='<div class="empty">No saved lists yet. Save leads from Active or a lead browser and they gather here.</div>';
   } else if(state.plistManage){
     body+=`<div class="rows">${lists.map(l=>{
       if(state.peditListId===l.id){
@@ -8204,7 +8276,7 @@ function vPartnerLists(){
       return `<button class="row leadbtn" data-plist-open="${esc(l.id)}"><span class="lt">${esc(l.name||'Saved list')}${l.tag?` <span class="badge">${esc(l.tag)}</span>`:''} ${deadlineChip(l)}${m?` <span class="sub">${esc(m)}</span>`:''}${l.description?`<span class="sub">${esc(l.description)}</span>`:''}</span><span class="lm">${((l.counts||{}).pending)||0} to work · ${((l.counts||{}).total)||0} saved</span></button>`;
     }).join('')}</div>`;
   }
-  panel(`<h1 class="title">Saved</h1>${top}${body}`, corners('manageopps'), true);
+  panel(`<h1 class="title">Saved</h1>${top}${body}`, corners('seatinventory'), true);
 }
 function vPartnerListDetail(){
   const list=(state.plists||[]).find(l=>l.id===state.plistId)||null;
@@ -8230,7 +8302,7 @@ function vPartnerListDetail(){
       ?`<span class="invacts"><select class="field feedselect" id="pmoveTargetSel" aria-label="Move to list">${(state.plists||[]).filter(x=>x.id!==state.plistId).map(x=>`<option value="${esc(x.id)}">${esc(x.name||'Saved list')}</option>`).join('')}</select><button class="feedbtn primary" data-plist-move-confirm="${esc(it.id)}">Move</button><button class="feedbtn" data-plist-move-cancel="1">Cancel</button></span>`
       :`<button class="feedbtn" data-plist-move="${esc(it.id)}">Move to…</button>`;
     return `<div class="row leadbtn"><span class="lt">${laneBadge}${esc(it.title||'Saved lead')}${it.notes?`<span class="sub">${esc(it.notes)}</span>`:''}</span>${it.contactValue?`<span class="lm">${esc(it.contactLabel||'Contact')}: ${esc(it.contactValue)}</span>`:''}<span class="lm">State: ${esc(it.state)}</span><span class="invacts"><button class="feedbtn" data-plist-up="${esc(it.id)}" ${idx===0?'disabled':''} aria-label="Move up">↑</button><button class="feedbtn" data-plist-down="${esc(it.id)}" ${idx===items.length-1?'disabled':''} aria-label="Move down">↓</button>${stateBtns}${moveUi}<button class="feedbtn" data-plist-remove="${esc(it.id)}">Remove</button></span></div>`;
-  }).join('')}</div>`:'<div class="empty">This list is empty. Save leads from LIVE Opps or a lead browser.</div>';
+  }).join('')}</div>`:'<div class="empty">This list is empty. Save leads from Active or a lead browser.</div>';
   panel(`<h1 class="title">${esc(list?(list.name||'Saved list'):'Saved list')}</h1>${header}${rows}`, corners('plists'), true);
 }
 /* Start Batch (2026-12-09): the selection step. Pick one or
@@ -19749,6 +19821,11 @@ function homeVerdictLine(){
    land here so every orb surface carries the strip whole.
    The demo home below carries it the same way. */
 function homeOrbHtml(v, tag){
+  /* TERRITORIES (2026-12-27): where the value chip card
+     renders (valueChipActive), the cluster's Switch HQ is
+     suppressed: it rides in the value stack below the chip
+     card instead (see valueStackHtml). One condition, so
+     the button can never show twice or vanish. */
   const open=!!state.homeFeedOpen;
   const queue=[...leads().filter(l=>l.status==='new')]
     .sort((a,b)=>((fresh(b)?1:0)-(fresh(a)?1:0))||(strength(b)-strength(a)));
@@ -19792,7 +19869,7 @@ function homeOrbHtml(v, tag){
       <button class="bigbtn" data-nav="search" data-mission-target="search">Search</button>
     </div>
     ${hadosStripHtml()}
-    <button class="quiet" data-nav="choose" data-mission-target="switch-hq">Switch HQ</button>
+    ${valueChipActive()?'':`<button class="quiet" data-nav="choose" data-mission-target="switch-hq">Switch HQ</button>`}
   </div>`;
 }
 /* The demo home's orb field (Hayden, 2026-12-14): the demo
