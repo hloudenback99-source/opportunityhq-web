@@ -196,6 +196,12 @@ a.bigbtn{display:block;text-decoration:none}
 .hadosstrip-counts{display:flex; flex-wrap:wrap; gap:4px 16px; margin-top:6px}
 .hadosstrip-top{margin-top:10px}
 .hadosstrip-note{color:var(--muted)}
+.valuecard{border:1px solid rgba(148,184,255,.35); border-radius:14px; padding:14px 16px; font-size:16px; line-height:1.5; text-align:left; margin:0 0 14px; background:rgba(8,13,24,.55)}
+.valuecard-title{font-weight:720}
+.valuecard-rows{margin-top:8px}
+.valuecard-row{display:flex; justify-content:space-between; gap:12px; padding:3px 0}
+.valuecard-sub{margin:8px 0 0; color:var(--muted)}
+.valuecard-note{margin:4px 0 0; color:var(--muted); font-size:13.5px}
 .navstate{color:var(--muted); font-size:15px; font-weight:500}
 .sect{margin:28px 0 14px; font-size:20px; font-weight:720; text-align:center}
 /* Connections catalog (Standard 11, 2026-12-13): every entry's
@@ -2225,7 +2231,7 @@ async function loadTenantData(slug){
       if(hr&&'snapshot' in hr) hadosExceptions={snapshot:hr.snapshot||null};
     }catch(e){ hadosExceptions=undefined; }
   }
-  DATA[slug]={name:meta.name, version:meta.version, leads:(r.leads||[]).map(toLead), sync:r.sync||null, hadosExceptions};
+  DATA[slug]={name:meta.name, version:meta.version, leads:(r.leads||[]).map(toLead), sync:r.sync||null, hadosExceptions, valueCard:r.value_card||null};
 }
 async function bootstrap(){
   // Session bootstrap: /api/me is the only source of who this is and
@@ -5642,6 +5648,35 @@ function hadosAsOfText(iso){
   if(Number.isNaN(d.getTime())) return String(iso||'');
   return d.toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 }
+/* VALUECARD (2026-12-27): the TerritoryHQ estimated-value
+   card. The server computes it on GET /api/leads for a tenant
+   whose config carries a sourced value_basis and rides it on
+   the response as value_card; the load stores it on the
+   tenant's DATA beside the leads, and this renders it on the
+   HQ home (both postures, beside the HADOS strip's mount).
+   Every other HQ's payload carries no value_card, so the card
+   renders nowhere else. The figures are estimates from the
+   named basis, never a seat price; the card carries
+   aggregates only, no lead or contact data. */
+function valueMoney(n){
+  return '$'+Math.round(Number(n)||0).toLocaleString('en-US');
+}
+function valueCardHtml(){
+  const vc=info()?.valueCard;
+  if(!vc||!vc.buckets) return '';
+  const b=vc.buckets;
+  const leadWord=(n)=>n===1?'lead':'leads';
+  const row=(label,bucket)=>`<div class="valuecard-row"><span>${label}</span><b>${bucket.count} ${leadWord(bucket.count)} · ${valueMoney(bucket.est)}</b></div>`;
+  const r30=vc.recent30||{count:0,est:0};
+  const note=['Estimates based on '+((vc.basis&&vc.basis.basis_label)||'the estimate basis of record')+'.'];
+  if(vc.lead_specific_count>0) note.push('Includes '+vc.lead_specific_count+' lead-stated '+(vc.lead_specific_count===1?'figure':'figures')+'.');
+  return `<div class="valuecard" data-value-card="1">
+    <span class="valuecard-title">Estimated lead value</span>
+    <div class="valuecard-rows">${row('All leads',b.all)}${row('Approved',b.approved)}${row('Contacted',b.contacted)}</div>
+    <p class="valuecard-sub">Last 30 days: ${r30.count} ${leadWord(r30.count)} · ${valueMoney(r30.est)} est.</p>
+    <p class="valuecard-note">${esc(note.join(' '))}</p>
+  </div>`;
+}
 function hadosStripHtml(){
   if(state.tenant!=='hados-buyers') return '';
   const hx=info()?.hadosExceptions;
@@ -5838,6 +5873,7 @@ function vHome(){
   if(state.orbView==='legacy'){
     panel(`<h1 class="title">${esc(v.name)} OpportunityHQ${tag}</h1>
   ${hadosStripHtml()}
+  ${valueCardHtml()}
   ${freshnessHtml(v.sync)}
   <div class="stack">
     <button class="bigbtn primary" data-nav="opps" data-mission-target="feed">Opportunities</button>
@@ -19701,6 +19737,7 @@ function homeOrbHtml(v, tag){
       <button class="bigbtn" data-nav="search" data-mission-target="search">Search</button>
     </div>
     ${hadosStripHtml()}
+    ${valueCardHtml()}
     <button class="quiet" data-nav="choose" data-mission-target="switch-hq">Switch HQ</button>
   </div>`;
 }
