@@ -196,8 +196,24 @@ a.bigbtn{display:block;text-decoration:none}
 .hadosstrip-counts{display:flex; flex-wrap:wrap; gap:4px 16px; margin-top:6px}
 .hadosstrip-top{margin-top:10px}
 .hadosstrip-note{color:var(--muted)}
-.valuecard{border:1px solid rgba(148,184,255,.35); border-radius:14px; padding:14px 16px; font-size:16px; line-height:1.5; text-align:left; margin:0 0 14px; background:rgba(8,13,24,.55)}
-.valuecard-title{font-weight:720}
+/* VALUECHIPS (Hayden ruling, 2026-12-27): the estimated
+   lead value rides as a small floating chip stack, not an
+   in-flow card (the VALUECARD card was too large and
+   visually invasive). The stack is one borderless button in
+   the floor strip's idiom: quiet text, no outline box, the
+   two-layer scrim shadow the shell's floating chrome uses
+   over the field. It seats in the bottom-right utility
+   corner, above the app cluster, right-aligned under
+   nothing else that floats: the medallion owns top right,
+   the Orb Intro top left, the home cluster top center, the
+   HWFeed pill bottom left, and the floor strip bottom
+   center, so the corner above the cluster is the one seat
+   that touches none of them. The whole stack is the tap
+   target; the tap opens the detail popup (valuePopupHtml),
+   whose rows reuse the .valuecard-* classes below. */
+.valuechips{position:fixed; right:16px; bottom:188px; z-index:6; display:flex; flex-direction:column; align-items:flex-end; gap:5px; background:transparent; border:0; padding:0; font:inherit; color:var(--ink); text-align:right}
+.valuechips .vc-label{display:block; font-size:13px; font-weight:700; color:var(--cyan); text-shadow:0 1px 8px rgba(0,0,0,.9), 0 0 3px rgba(0,0,0,.65); padding:2px 4px}
+.valuechips .vc-chip{display:block; font-size:13px; white-space:nowrap; text-shadow:0 1px 8px rgba(0,0,0,.9), 0 0 3px rgba(0,0,0,.65); padding:2px 4px}
 .valuecard-rows{margin-top:8px}
 .valuecard-row{display:flex; justify-content:space-between; gap:12px; padding:3px 0}
 .valuecard-sub{margin:8px 0 0; color:var(--muted)}
@@ -1775,6 +1791,7 @@ html[data-theme="light"] .homeorb-title{text-shadow:0 1px 10px rgba(255,255,255,
 html[data-theme="light"] .floorstrip-cap{text-shadow:0 1px 8px rgba(255,255,255,.85)}
 html[data-theme="light"] .bandwidget-btn{text-shadow:0 1px 8px rgba(255,255,255,.85)}
 html[data-theme="light"] .bandpop .chip,html[data-theme="light"] .bandpop .pfseg-btn{text-shadow:0 1px 8px rgba(255,255,255,.85)}
+html[data-theme="light"] .valuechips .vc-label,html[data-theme="light"] .valuechips .vc-chip{text-shadow:0 1px 8px rgba(255,255,255,.85)}
 html[data-theme="light"] .homeorb-top .quiet{text-shadow:0 1px 8px rgba(255,255,255,.8)}
 html[data-theme="light"] .belltab,
 html[data-theme="light"] .mcard,
@@ -1804,6 +1821,7 @@ html[data-theme="light"] .pstateline{border-color:rgba(31,120,168,.4)}
      label-hiding rule is gone because the label IS the word. */
   .concierge-float{font-size:14px}
   .concierge-float{bottom:68px}
+  .valuechips{right:12px; bottom:172px}
   .concierge-chat{bottom:112px}
   .appbtn{padding:8px 13px}
   .appbtn.icononly{padding:9px}
@@ -5637,20 +5655,32 @@ function hadosAsOfText(iso){
   if(Number.isNaN(d.getTime())) return String(iso||'');
   return d.toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 }
-/* VALUECARD (2026-12-27): the TerritoryHQ estimated-value
-   card. The server computes it on GET /api/leads for a tenant
-   whose config carries a sourced value_basis and rides it on
-   the response as value_card; the load stores it on the
-   tenant's DATA beside the leads, and this renders it on the
-   HQ home (both postures, beside the HADOS strip's mount).
-   Every other HQ's payload carries no value_card, so the card
-   renders nowhere else. The figures are estimates from the
-   named basis, never a seat price; the card carries
-   aggregates only, no lead or contact data. */
+/* VALUECARD (2026-12-27) payload, VALUECHIPS presentation
+   (Hayden ruling, 2026-12-27): the server computes the
+   estimated lead value on GET /api/leads for a tenant whose
+   config carries a sourced value_basis and rides it on the
+   response as value_card; the load stores it on the tenant's
+   DATA beside the leads. Every other HQ's payload carries no
+   value_card, so nothing renders there. The figures are
+   estimates from the named basis, never a seat price;
+   aggregates only, no lead or contact data. The first
+   presentation was an in-flow card on the HQ home; Hayden
+   ruled it too large and visually invasive the same day, so
+   the home now carries only the floating chip stack
+   (valueChipsHtml, CSS at .valuechips) and the full detail
+   moved into the tap popup (valuePopupHtml). */
 function valueMoney(n){
   return '$'+Math.round(Number(n)||0).toLocaleString('en-US');
 }
-function valueCardHtml(){
+function valueChipsHtml(){
+  const vc=info()?.valueCard;
+  if(!vc||!vc.buckets) return '';
+  const b=vc.buckets;
+  const chip=(label,bucket)=>`<span class="vc-chip">${label} ${bucket.count} · ${valueMoney(bucket.est)}</span>`;
+  const r30=vc.recent30||{count:0,est:0};
+  return `<button class="valuechips" data-value-open aria-label="Estimated lead value details"><span class="vc-label">Est. lead value</span>${chip('All leads',b.all)}${chip('Approved',b.approved)}${chip('Contacted',b.contacted)}<span class="vc-chip">30d ${r30.count} · ${valueMoney(r30.est)}</span></button>`;
+}
+function valuePopupHtml(){
   const vc=info()?.valueCard;
   if(!vc||!vc.buckets) return '';
   const b=vc.buckets;
@@ -5658,13 +5688,20 @@ function valueCardHtml(){
   const row=(label,bucket)=>`<div class="valuecard-row"><span>${label}</span><b>${bucket.count} ${leadWord(bucket.count)} · ${valueMoney(bucket.est)}</b></div>`;
   const r30=vc.recent30||{count:0,est:0};
   const note=['Estimates based on '+((vc.basis&&vc.basis.basis_label)||'the estimate basis of record')+'.'];
+  if(vc.basis&&vc.basis.basis_source) note.push(vc.basis.basis_source+'.');
   if(vc.lead_specific_count>0) note.push('Includes '+vc.lead_specific_count+' lead-stated '+(vc.lead_specific_count===1?'figure':'figures')+'.');
-  return `<div class="valuecard" data-value-card="1">
-    <span class="valuecard-title">Estimated lead value</span>
+  return `<div class="overlay" id="overlay"><div class="popup" role="dialog" aria-label="Estimated lead value">
+    <button class="xbtn" id="popupX" aria-label="Close">✕</button>
+    <h2>Estimated lead value</h2>
     <div class="valuecard-rows">${row('All leads',b.all)}${row('Approved',b.approved)}${row('Contacted',b.contacted)}</div>
     <p class="valuecard-sub">Last 30 days: ${r30.count} ${leadWord(r30.count)} · ${valueMoney(r30.est)} est.</p>
     <p class="valuecard-note">${esc(note.join(' '))}</p>
-  </div>`;
+    <p class="valuecard-note">Estimates only, not a seat price.</p>
+  </div></div>`;
+}
+function openValuePopup(){
+  const html=valuePopupHtml();
+  if(html) openPopup(html, 'value');
 }
 function hadosStripHtml(){
   if(state.tenant!=='hados-buyers') return '';
@@ -5862,7 +5899,7 @@ function vHome(){
   if(state.orbView==='legacy'){
     panel(`<h1 class="title">${esc(v.name)} OpportunityHQ${tag}</h1>
   ${hadosStripHtml()}
-  ${valueCardHtml()}
+  ${valueChipsHtml()}
   ${freshnessHtml(v.sync)}
   <div class="stack">
     <button class="bigbtn primary" data-nav="opps" data-mission-target="feed">Opportunities</button>
@@ -13124,6 +13161,7 @@ document.addEventListener('click',e=>{
   if(b.id==='feedContactBtn'){const fl=feedCurrent(); if(fl){state.selected=fl.id; openContact();} return}
   if(b.dataset.county){state.oppView='county'; state.county=b.dataset.county; return go('list')}
   if(b.dataset.lcontact){state.selected=b.dataset.lcontact; state.missionFromSearch=state.screen==='search'; openContact(); return}
+  if(b.dataset.valueOpen!==undefined){openValuePopup(); return}
   if(b.dataset.hadosOpen){state.selected=b.dataset.hadosOpen; state.detailBack=state.screen==='feed'?'feed':'home'; return go('detail')}
   if(b.dataset.lead){state.selected=b.dataset.lead; state.missionFromSearch=state.screen==='search'; missionEvent('lead-profile'); state.detailBack=state.screen==='feed'?'feed':'list'; return go('detail')}
   if(b.dataset.insight){state.lastInsightsView=b.dataset.insight; missionEvent('insights'); return go('insights')}
@@ -19731,7 +19769,7 @@ function homeOrbHtml(v, tag){
       <button class="bigbtn" data-nav="search" data-mission-target="search">Search</button>
     </div>
     ${hadosStripHtml()}
-    ${valueCardHtml()}
+    ${valueChipsHtml()}
     <button class="quiet" data-nav="choose" data-mission-target="switch-hq">Switch HQ</button>
   </div>`;
 }
