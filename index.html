@@ -6582,7 +6582,6 @@ function partnerOrbHtml(s,p,v){
   const hdr=s.header||{};
   const name=hdr.name||p.name||v.name;
   const laneLine=[hdr.lane, hdr.partnerId?('Partner ID '+hdr.partnerId):''].filter(Boolean).join(' · ');
-  const stateHtml=s.stateLine?`<div class="pstateline">${esc(s.stateLine.text)}${s.stateLine.source?`<span class="psrc">${esc(s.stateLine.source)}</span>`:''}</div>`:'';
   const open=!!state.homeFeedOpen;
   const stage=state.orbFailed
     ?`<p class="err">The orb module could not load. The Feed tab still has your lane.</p>`
@@ -6618,7 +6617,6 @@ function partnerOrbHtml(s,p,v){
   </div>
   <div class="homeorb-top">
     ${laneLine?`<p class="consoleintro">${esc(laneLine)}</p>`:''}
-    ${stateHtml}
     <div class="homeorb-actions">
       ${partnerStartStack(s)}
       ${partnerAddBtnHtml()}
