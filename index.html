@@ -1947,6 +1947,7 @@ html[data-theme="light"] .pstateline{border-color:rgba(31,120,168,.4)}
 <div id="trackerRoot"></div>
 <div id="appStatusRoot"></div>
 <div id="hwfeedRoot"></div>
+<div id="valueChipsRoot"></div>
 <div id="popupRoot"></div>
 <div id="popupRoot2"></div>
 
@@ -2510,6 +2511,7 @@ function panel(html,cornersHtml,concierge){
   renderTermBanner();
   refreshMissionPulse();
   renderAppCluster();
+  renderValueChips();
   renderHwfeed();
   renderFeedBack(false);
   renderFeedGlow(false);
@@ -2533,6 +2535,7 @@ function bare(html,cornersHtml,concierge){
   renderTermBanner();
   refreshMissionPulse();
   renderAppCluster();
+  renderValueChips();
   renderHwfeed();
   renderFeedBack(true);
   renderFeedGlow(true);
@@ -2870,6 +2873,30 @@ function renderAppCluster(){
      panel's heading, the Report popup's heading). The
      aria-labels keep both buttons named for assistive tech. */
   root.innerHTML=`<div class="appcluster">${state.appStatusOpen?appStatusPanelHtml():''}<div class="appcluster-row"><button class="appbtn icononly" id="appStatusBtn" aria-label="App Status" aria-expanded="${state.appStatusOpen}"><span class="appdot ${dot}"></span></button><button class="appbtn icononly" id="appReportBtn" aria-label="Report a bug or suggestion">${BUG_ICON}</button></div></div>`;
+}
+/* VALUECHIPSFIX (2026-12-27): the estimated-value chip stack
+   renders into its own body-level root, never inside the panel.
+   The VALUECHIPS build mounted the stack inside .homeorb-top,
+   whose transform: translateX(-50%) makes it the containing
+   block for fixed-position descendants, so the stack (itself
+   position:fixed) anchored to that box instead of the viewport
+   and rendered off-position: present in the DOM with the right
+   text, invisible in screenshots and unclickable (live
+   verification, 2026-12-27). The legacy panel is no safer a
+   mount: its hover animation animates transform and the panel
+   carries a backdrop filter, either of which re-anchors fixed
+   descendants. The body-level root's ancestor chain (the root
+   itself, body, html) carries no transform, filter, or
+   will-change, so the stack's fixed position resolves against
+   the viewport, the same pattern as the app cluster and the
+   HWFeed pill. panel() and bare() call this on every render,
+   so exactly one stack exists on the HQ home and none anywhere
+   else: the gate is the home screen (demo excluded, as its
+   homes never carried the stack) plus valueChipsHtml's own
+   value_card check, exactly the VALUECHIPS gate. */
+function renderValueChips(){
+  const root=$('valueChipsRoot'); if(!root) return;
+  root.innerHTML=(state.screen==='home'&&!state.demoMode)?valueChipsHtml():'';
 }
 async function loadAppStatus(){
   try{
@@ -5668,7 +5695,10 @@ function hadosAsOfText(iso){
    ruled it too large and visually invasive the same day, so
    the home now carries only the floating chip stack
    (valueChipsHtml, CSS at .valuechips) and the full detail
-   moved into the tap popup (valuePopupHtml). */
+   moved into the tap popup (valuePopupHtml). VALUECHIPSFIX
+   (2026-12-27): the stack mounts in the body-level
+   #valueChipsRoot via renderValueChips, never inside the
+   home templates; see renderValueChips for why. */
 function valueMoney(n){
   return '$'+Math.round(Number(n)||0).toLocaleString('en-US');
 }
@@ -5899,7 +5929,6 @@ function vHome(){
   if(state.orbView==='legacy'){
     panel(`<h1 class="title">${esc(v.name)} OpportunityHQ${tag}</h1>
   ${hadosStripHtml()}
-  ${valueChipsHtml()}
   ${freshnessHtml(v.sync)}
   <div class="stack">
     <button class="bigbtn primary" data-nav="opps" data-mission-target="feed">Opportunities</button>
@@ -19769,7 +19798,6 @@ function homeOrbHtml(v, tag){
       <button class="bigbtn" data-nav="search" data-mission-target="search">Search</button>
     </div>
     ${hadosStripHtml()}
-    ${valueChipsHtml()}
     <button class="quiet" data-nav="choose" data-mission-target="switch-hq">Switch HQ</button>
   </div>`;
 }
