@@ -2337,7 +2337,7 @@ const strength=l=>({A:4,B:3,C:2,D:1}[l.tier]||0)*10+(l.type==='direct'?5:0)-Math
 const typeLabel=l=>l.type==='direct'?'Direct lead':l.type==='equity'?'Equity/Referral':'Project trigger';
 const statusLabel=s=>({new:'New',reviewing:'Reviewing',contact_planned:'Contact planned',interested:'Interested',outreach_attempted:'Outreach attempted',outreach_sent:'Outreach sent',engaged:'Engaged',qualified:'Qualified',application_started:'Application started',submitted_to_provider:'Submitted to provider',funded:'Funded',funded_elsewhere:'Funded elsewhere',nurture:'Follow up',passed:'Passed',disqualified:'Disqualified',closed_lost:'Closed lost',closed:'Closed',expired:'Expired'})[s]||s;
 const ageLabel=l=>l.age<1?'Just now':l.age<24?l.age+'h ago':Math.round(l.age/24)+'d ago';
-const postedLabel=l=>l.age<24?ageLabel(l):new Date(Date.now()-l.age*3600000).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+const postedLabel=l=>l.age<24?ageLabel(l):new Date(l.postedAt||(Date.now()-l.age*3600000)).toLocaleDateString(undefined,{month:'short',day:'numeric',timeZone:'UTC'});
 /* Amounts are shown only when a lead actually carries one (the API
    supplies none today, so this renders nothing until it does). */
 const amountText=a=>(a===null||a===undefined||a==='')?'':(typeof a==='number'&&Number.isFinite(a)?'$'+a.toLocaleString('en-US'):String(a));
@@ -11844,7 +11844,7 @@ function vDetail(){
     <div class="row"><span>Contact</span><b>${esc(l.route)}</b></div>${contactValueRows(l)}
     ${l.sourcePlatform||l.sourceUrl?`<div class="row"><span>Source</span><b>${esc(l.sourcePlatform||l.sourceUrl)}</b></div>`:''}
     <div class="row"><span>Status</span><b>${esc(statusLabel(l.status))}${l.pendingSync?' · Saving':''}</b></div>
-    ${l.postedAt?`<div class="row"><span>Posted</span><b>${esc(new Date(l.postedAt).toLocaleDateString(undefined,{month:'short',day:'numeric'}))}</b></div>`:''}
+    ${l.postedAt?`<div class="row"><span>Posted</span><b>${esc(new Date(l.postedAt).toLocaleDateString(undefined,{month:'short',day:'numeric',timeZone:'UTC'}))}</b></div>`:''}
     ${l.updatedAt?`<div class="row"><span>Updated</span><b>${esc(new Date(l.updatedAt).toLocaleDateString(undefined,{month:'short',day:'numeric'}))}</b></div>`:''}
     ${notesFieldRow(l)}
   </div>
