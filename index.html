@@ -3843,9 +3843,13 @@ function hubMenuHtml(){
   </div>`;
   }
   const page=state.hubPage||'profile';
-  /* Admin View (2026-12-15): the badge counts the OWNER's
-     unread notifications for this HQ, the set the page shows. */
-  const unread=adminViewActive()?(state.adminOwner.unreadCount||0):(state.notifUnread||0);
+  /* ADMINPROFILEFIX (Hayden, 2026-12-27): the hub badge is
+     profile chrome, so it counts the VIEWER's own unread in
+     every context; the Dec 15 rule counted the HQ owner's
+     unread here. The Notifications PAGE still shows the
+     owner's set in admin view (labeled, read-only); only the
+     badge binds to the login. */
+  const unread=state.notifUnread||0;
   const dot=missionCurrent()&&missionNudgesOn()?'<span class="bell-tabdot"></span>':'';
   return `<div class="hubtabs" role="tablist">
     <button class="hubtab${page==='profile'?' on':''}" data-hub-page="profile" role="tab">Profile</button>
@@ -3861,10 +3865,10 @@ function missionsTabHtml(){
      own record (see hubMissionsPage): the ladder, the Show me
      buttons, the tracking toggles, and the nudges toggle all
      act on the viewer's own state, in and out of admin view.
-     The one render that still reads the owner's record
-     through the mission source override is the Profile hero
-     (heroWithOverride), which sets and clears the override
-     itself and never passes through here. */
+     No render reads the owner's record through the mission
+     source helpers anymore: the Profile hero's override went
+     away with the identity swap (ADMINPROFILEFIX, 2026-12-27),
+     so the helpers read the viewer's own state everywhere. */
   const ms=missionStateSrc();
   const tabs=hubMenuHtml();
   if(!ms){ loadHwfeedSettings(); return `<h1 class="title">MissionHQ</h1>${tabs}<div class="empty">Loading your missions…</div>`; }
@@ -4664,29 +4668,17 @@ function renderBell(){
      the hub at Profile. */
   const dot=missionCurrent()&&missionNudgesOn()?'<span class="bell-dot"></span>':'';
   root.innerHTML=`<button class="profile-float" id="profileBtn" aria-label="Profile">${dot}${esc(profileInitials()||'👤')}${n>0?`<span class="bell-badge">${n}</span>`:''}</button>`;
-  /* Admin View, pending (2026-12-15): the viewer administers
-     this HQ and its owner record is still loading. The
-     medallion is NEUTRAL until it lands: no initials (the
-     viewer's own stood here for the whole load before this
-     fix, then swapped), no badge, no mission dot. It
-     replaces the viewer's medallion rendered just above, on
-     the same button, exactly as the active swap below does:
-     the replacement is the same synchronous render, so the
-     viewer's initials never paint. */
-  if(adminViewPending()){
-    root.innerHTML=`<button class="profile-float" id="profileBtn" aria-label="Profile"></button>`;
-  }
-  /* Admin View (2026-12-15): the medallion is the HQ OWNER's
-     while admin view is active: their initials, their unread
-     count for this HQ, and no mission dot (the dot is the
-     viewer's own nudge). It replaces the viewer's medallion
-     rendered just above, on the same button. */
-  if(adminViewActive()){
-    const o=state.adminOwner;
-    const ini=pfInitials(adminOwnerName())||pfInitials(String(o.owner.email||'').split('@')[0].replace(/[^a-zA-Z ]/g,' '))||'👤';
-    const on=o.unreadCount||0;
-    root.innerHTML=`<button class="profile-float" id="profileBtn" aria-label="Profile">${esc(ini)}${on>0?`<span class="bell-badge">${on}</span>`:''}</button>`;
-  }
+  /* ADMINPROFILEFIX (Hayden, 2026-12-27: "Profiles have to
+     match the user log-in"): the medallion is the VIEWER's own
+     in every context — their initials, their unread count,
+     their mission dot — and nothing replaces it. The Dec 15
+     ADMINVIEW swap (the HQ owner's initials and unread count
+     standing here in admin view) and the pending state's
+     neutral mask (which existed only to hide that swap's
+     arrival) are both retired. Admin view still exists: the
+     banner names the owner and the hub's Notifications page
+     shows the owner's set, labeled and read-only; the profile
+     surfaces bind to the login. */
 }
 /* Profile cluster helpers (MissionHQ package, 2026-12-14):
    initials derive from the login email (the /api/me payload
@@ -4726,34 +4718,40 @@ function profileRoleLabel(role){
 }
 /* ---- Admin View (Hayden, 2026-12-15) ----
    When the signed-in user holds an ADMIN membership on the
-   open HQ and the HQ's owner is someone else, the HQ presents
-   as the owner's: a "Viewing as admin" banner pinned at the
-   very top of the app on every screen, the top-right medallion
-   carrying the OWNER's initials, and the hub showing the
-   owner's hero and their Notifications for this HQ, read-only.
-   The hub's Missions and Achievements pages are the exception
-   (FULLPASS, 2026-12-15): they are the VIEWER's own record in
-   every context, because mission state and achievements live
-   on the viewer's identity, never on the tenant. The owner record comes
+   open HQ and the HQ's owner is someone else, a "Viewing as
+   admin" banner pinned at the very top of the app on every
+   screen names the owner, and the hub's Notifications page
+   shows the owner's Notifications for this HQ, read-only and
+   labeled as theirs. The PROFILE surfaces are the viewer's
+   own in every context (ADMINPROFILEFIX, Hayden, 2026-12-27:
+   "Profiles have to match the user log-in"): the top-right
+   medallion, the hub badge, and both Profile heroes (client
+   and partner forms, hero name, hero email, and the partner
+   record's Login email row) bind to the authenticated login,
+   never to the owner record. The Dec 15 swap that presented
+   the owner's identity on those surfaces is retired. The
+   hub's Missions and Achievements pages are likewise the
+   VIEWER's own record in every context (FULLPASS, 2026-12-15:
+   mission state and achievements live on the viewer's
+   identity, never on the tenant). The owner record comes
    from GET /api/tenant-owner (admin-gated server-side); the
    shell caches it per tenant in state.adminOwner. Owner
    identity, honestly sourced: partner HQs carry the Partner
    Data profile name; other HQs have no person name anywhere in
-   the platform (identities hold email only), so the hero falls
-   back to the HQ display name beside the owner's login email.
-   An owner whose registry identity is still pending has never
-   signed in: their mission record reads as that honest empty
-   state, while their notifications (matched by recipient
-   email) still show.
+   the platform (identities hold email only), so the banner's
+   owner line falls back to the HQ display name beside the
+   owner's login email. An owner whose registry identity is
+   still pending has never signed in; their notifications
+   (matched by recipient email) still show.
    The split that keeps this safe: the settings stack on the
    Profile page (Appearance, Effects, Orb View, HWFeed,
    Connections) keeps operating on the VIEWER's own state,
-   exactly as always; only the hero identity and the three hub
-   pages swap, and nothing in admin view writes against the
-   owner's data: no mark-read, no dismiss, no mission stamps
-   (missionEvent is a no-op in admin view, so the viewer's own
-   record is never stamped with work done in someone else's HQ
-   either; both records return untouched when admin view ends).
+   exactly as always, and nothing in admin view writes against
+   the owner's data: no mark-read, no dismiss, no mission
+   stamps (missionEvent is a no-op in admin view, so the
+   viewer's own record is never stamped with work done in
+   someone else's HQ either; both records return untouched
+   when admin view ends).
    On the picker (no HQ open) and in the demo, admin view never
    activates. */
 /* Screens where no HQ is open (the picker and the auth
@@ -4772,11 +4770,12 @@ function adminViewActive(){
 /* Admin View, pending (2026-12-15): the viewer holds an ADMIN
    membership on the open HQ but the owner record for THIS HQ
    has not resolved yet (loadAdminOwner is in flight, or its
-   record names another HQ). Until it lands, the first render
-   must not flash the viewer's own medallion or a banner-less
-   layout: the medallion renders neutral (no initials, no
-   badge, no dot) and the banner reserves its space. The
-   record resolving (an owner, the viewer themself, or a
+   record names another HQ). Until it lands, the banner
+   reserves its space so the layout does not jump when the
+   strip appears. (The pending state's neutral medallion went
+   away with the swap it masked, ADMINPROFILEFIX, 2026-12-27:
+   the medallion is the viewer's own from the first render.)
+   The record resolving (an owner, the viewer themself, or a
    failure's owner-null record) ends the pending state, and
    non-admin memberships never enter it: their first render
    is exactly as it always was. */
@@ -4788,9 +4787,11 @@ function adminViewPending(){
   const o=state.adminOwner;
   return !(o&&o.tenant===state.tenant);
 }
-/* The display name for the owner hero and medallion: the real
-   person name when a source carries one, else the HQ's own
-   display name (the documented fallback). */
+/* The display name for the banner's owner line and the
+   owner's Notifications page: the real person name when a
+   source carries one, else the HQ's own display name (the
+   documented fallback). Since ADMINPROFILEFIX (2026-12-27)
+   no profile surface reads it: profiles bind to the login. */
 function adminOwnerName(){
   const o=state.adminOwner&&state.adminOwner.owner;
   if(!o) return '';
@@ -5094,39 +5095,22 @@ async function loadAdminOwner(){
   renderMissionTracker();
   if(state.screen==='profile'||state.screen==='pprofile') render();
 }
-/* The render-time mission source override: while a hub page
-   renders in admin view, the mission helpers read the OWNER's
-   state (adopted from the tenant-owner payload into the same
-   normalized shape adoptMissionState produces) instead of the
-   viewer's. Set and cleared inside the one synchronous render,
-   so no other surface can ever observe it. */
+/* The mission source helpers: every mission read goes
+   through these, and they read the VIEWER's own state in
+   every context. They once routed through a render-time
+   override (heroWithOverride / adminMissionOverride) that let
+   the Profile hero read the HQ OWNER's mission record while
+   admin view stood; ADMINPROFILEFIX (Hayden, 2026-12-27)
+   retired the override with the identity swap it served. The
+   override variable and the branches stay as the standing
+   read path's shape, but nothing sets the override anymore,
+   so the helpers always land on the viewer's own state and no
+   surface can observe another identity's record through
+   them. */
 let missionOverride=null;
 function missionStateSrc(){ return missionOverride?missionOverride.missionState:state.missionState; }
 function missionProfileSrc(){ return missionOverride?missionOverride.profile:state.missionProfile; }
 function missionDailySrc(){ return missionOverride?missionOverride.dailyDef:state.missionDailyDef; }
-function adminMissionOverride(){
-  const o=state.adminOwner;
-  if(!o||!o.missionState) return null;
-  const ms=o.missionState;
-  return {
-    missionState:ms.missionState||{missions:{}},
-    profile:{xp:ms.xp??0, level:ms.level??1, title:ms.title??'Newcomer', nextLevelXp:ms.nextLevelXp??100},
-    dailyDef:ms.daily||null,
-  };
-}
-/* The hero under the override, for the Profile pages only: the
-   hero's standing line and ladder arc read the OWNER's record
-   in admin view, while the settings stack below the hero keeps
-   rendering the viewer's own state (its cards are the
-   viewer's, titled so). Outside admin view this is exactly
-   profileHeroHtml. */
-function heroWithOverride(o){
-  if(!adminViewActive()) return profileHeroHtml(o);
-  missionOverride=adminMissionOverride();
-  const html=profileHeroHtml(o);
-  missionOverride=null;
-  return html;
-}
 /* EDITPROFILE (Hayden, 2026-12-15): the Your details card at
    the top of the Profile screen. The signed-in person edits
    their own DISPLAY NAME and PHONE here; the values are the
@@ -5138,9 +5122,12 @@ function heroWithOverride(o){
    Nothing else is editable. Demo renders no card (the
    profile stack's standing Standard 7 treatment: hero and
    settings cards all render nothing in demo), and admin
-   view renders none either: the admin Profile is the HQ
-   OWNER's record, read-only, even though the settings below
-   it are the viewer's own. One renderer for both Profile
+   view renders none either: the card is an EDIT surface for
+   the viewer's own details, held off the admin surface as a
+   standing caution (behavior unchanged by ADMINPROFILEFIX,
+   2026-12-27: the card presents no identity, so the login
+   rule does not reach it; the hero above it is the viewer's
+   own in every context). One renderer for both Profile
    forms, so the two cannot drift. */
 function profileDetailsHtml(){
   if(state.demoMode||adminViewActive()) return '';
@@ -5239,14 +5226,16 @@ function vProfile(){
   const row=(label,val)=>val?{label, val}:null;
   const fields=[row('Email', state.user), row('HQ', t?chooseTenantName(t):''), row('Role', t?profileRoleLabel(t.role):'')].filter(Boolean);
   const field=label=>(fields.find(f=>f.label===label)||{}).val||'';
-  /* Admin View (2026-12-15): the hero is the HQ OWNER's (name
-     or the HQ-name fallback, owner login email, HQ and owner
-     role chips, the owner's standing line), and a framing line
-     marks the split before the viewer's own settings stack. */
+  /* ADMINPROFILEFIX (Hayden, 2026-12-27: "Profiles have to
+     match the user log-in"): the hero is the VIEWER's own in
+     every context — the person name, the login email, and the
+     HQ and role chips from the viewer's own membership (an
+     admin viewer reads Admin) — exactly the rendering outside
+     admin view. The Dec 15 ADMINVIEW hero swap to the HQ
+     owner is retired; the framing line below still marks the
+     admin context before the viewer's own settings stack. */
   const av=adminViewActive();
-  const heroHtml=av
-    ?heroWithOverride({name:adminOwnerName(), email:state.adminOwner.owner.email, chips:[row('HQ', t?chooseTenantName(t):''), row('Role', profileRoleLabel(state.adminOwner.owner.role))].filter(Boolean).map(c=>({label:c.label, val:c.val}))})
-    :profileHeroHtml({name:profilePersonName(), email:field('Email'), chips:fields.filter(f=>f.label==='HQ'||f.label==='Role')});
+  const heroHtml=profileHeroHtml({name:profilePersonName(), email:field('Email'), chips:fields.filter(f=>f.label==='HQ'||f.label==='Role')});
   panelClass('panel-profile');
   panel(`<h1 class="title">Profile</h1>
   ${hubMenuHtml()}
@@ -10856,18 +10845,23 @@ function vPartnerProfile(){
   if(!state.demoMode&&state.hubPage==='achievements'){ hubAchievementsPage(); return; }
   const v=info();
   const p=v.partner;
-  /* Admin View (2026-12-15): the hero (and the record's login
-     email row) are the HQ owner's, exactly as on the client
-     Profile form; the record fields themselves are the
-     owner's already. */
+  /* ADMINPROFILEFIX (Hayden, 2026-12-27: "Profiles have to
+     match the user log-in"): the hero name is the viewer's own
+     person name, and the hero email and the record's "Login
+     email" row are the session login (state.user), in every
+     context; the Dec 15 ADMINVIEW swap to the HQ owner's
+     identity is retired, exactly as on the client Profile
+     form. The record FIELDS in the "Your record" card are the
+     HQ's synced record data, not an identity presentation,
+     and stay as they are. */
   const av=adminViewActive();
-  const ownerEmail=av?state.adminOwner.owner.email:state.user;
+  const loginEmail=state.user;
   panelClass('panel-profile');
   if(!p){
     const hdr=(v.surface&&v.surface.header)||{};
     panel(`<h1 class="title">Profile</h1>
   ${hubMenuHtml()}
-  ${heroWithOverride({name:av?adminOwnerName():(hdr.name||''), email:ownerEmail, chips:[]})}
+  ${profileHeroHtml({name:profilePersonName(), email:loginEmail, chips:[]})}
   <div class="empty">Your record will appear here once it is connected.</div>
   ${profileDetailsHtml()}
   ${hwfeedSettingsHtml()}
@@ -10879,7 +10873,7 @@ function vPartnerProfile(){
   }
   const row=(label,val)=>val?`<div class="row"><span>${esc(label)}</span><b>${esc(val)}</b></div>`:'';
   const lanes=(p.revenueLanes||[]).length?`<div class="row"><span>Revenue lanes</span><b>${esc(p.revenueLanes.join(', '))}</b></div>`:'';
-  const rows=[row('Name', p.name),row('Partner ID', p.partnerId),row('Login email', ownerEmail),row('Status', p.status),row('Currently', p.currently),
+  const rows=[row('Name', p.name),row('Partner ID', p.partnerId),row('Login email', loginEmail),row('Status', p.status),row('Currently', p.currently),
     row('AI coordination', p.aiCoordStatus),row('AI scanner', p.aiScannerStatus),
     row('Last AI model', p.lastAiModel),row('Last AI task', p.lastAiTask),lanes,
     row('Onboarded', pDateText(p.onboarded)),row('Last meeting', pDateText(p.lastMeeting)),
@@ -10893,7 +10887,7 @@ function vPartnerProfile(){
   const hdr=(v.surface&&v.surface.header)||{};
   panel(`<h1 class="title">Profile</h1>
   ${hubMenuHtml()}
-  ${heroWithOverride({name:av?adminOwnerName():(p.name||''), email:ownerEmail, chips:[{label:'Partner ID', val:p.partnerId||''}, {label:'Lane', val:hdr.lane||''}]})}
+  ${profileHeroHtml({name:profilePersonName(), email:loginEmail, chips:[{label:'Partner ID', val:p.partnerId||''}, {label:'Lane', val:hdr.lane||''}]})}
   ${av?`<p class="consoleintro" style="margin:0 0 14px">You are viewing this HQ as admin. The settings below are your own.</p>`:''}
   ${profileDetailsHtml()}
   ${pfCardHtml('record', 'Your record', p.status||'', `<div class="rows">${rows}</div>`, {open:true})}
@@ -20687,10 +20681,10 @@ function setHubPage(page){
    (state.tenant + state.adminOwner, with 'profile' not an
    admin-off screen) kept the placeholder in front of the
    viewer in their own hub. The swap is removed: these pages
-   never read the owner record. Admin view keeps everything
-   else exactly: the banner, the owner hero on the Profile
-   page (heroWithOverride), and the owner's Notifications,
-   read-only. */
+   never read the owner record. Admin view keeps the banner
+   and the owner's Notifications, read-only; the Profile hero
+   is the viewer's own too since ADMINPROFILEFIX (2026-12-27)
+   retired its owner swap. */
 function hubMissionsPage(){
   panelClass('panel-profile');
   panel(missionsTabHtml(), cornersLite(state.notifFrom==='home'?'home':'choose'), true);
