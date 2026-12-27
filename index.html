@@ -7200,7 +7200,7 @@ function vNewTerritory(){
   const kids=partnerHubChildren(state.pitem);
   const kidBtns=kids.length?`<div class="stack" style="margin-top:16px">${kids.map(it=>`<button class="bigbtn" data-pnav="${esc(it.key)}">${esc(it.label)}${it.state==='building'?' <span class="navstate">· Building</span>':it.state==='gated'?' <span class="navstate">· Gated</span>':''}</button>`).join('\n      ')}</div>`:'';
   if(!terrs.length){
-    panel(`<h1 class="title">New</h1>${pfeedScopeHtml()}<div class="empty">No territories yet. Scanned territories appear here as they are recorded.</div>${kidBtns}`, corners('home'), true);
+    panel(`<h1 class="title">New</h1>${pfeedScopeHtml()}<div class="empty">No territories yet. Scanned territories appear here as they are recorded.</div>${kidBtns}`, corners('opphub'), true);
     return;
   }
   /* T1 (Hayden, 2026-12-12): the New Territory deck is an
@@ -7228,7 +7228,7 @@ function vNewTerritory(){
     stopDeckDemo();
     const rows=ntListQueue();
     panel(`<h1 class="title">New</h1>${pfeedScopeHtml()}${controls}
-  ${rows.length?`<div class="rows">${rows.map(territoryRowHtml2).join('')}</div>`:`<div class="empty">No territories match this filter.</div>`}${kidBtns}`, corners('home'), true);
+  ${rows.length?`<div class="rows">${rows.map(territoryRowHtml2).join('')}</div>`:`<div class="empty">No territories match this filter.</div>`}${kidBtns}`, corners('opphub'), true);
     return;
   }
   if(state.ntIndex>=queue.length) state.ntIndex=Math.max(0, queue.length-1);
@@ -7236,7 +7236,7 @@ function vNewTerritory(){
   const t=queue[state.ntIndex]||null;
   if(!t){
     stopDeckDemo();
-    panel(`<h1 class="title">New</h1>${pfeedScopeHtml()}${controls}<div class="empty">No territories match this filter.</div>${kidBtns}`, corners('home'), true);
+    panel(`<h1 class="title">New</h1>${pfeedScopeHtml()}${controls}<div class="empty">No territories match this filter.</div>${kidBtns}`, corners('opphub'), true);
     return;
   }
   /* SWIPEPARITY (Hayden, 2026-12-19): the territory face is
@@ -7272,7 +7272,7 @@ function vNewTerritory(){
     ? `<div class="feeddemo" id="ntDemoTip" aria-hidden="true"></div><span class="sr-only">Swipe up or right for the next territory, down or left for the previous territory.</span>`:'';
   panel(`<h1 class="title">New</h1>${pfeedScopeHtml()}${controls}
   <div class="feedpos">${state.ntIndex+1} of ${queue.length} · ${queue.length-state.ntIndex-1} left</div>
-  <div class="feedstage">${card}${demo}</div>${kidBtns}`, corners('home'), true);
+  <div class="feedstage">${card}${demo}</div>${kidBtns}`, corners('opphub'), true);
   renderFeedGlow(true);
   if(!state.ntExpanded&&state.ntSwipe){ wireTerritoryCard(); buildPartnerZones('ntCard', ntAction, NAV_ZONE_MAP); }
   if(state.ntSwipe){ armDeckIdle('nt'); startDeckDemo('nt'); } else { clearDeckIdle(); stopDeckDemo(); }
@@ -7889,7 +7889,7 @@ function vPartnerArchived(){
    Approved. Each card expands in place to its detail, and
    carries the actions that apply: View Auction only when an
    auction exists for the pair, View TerritoryHQ only when
-   the territory record exists, and Go to Opportunities
+   the territory record exists, and Go to Territories
    preselected to that territory + industry. */
 function seatInventoryCards(){
   const terrs=seatTerritories();
@@ -7961,7 +7961,7 @@ function vSeatInventory(){
     const acts=[
       c.auction?`<button class="feedbtn" data-viewauction="${esc(c.auction.id)}">View Auction</button>`:'',
       c.terr?`<button class="feedbtn" data-seatterr="1">View TerritoryHQ</button>`:'',
-      c.terr?`<button class="feedbtn primary" data-gotoopps="${esc(c.terr.sourceId)}" data-gotoind="${esc(c.industry)}">Go to Opportunities</button>`:'',
+      c.terr?`<button class="feedbtn primary" data-gotoopps="${esc(c.terr.sourceId)}" data-gotoind="${esc(c.industry)}">Go to Territories</button>`:'',
     ].filter(Boolean).join('');
     return `<div class="row leadbtn"><span class="lt">${esc(title)}</span>${detail?`<span class="lm">${esc(detail)}</span>`:''}<span class="invacts">${acts}<button class="feedbtn" data-seatopen="${esc(c.key)}">Close</button></span></div>`;
   };
