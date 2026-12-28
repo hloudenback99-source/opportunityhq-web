@@ -6570,7 +6570,7 @@ function partnerFeedRowsHtml(){
   recs.sort((a,b)=>(rank(a)-rank(b))||String(a.title||'').localeCompare(String(b.title||'')));
   const head=spec.lit?`<p class="fqset">Working set: ${esc(spec.label)} · ${recs.length} record${recs.length===1?'':'s'}</p>`:'';
   if(!recs.length){
-    const empty=(state.tenant==='tyler'&&tylerLevel()==='seats')?'No seat leads here yet.':'Nothing here right now.';
+    const empty='Nothing here right now.';
     return head+`<div class="empty">${empty}</div>`;
   }
   return head+`<div class="rows">${recs.map(r=>`<button class="row leadbtn" data-porb-row="${esc(r.id)}"><span class="lt">${esc(r.title||'')}</span><span class="lm">${esc(r.area||'')} · ${esc(r.statusText||r.status||'')}</span></button>`).join('')}</div>`;
@@ -6686,16 +6686,17 @@ function partnerOrbHtml(s,p,v){
    ============================================================
    One field, three phases, switched in place from the header
    (the main object never leaves, RES-0001 rule 2). Building
-   drills territories -> industries -> seat leads; Auctioning
-   drills auctions -> participants; Operating shows the live
-   TerritoryHQs. The drill state is session state
-   (state.tylerOrb); the phase word rides his partner lens,
-   so it restores with his banding. Auction dots and their
-   participants come from GET /api/partner/auctions (the
-   member-gated read with ids, endsAt, and bids), never from
-   the territories payload's embedded auction shape. The seat
-   leads level is honestly empty until the seat-lead writer
-   exists: the field shows no dots and the words say so.
+   drills territories -> industries, and an industry tap
+   leaves the floor for that seat's prospects on the Active
+   screen (TERRGROUP, 2026-12-27: there is no third dot
+   level); Auctioning drills auctions -> participants;
+   Operating shows the live TerritoryHQs. The drill state is
+   session state (state.tylerOrb); the phase word rides his
+   partner lens, so it restores with his banding. Auction
+   dots and their participants come from
+   GET /api/partner/auctions (the member-gated read with ids,
+   endsAt, and bids), never from the territories payload's
+   embedded auction shape.
    ============================================================ */
 const TYLER_PHASES=[['building','Building'],['auctioning','Auctioning'],['operating','Operating']];
 /* The seven canonical territory stages onto the six canonical
@@ -6711,7 +6712,7 @@ function tylerOrbState(){
 }
 function tylerLevel(){
   const t=tylerOrbState();
-  if(t.phase==='building') return t.industry?'seats':(t.terrId?'industries':'territories');
+  if(t.phase==='building') return t.terrId?'industries':'territories';
   if(t.phase==='auctioning') return t.auctionId?'participants':'auctions';
   return 'operating';
 }
@@ -6736,6 +6737,78 @@ function tylerAuctionIndustry(a){
 function tylerTerritoryName(sourceId){
   const terr=seatTerritories().find(x=>x.sourceId===sourceId);
   return terr?(terr.name||''):'';
+}
+/* TERRGROUP (2026-12-27): the floor's territory level groups
+   the served territories by territory ID. A tri-county
+   territory is ONE territory whose county records share an
+   ID (AL01 = Madison + Limestone + Morgan), so it draws ONE
+   dot, not one per county record. Rows with no territory ID
+   stay singleton groups keyed by their own source id, and
+   legacy territories carry a unique ID per record
+   (TL001-AL-*), so they group to themselves and render
+   exactly as before. A group's primary row is the member the
+   seat leads key to (their evidence names its source id),
+   else a member carrying a decision date, else the first
+   member. The group carries the primary's stage, the union
+   of member markets, the member counties in served order,
+   the combined seat value, and the seat leads matching ANY
+   member: the standing seatLeadMatches rule widened to the
+   group (the evidence names a member's source id, or a
+   member county). */
+function tylerGroupLeadMatch(item, group){
+  const ev=(item&&item.evidence)||{};
+  return !!((ev.territorySourceId&&group.sourceIds.includes(ev.territorySourceId))
+    ||(ev.county&&group.counties.includes(ev.county)));
+}
+function tylerTerritoryGroups(seatItems){
+  const leads=seatItems||[];
+  const groups=[]; const byKey=new Map();
+  for(const terr of seatTerritories()){
+    const tid=(terr.territoryId&&String(terr.territoryId).trim())?String(terr.territoryId):null;
+    const key=tid?('tid:'+tid):('src:'+terr.sourceId);
+    let g=byKey.get(key);
+    if(!g){ g={key, territoryId:tid, members:[], sourceIds:[], counties:[], markets:[], primary:null, label:'', stage:null, exception:false, seatCount:0, seatValue:null}; byKey.set(key, g); groups.push(g); }
+    g.members.push(terr);
+    g.sourceIds.push(terr.sourceId);
+    if(terr.county&&!g.counties.includes(terr.county)) g.counties.push(terr.county);
+    for(const m of (terr.markets||[])) if(!g.markets.includes(m)) g.markets.push(m);
+  }
+  for(const g of groups){
+    g.primary=g.members.find(m=>leads.some(it=>(it.evidence||{}).territorySourceId===m.sourceId))
+      ||g.members.find(m=>m.partnerDecisionDate)
+      ||g.members[0];
+    g.label=g.members.length>1
+      ?((g.territoryId||g.primary.name||'Territory')+(g.counties.length?' · '+g.counties.join(', '):''))
+      :(g.primary.name||'Territory');
+    g.stage=g.primary.stage||null;
+    g.exception=!!g.primary.exception;
+    g.seatCount=leads.filter(it=>tylerGroupLeadMatch(it, g)).length;
+    const vals=g.members.map(m=>m.seatValueCurrent).filter(v=>v!=null);
+    g.seatValue=vals.length?vals.reduce((a, b)=>a+b, 0):null;
+  }
+  return groups;
+}
+function tylerGroupOf(sourceId, seatItems){
+  if(!sourceId) return null;
+  return tylerTerritoryGroups(seatItems).find(g=>g.sourceIds.includes(sourceId))||null;
+}
+/* The group's seat campaigns: one entry per industry that
+   has seat leads anywhere in the group, ranked by seat-lead
+   volume, ties in the group's markets order. Every such
+   industry becomes a dot (no five-dot cap: the dots ARE the
+   campaigns, and a tap goes straight to that seat's
+   prospects on the Active screen). */
+function tylerGroupIndustries(group, seatItems){
+  const counts=new Map();
+  for(const it of (seatItems||[])){
+    if(!tylerGroupLeadMatch(it, group)) continue;
+    const ind=(it.evidence||{}).industry;
+    if(ind) counts.set(ind, (counts.get(ind)||0)+1);
+  }
+  const order=new Map(group.markets.map((m, i)=>[m, i]));
+  const counted=[...counts.entries()].map(([name, count])=>({name, count, order:order.has(name)?order.get(name):group.markets.length}));
+  counted.sort((a, b)=>(b.count-a.count)||(a.order-b.order));
+  return counted;
 }
 /* Industries for one territory, ranked by seat-lead volume on
    COMBINED tri-county demand (a seat lead matches the
@@ -6788,24 +6861,29 @@ function buildTylerOrbRecords(items, auctions){
   };
   const level=tylerLevel();
   if(t.phase==='building'&&level==='territories'){
-    for(const terr of terrs){
-      const band=terr.stage?(TERRITORY_STAGE_BAND[terr.stage]||'archived'):'archived';
-      push({id:'terr:'+terr.sourceId, tenant:'tyler', kind:'tyler-territory', title:terr.name||'Territory', state:band, status:terr.stage||'', statusText:terr.exception?'Auction exception':(terr.stage||''), area:[terr.county, terr.state].filter(Boolean).join(', '), type:'territory', amount:terr.seatValueCurrent!=null?terr.seatValueCurrent:null, intent:'', terr, terrSourceId:terr.sourceId, terrName:terr.name||'', partner:{age:null, updatedAt:terr.updatedAt||null}, events:[]});
+    /* TERRGROUP: one dot per territory GROUP (grouped by
+       territory ID); a singleton group renders exactly the
+       record the per-record loop drew before. */
+    for(const g of tylerTerritoryGroups(seatItems)){
+      const terr=g.primary;
+      const band=g.stage?(TERRITORY_STAGE_BAND[g.stage]||'archived'):'archived';
+      push({id:'terr:'+terr.sourceId, tenant:'tyler', kind:'tyler-territory', title:g.label, state:band, status:g.stage||'', statusText:g.exception?'Auction exception':(g.stage||''), area:g.members.length>1?g.counties.join(', '):([terr.county, terr.state].filter(Boolean).join(', ')), type:'territory', amount:g.seatValue, intent:'', terr, terrSourceId:terr.sourceId, terrName:g.label, group:g, partner:{age:null, updatedAt:terr.updatedAt||null}, events:[]});
     }
   }else if(t.phase==='building'&&level==='industries'){
     const terr=terrs.find(x=>x.sourceId===t.terrId);
     if(terr){
-      for(const ind of tylerRankedIndustries(terr, seatItems).dots){
-        push({id:'ind:'+terr.sourceId+':'+ind.name, tenant:'tyler', kind:'tyler-industry', title:ind.name, state:'staged', status:'', statusText:ind.count+' seat lead'+(ind.count===1?'':'s'), area:terr.name||'', type:'industry', amount:null, intent:'', terr, industry:ind.name, terrSourceId:terr.sourceId, terrName:terr.name||'', partner:{age:null, updatedAt:null}, events:[]});
-      }
-    }
-  }else if(t.phase==='building'&&level==='seats'){
-    const terr=terrs.find(x=>x.sourceId===t.terrId);
-    if(terr){
-      for(const it of seatItems){
-        if(!seatLeadFor(it, terr, t.industry)||records[it.id]) continue;
-        const ad=partnerItemAdapter(it); ad.tenant='tyler';
-        push({id:it.id, tenant:'tyler', kind:'partner', sourceKind:ad.sourceKind||'', title:ad.title||'', state:ad.orbState, status:ad.status||'', statusText:ad.statusText||'', area:ad.area||'', type:ad.type||'', amount:null, intent:ad.intent||'', item:it, partner:ad, terrSourceId:terr.sourceId, terrName:terr.name||'', events:[]});
+      const g=tylerGroupOf(t.terrId, seatItems);
+      if(g&&g.members.length>1){
+        /* TERRGROUP: the group's industries are its seat
+           campaigns: one dot per industry holding seat leads
+           anywhere in the group, ranked by volume. */
+        for(const ind of tylerGroupIndustries(g, seatItems)){
+          push({id:'ind:'+terr.sourceId+':'+ind.name, tenant:'tyler', kind:'tyler-industry', title:ind.name, state:'staged', status:'', statusText:ind.count+' seat lead'+(ind.count===1?'':'s'), area:g.label, type:'industry', amount:null, intent:'', terr, industry:ind.name, terrSourceId:terr.sourceId, terrName:g.label, group:g, partner:{age:null, updatedAt:null}, events:[]});
+        }
+      }else{
+        for(const ind of tylerRankedIndustries(terr, seatItems).dots){
+          push({id:'ind:'+terr.sourceId+':'+ind.name, tenant:'tyler', kind:'tyler-industry', title:ind.name, state:'staged', status:'', statusText:ind.count+' seat lead'+(ind.count===1?'':'s'), area:terr.name||'', type:'industry', amount:null, intent:'', terr, industry:ind.name, terrSourceId:terr.sourceId, terrName:terr.name||'', partner:{age:null, updatedAt:null}, events:[]});
+        }
       }
     }
   }else if(t.phase==='auctioning'&&level==='auctions'){
@@ -6841,17 +6919,21 @@ function tylerVerdictLine(){
   const terrs=seatTerritories();
   const level=tylerLevel();
   if(t.phase==='building'){
-    if(level==='seats'){
-      const n=Object.values(state.orbRecords||{}).filter(r=>r.kind==='partner').length;
-      return n?`${t.industry||'Seat'} leads: ${n} placed`:'0 seat leads placed';
-    }
     if(level==='industries'){
       const terr=terrs.find(x=>x.sourceId===t.terrId);
       if(!terr) return 'Territory not found';
+      const g=tylerGroupOf(t.terrId, d.seatItems);
+      if(g&&g.members.length>1){
+        const inds=tylerGroupIndustries(g, d.seatItems);
+        return `${g.label}: ${inds.length} industr${inds.length===1?'y':'ies'} · ${g.seatCount} seat lead${g.seatCount===1?'':'s'} placed`;
+      }
       const ranked=tylerRankedIndustries(terr, d.seatItems);
       return `${terr.name||'Territory'}: ${ranked.total} industries · top ${ranked.dots.length} shown${ranked.folded?` · ${ranked.folded} more beyond the five`:''}`;
     }
-    return `${terrs.length} territories in build · ${d.seatItems.length} seat leads placed`;
+    /* TERRGROUP: the strip counts territory GROUPS (a
+       tri-county territory counts once); the seat-lead count
+       is the raw placed total, unchanged. */
+    return `${tylerTerritoryGroups(d.seatItems).length} territories in build · ${d.seatItems.length} seat leads placed`;
   }
   if(t.phase==='auctioning'){
     if(level==='participants'){
@@ -6874,8 +6956,9 @@ function tylerLevelLine(){
   if(t.phase==='building'){
     if(level==='territories') return phase+' · Territories';
     const terr=seatTerritories().find(x=>x.sourceId===t.terrId);
-    if(level==='industries') return `${phase} · ${terr?terr.name:'Territory'} · Industries`;
-    return `${phase} · ${terr?terr.name:'Territory'} · ${t.industry||''} · Seat leads`;
+    const g=terr?tylerGroupOf(t.terrId, (state.tylerOrbData||{}).seatItems||[]):null;
+    const label=(g&&g.members.length>1)?g.label:(terr?terr.name:'Territory');
+    return `${phase} · ${label} · Industries`;
   }
   if(t.phase==='auctioning'){
     if(level==='auctions') return phase+' · Auctions';
@@ -6894,7 +6977,6 @@ function tylerBarHtml(){
   const level=tylerLevel();
   let back='';
   if(level==='industries') back=`<button class="quiet" data-tyler-back="territories">← Territories</button> <button class="quiet" data-tyler-profile="${esc(t.terrId||'')}">Territory profile</button>`;
-  else if(level==='seats') back=`<button class="quiet" data-tyler-back="industries">← Industries</button> <button class="quiet" data-tyler-profile="${esc(t.terrId||'')}">Territory profile</button>`;
   else if(level==='participants') back=`<button class="quiet" data-tyler-back="auctions">← Auctions</button> <button class="quiet" data-tyler-auction-profile="${esc(t.auctionId||'')}">Auction profile</button>`;
   return `<div class="floorbandrow"><span class="floorbandlab">Phase</span><div class="pfseg floorseg">${seg}</div></div>
   <p class="tylerlevel">${esc(tylerLevelLine())}</p>${back?`<div class="tylerback">${back}</div>`:''}`;
@@ -6970,14 +7052,16 @@ function drillTylerTerritory(id){
   clearOrbSelection();
   loadOrbData();
 }
-function drillTylerIndustry(id){
+/* TERRGROUP (2026-12-27): an industry dot tap leaves the
+   floor for that seat's prospects: the Active screen (LIVE
+   Opps) preselected to the territory (the group's primary
+   row) and the industry, through the same preselection the
+   Inventory card's Go to Territories button uses
+   (goToOppsPreselected). There is no third dot level behind
+   it: the seat leads themselves live on Active. */
+function openTylerIndustryOpps(id){
   const rec=orbRecord(id); if(!rec||rec.kind!=='tyler-industry') return;
-  const fromLevel=tylerLevel();
-  const t=tylerOrbState();
-  t.industry=rec.industry;
-  tylerAdoptLevelLens(fromLevel);
-  clearOrbSelection();
-  loadOrbData();
+  goToOppsPreselected(rec.terrSourceId, rec.industry||'');
 }
 function drillTylerAuction(id){
   const rec=orbRecord(id); if(!rec||rec.kind!=='tyler-auction') return;
@@ -6992,7 +7076,7 @@ function drillTylerAuction(id){
 function partnerFeedRowTap(id){
   const rec=orbRecord(id); if(!rec) return;
   if(rec.kind==='tyler-territory') return drillTylerTerritory(id);
-  if(rec.kind==='tyler-industry') return drillTylerIndustry(id);
+  if(rec.kind==='tyler-industry') return openTylerIndustryOpps(id);
   if(rec.kind==='tyler-auction') return drillTylerAuction(id);
   return openOrbCard(id);
 }
@@ -7365,6 +7449,17 @@ function loDeck(){
   }
   if(!terr) return [];
   return leads.filter(it=>seatLeadFor(it, terr, state.loIndustry)&&invGroupOf(it)==='working');
+}
+/* The LIVE Opps preselection: scope the Active screen to
+   one territory and industry and open it on that seat's
+   leads. The Inventory card's Go to Territories button
+   routes here through its data-gotoopps / data-gotoind
+   attributes (the delegated click handler below), and
+   TERRGROUP (2026-12-27) routes Tyler's industry dot taps
+   through the same helper, so a dot tap and the button land
+   identically. */
+function goToOppsPreselected(territorySourceId, industry){
+  state.loAll=false; state.loTerritory=territorySourceId; state.loIndustry=industry||''; state.loIndex=0; state.loExpanded=false; loadPipelineKind('sales_candidate'); return go('liveopps');
 }
 function vLiveOpps(){
   const leads=seatLeads();
@@ -13157,7 +13252,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.seatopen){ state.seatOpenKey=state.seatOpenKey===b.dataset.seatopen?null:b.dataset.seatopen; render(); return }
   if(b.dataset.viewauction){ state.bidsOpenId=b.dataset.viewauction; state.pauctions=null; loadPartnerAuctions(true).then(()=>{ if(state.screen==='manageauctions') render(); }); return go('manageauctions'); }
   if(b.dataset.seatterr){ return go('territory'); }
-  if(b.dataset.gotoopps){ state.loAll=false; state.loTerritory=b.dataset.gotoopps; state.loIndustry=b.dataset.gotoind||''; state.loIndex=0; state.loExpanded=false; loadPipelineKind('sales_candidate'); return go('liveopps'); }
+  if(b.dataset.gotoopps){ return goToOppsPreselected(b.dataset.gotoopps, b.dataset.gotoind||''); }
   if(b.id==='naCreateBtn'){ submitNewAuction(); return }
   if(b.dataset.bidsfor){ state.bidsOpenId=state.bidsOpenId===b.dataset.bidsfor?null:b.dataset.bidsfor; render(); return }
   if(b.dataset.endauction){ if(state.endConfirmId===b.dataset.endauction){ submitAuctionManage(b.dataset.endauction, 'end'); } else { state.endConfirmId=b.dataset.endauction; render(); } return }
@@ -20053,16 +20148,16 @@ function handleOrbTap(d){
 /* PARTNERORB: the tap router both tap entry points (the
    library's onSelect and the keyboard walk's Enter) pass
    through. Tyler's structural dots drill on tap (his design's
-   rule: tap a territory for its industries, an industry for
-   its seat leads, an auction for its participants) and never
-   open the selection card; every other dot, the seat leads at
-   the drill's end included, takes the standing two-step in
-   handleOrbTap, which is unchanged. */
+   rule: tap a territory for its industries, an auction for
+   its participants) and never open the selection card; an
+   industry tap leaves the floor for that seat's prospects on
+   the Active screen (TERRGROUP). Every other dot takes the
+   standing two-step in handleOrbTap, which is unchanged. */
 function routeOrbTap(d){
   const id=d&&d.id||null;
   const rec=id?orbRecord(id):null;
   if(rec&&rec.kind==='tyler-territory'){ drillTylerTerritory(id); return; }
-  if(rec&&rec.kind==='tyler-industry'){ drillTylerIndustry(id); return; }
+  if(rec&&rec.kind==='tyler-industry'){ openTylerIndustryOpps(id); return; }
   if(rec&&rec.kind==='tyler-auction'){ drillTylerAuction(id); return; }
   handleOrbTap(d);
 }
