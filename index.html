@@ -2138,6 +2138,13 @@ const state={
   orbView:'orb', orbViewFor:null, effectsIntensity:0.5, feedOk:false, feedAt:0,
   uiTheme:'system', themeNote:'',
   demoMode:false, demoNotifs:null, demoReturn:null,
+  /* DEMOCODE (Hayden ruling, 2026-12-29): the personalized
+     demo session ({ token, tenant, expiresAt }) a demo code
+     exchanged for. Memory only, like the access token: no
+     local or session storage ever holds it. demoCodeErr is the
+     demo choice screen's error line; demoCodeBusy fences the
+     exchange + load so a double tap cannot race two entries. */
+  demoSession:null, demoCodeErr:'', demoCodeBusy:false,
   loginErr:'', createMsg:'', ticketId:null, busy:false, fatalErr:''
 };
 const $=id=>document.getElementById(id);
@@ -2444,9 +2451,20 @@ const ARCHIVE_STATUSES=Object.freeze(['passed','disqualified','closed_lost','clo
    default (leaving) is acceptable there. adoptEmailLink's
    replaceState scrub runs before the first go() of a session,
    so a one-time auth token can never enter a history entry. */
-const NAV_NO_HISTORY=new Set(['login','create','forgot','setpassword','loading','error']);
+const NAV_NO_HISTORY=new Set(['login','create','forgot','setpassword','democode','loading','error']);
 let navStack=[];
 function go(screen,fromPop){
+  /* Demo session expiry (DEMOCODE, 2026-12-29): a personalized
+     demo session lives 24 hours. Any navigation after its
+     expiry tears the demo down and lands on the demo choice
+     screen with the expired message, so an expired session can
+     never render another screen over data it already holds. */
+  if(state.demoSession&&screen!=='democode'&&screen!=='login'
+    &&Date.now()>=Date.parse(state.demoSession.expiresAt||'')){
+    clearDemoState();
+    state.demoCodeErr='That demo session has expired. Enter your demo code again.';
+    screen='democode';
+  }
   /* Profile hub redirect (2026-12-14): the 'notifs' screen
      retired into the Profile hub; any caller still aiming at
      it (including a history step) lands on the hub's
@@ -5511,6 +5529,27 @@ function vSetPassword(){
   </form>
   ${state.loginErr?`<p class="msg" style="color:#ff9d9d">${esc(state.loginErr)}</p>`:''}`);
 }
+/* Demo choice (DEMOCODE, Hayden ruling, 2026-12-29): the
+   login screen's "View the demo" button lands here now. A demo
+   code gives a personalized demo of one HQ (that HQ's real
+   opportunities, contacts masked, contact actions off, exactly
+   the standard demo's posture); without a code, the standard
+   demo continues in, unchanged. A full screen, not a popup:
+   the choice is the demo's front door, and its error line
+   (a code that did not work, an expired session) renders in
+   place under the form. */
+function vDemoChoice(){
+  if(state.demoCodeBusy){ vLoading(); return; }
+  panel(`<h1 class="title">View the demo</h1>
+  <p class="consoleintro">Have a demo code? Enter it for a personalized demo of one HQ, with that HQ's real opportunities. No code? The standard demo is one tap away.</p>
+  <form id="demoCodeForm">
+    <input class="field" id="demoCodeInput" type="text" autocomplete="off" placeholder="Demo code" aria-label="Demo code">
+    <button class="bigbtn primary" type="button" id="demoCodeBtn">View personalized demo</button>
+  </form>
+  ${state.demoCodeErr?`<p class="msg" style="color:#ff9d9d">${esc(state.demoCodeErr)}</p>`:''}
+  <div class="stack" style="margin-top:14px"><button class="bigbtn" type="button" id="demoStandardBtn">Continue to standard demo</button></div>
+  `, cornersLite('login'));
+}
 /* HQ type labels for the picker (HWHQ rename, 2026-11-25): the
    umbrella app hosts OpportunityHQ, TerritoryHQ, and PartnerHQ
    tenants. /api/me carries each tenant's type from tenants.hq_type;
@@ -5961,7 +6000,7 @@ function vHome(){
     }
     panel(`<div style="margin-bottom:12px">${orbIntroWidgetHtml()}</div>
   <h1 class="title">${esc(v.name)} OpportunityHQ${tag}</h1>
-  <div class="demobanner"><span>You are viewing a demo with sample data. Nothing here is a real lead.</span><button class="demobtn" data-demo-exit="1">Exit demo</button></div>
+  <div class="demobanner"><span>${state.demoSession?DEMO_CONTACT_NOTICE:'You are viewing a demo with sample data. Nothing here is a real lead.'}</span><button class="demobtn" data-demo-exit="1">Exit demo</button></div>
   <div class="stack">
     <button class="bigbtn primary" data-nav="opps" data-mission-target="feed">Opportunities</button>
     ${listsOnFor(state.tenant)?`<button class="bigbtn" data-nav="lists" data-mission-target="lists">Saved Lists${listsPendingTotal()>0?` <span class="count">(${listsPendingTotal()})</span>`:''}</button>`:''}
@@ -12809,7 +12848,7 @@ function render(){
   const active=document.activeElement;
   const pickerSearchFocus=state.screen==='choose'&&active?.id==='chooseSearchInput'
     ? {start:active.selectionStart, end:active.selectionEnd}:null;
-  ({login:vLogin,create:vCreate,forgot:vForgot,setpassword:vSetPassword,choose:vChoose,choosegate:vChooseGate,home:vHome,opps:vOpps,feed:vFeed,list:vList,detail:vDetail,insights:vInsights,help:vHelp,search:vSearch,lists:vLists,listdetail:vListDetail,listrun:vListRun,notes:vNotesBank,notifs:vNotifs,profile:vProfile,floor:vFloor,territory:vTerritory,tdetail:vTerritoryDetail,candidates:vCandidates,territorymap:vTerritoryMap,discovery:vDiscovery,demoleads:vDemoLeads,handoffs:vHandoffs,queue:vQueue,qdetail:vQueueDetail,calibration:vCalibration,ledger:vLedger,reference:vReference,assets:vAssets,gatorleads:vGatorLeads,pmlleads:vPmlLeads,assetfoundry:vAssetFoundry,clients:vMichaelClients,inventory:vInventory,pinsights:vPartnerInsights,affiliates:vAffiliates,pprofile:vPartnerProfile,pengine:vPartnerEngine,pshell:vPartnerShell,invchoose:vInvChoose,invmenu:vInvMenu,invfeed:vInvFeed,more:vMore,opphub:vOppHub,auctionshub:vAuctionsHub,newterritory:vNewTerritory,liveopps:vLiveOpps,manageopps:vManageOpps,seatinventory:vSeatInventory,plists:vPartnerLists,plistdetail:vPartnerListDetail,batchselect:vBatchSelect,plistrun:vPartnerListRun,parchived:vPartnerArchived,newauction:vNewAuction,manageauctions:vManageAuctions,bidder:vBidder,loading:vLoading,error:vError}[state.screen]||vLogin)();
+  ({login:vLogin,create:vCreate,forgot:vForgot,setpassword:vSetPassword,democode:vDemoChoice,choose:vChoose,choosegate:vChooseGate,home:vHome,opps:vOpps,feed:vFeed,list:vList,detail:vDetail,insights:vInsights,help:vHelp,search:vSearch,lists:vLists,listdetail:vListDetail,listrun:vListRun,notes:vNotesBank,notifs:vNotifs,profile:vProfile,floor:vFloor,territory:vTerritory,tdetail:vTerritoryDetail,candidates:vCandidates,territorymap:vTerritoryMap,discovery:vDiscovery,demoleads:vDemoLeads,handoffs:vHandoffs,queue:vQueue,qdetail:vQueueDetail,calibration:vCalibration,ledger:vLedger,reference:vReference,assets:vAssets,gatorleads:vGatorLeads,pmlleads:vPmlLeads,assetfoundry:vAssetFoundry,clients:vMichaelClients,inventory:vInventory,pinsights:vPartnerInsights,affiliates:vAffiliates,pprofile:vPartnerProfile,pengine:vPartnerEngine,pshell:vPartnerShell,invchoose:vInvChoose,invmenu:vInvMenu,invfeed:vInvFeed,more:vMore,opphub:vOppHub,auctionshub:vAuctionsHub,newterritory:vNewTerritory,liveopps:vLiveOpps,manageopps:vManageOpps,seatinventory:vSeatInventory,plists:vPartnerLists,plistdetail:vPartnerListDetail,batchselect:vBatchSelect,plistrun:vPartnerListRun,parchived:vPartnerArchived,newauction:vNewAuction,manageauctions:vManageAuctions,bidder:vBidder,loading:vLoading,error:vError}[state.screen]||vLogin)();
   if(pickerSearchFocus){
     const input=$('chooseSearchInput');
     if(input){ input.focus(); input.setSelectionRange(pickerSearchFocus.start, pickerSearchFocus.end); }
@@ -13093,7 +13132,9 @@ document.addEventListener('click',e=>{
   if(state.screen==='liveopps'&&state.loSwipeAt&&Date.now()-state.loSwipeAt<250) return;
   if(state.screen==='newterritory'&&state.ntSwipeAt&&Date.now()-state.ntSwipeAt<250) return;
   if(b.id==='loginBtn'){attemptLogin(); return}
-  if(b.id==='demoBtn'){enterDemo(); return}
+  if(b.id==='demoBtn'){state.demoCodeErr=''; go('democode'); return}
+  if(b.id==='demoStandardBtn'){enterDemo(); return}
+  if(b.id==='demoCodeBtn'){attemptDemoCode(); return}
   if(b.dataset.demoExit){exitDemo(); return}
   if(b.id==='createBtn'){attemptCreate(); return}
   if(b.id==='forgotBtn'){attemptForgot(); return}
@@ -13602,7 +13643,7 @@ async function notesDelete(kind, noteId){
 async function notesBankRead(kind, tenant){
   if(state.demoMode){
     const notes=[];
-    const demoLeads=(typeof DATA!=='undefined'&&DATA[DEMO_SLUG]&&DATA[DEMO_SLUG].leads)||[];
+    const demoLeads=(typeof DATA!=='undefined'&&DATA[demoDataSlug()]&&DATA[demoDataSlug()].leads)||[];
     for(const [subjectId, arr] of Object.entries(DEMO_NOTES)){
       const lead=demoLeads.find(x=>x.id===subjectId);
       for(const n of arr||[]) notes.push({...n, subjectRef:subjectId, title:lead?lead.title:null, status:lead?lead.status:null, resolvable:!!lead});
@@ -19590,20 +19631,22 @@ async function loadOrbData(){
        status table the board read uses, so the field shows
        exactly the bands the demo feed shows. No network call
        of any kind (Standard 7): the records are built from
-       DATA[DEMO_SLUG] in memory, scoped to the demo tenant
-       alone whatever the floor filter says, and they carry
+       DATA[demoDataSlug()] in memory (the sample store, or the
+       personalized demo's one HQ while a demo session is live),
+       scoped to the demo tenant alone whatever the floor
+       filter says, and they carry
        no floor events (the floor-events endpoint is
        admin-scoped and authenticated; the demo never reads
        it). The liveness stamp stays unset: the demo has no
        live feed to claim, so the tab dots stay dark. */
-    const rows=(DATA&&DATA[DEMO_SLUG]&&DATA[DEMO_SLUG].leads)||[];
+    const rows=(DATA&&DATA[demoDataSlug()]&&DATA[demoDataSlug()].leads)||[];
     const dots=[]; const seen=new Set(); const records={};
     for(const l of rows){
       if(!l.id||seen.has(l.id)) continue;
       seen.add(l.id);
       const st=ORB_STATE_BY_STATUS[l.status]||'staged';
       dots.push({id:l.id, state:st});
-      records[l.id]={id:l.id, tenant:DEMO_SLUG, title:l.title||'', state:st, status:l.status||'', area:l.area||'', type:l.type||'', amount:l.amount||null, intent:l.intent||'', lead:l, events:[]};
+      records[l.id]={id:l.id, tenant:demoDataSlug(), title:l.title||'', state:st, status:l.status||'', area:l.area||'', type:l.type||'', amount:l.amount||null, intent:l.intent||'', lead:l, events:[]};
     }
     if(orbSurface()!==surface) return;
     state.orbRecords=records;
@@ -20030,7 +20073,7 @@ function demoOrbHomeHtml(v, tag){
     </div>
   </div>
   <div class="homeorb-top">
-    <div class="demobanner"><span>You are viewing a demo with sample data. Nothing here is a real lead.</span><button class="demobtn" data-demo-exit="1">Exit demo</button></div>
+    <div class="demobanner"><span>${state.demoSession?DEMO_CONTACT_NOTICE:'You are viewing a demo with sample data. Nothing here is a real lead.'}</span><button class="demobtn" data-demo-exit="1">Exit demo</button></div>
     <div class="homeorb-actions">
       <button class="bigbtn primary" data-nav="opps" data-mission-target="feed">Opportunities</button>
       <button class="bigbtn" data-nav="search" data-mission-target="search">Search</button>
@@ -21610,6 +21653,98 @@ function demoNotice(text){
     <div class="empty" style="padding:10px 4px">${esc(text)}</div>
     <button class="bigbtn" id="popupBack" style="margin-top:14px">← Back</button></div></div>`, 'demo-notice');
 }
+/* DEMOCODE (Hayden ruling, 2026-12-29): the personalized demo.
+   A demo code exchanges server-side (POST /api/demo/exchange)
+   for a 24-hour session scoped to ONE TerritoryHQ. The shell
+   then runs that HQ in the standard demo's own posture: the
+   demoMode fences apply unchanged (contact actions inert with
+   the demo notice, lists and notes local, no writes of any
+   kind), over the HQ's REAL leads, fetched once at entry
+   through the demo token. Contacts arrive masked from the
+   server (TerritoryHQ tenants are contact-masked), so the demo
+   can never show a real contact value. The demo dataset slug
+   the shared demo paths read is the session's tenant while a
+   session is live, and the sample DEMO_SLUG otherwise. */
+function demoDataSlug(){
+  return state.demoSession?state.tenant:DEMO_SLUG;
+}
+/* Submit the demo choice's code: exchange, then load the one
+   HQ it scopes to. Every failure stays on the choice screen
+   with a plain error: a code that did not work, an exchange
+   that is not available, or a session the leads read refused
+   (an expired session names itself). Nothing about any other
+   HQ is fetched or shown on any path. */
+async function attemptDemoCode(){
+  const code=($('demoCodeInput')?.value||'').trim();
+  if(!code){ $('demoCodeInput')?.focus(); return; }
+  if(state.demoCodeBusy) return;
+  state.demoCodeBusy=true; state.demoCodeErr='';
+  render();
+  let exchanged=null;
+  try{
+    exchanged=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/demo/exchange',{method:'POST', body:JSON.stringify({code})});
+  }catch(e){
+    state.demoCodeBusy=false;
+    state.demoCodeErr=e&&e.code==='invalid_code'
+      ? 'That code did not work. Check the code and try again.'
+      : 'The personalized demo is not available right now. You can still view the standard demo.';
+    if(state.screen==='democode') render();
+    return;
+  }
+  await enterCodeDemo(exchanged);
+}
+/* Enter the personalized demo on a completed exchange: the
+   same entry shape as enterDemo (session snapshot, demo
+   fences on, browse state reset), with the sample dataset
+   replaced by the session HQ's real leads and the local
+   stores starting empty (no sample lists or notifications
+   ride into a real HQ's demo). The demo motion engine does
+   NOT start: nothing about a real HQ's board is simulated. */
+async function enterCodeDemo(x){
+  const slug=x&&x.tenant;
+  const name=(x&&x.display_name)||slug;
+  if(!slug||!x.token){
+    state.demoCodeBusy=false;
+    state.demoCodeErr='The personalized demo is not available right now. You can still view the standard demo.';
+    if(state.screen==='democode') render();
+    return;
+  }
+  state.demoReturn=(ACCESS_TOKEN&&state.user)
+    ? {user:state.user, tenants:state.tenants, tenant:state.tenant, orbView:state.orbView}
+    : null;
+  state.demoMode=true;
+  state.demoSession={token:x.token, tenant:slug, expiresAt:x.expires_at||null};
+  for(const k of Object.keys(DEMO_NOTES)) delete DEMO_NOTES[k];
+  state.notesBank=null;
+  state.chatOpen=false; state.chatThread=[]; state.chatBusy=false;
+  state.tenant=slug;
+  state.user=null;
+  state.tenants=[{tenant:slug, name, type:'territory'}];
+  DATA={};
+  state.lists=[]; state.listsTenant=slug;
+  state.demoNotifs=[];
+  state.notifItems=null; state.notifUnread=0;
+  state.notifTenant='all'; state.notifType='all'; state.notifView='active'; state.confirmReportId=null;
+  state.hubPage='profile';
+  state.selected=null; state.oppView=null; state.county=null; state.lastSearch='';
+  state.feedStatus='all'; state.feedStrength='all'; state.feedType='all'; state.feedArea='all';
+  state.feedIndex=0; state.feedExpanded=false; state.feedErr=''; state.feedView='cards';
+  state.editListId=null; state.editItems=null; state.detailList=null; state.detailItems=[];
+  state.undoActions=[]; state.undoOpen=false;
+  try{
+    const r=await api('https://fafowzslfscgtahqokpu.supabase.co/functions/v1/ohq/api/leads?tenant='+encodeURIComponent(slug), {headers:{'x-demo-token':x.token}});
+    DATA[slug]={name, version:'full', leads:(r.leads||[]).map(toLead), sync:r.sync||null, valueCard:r.value_card||null};
+  }catch(e){
+    clearDemoState();
+    state.demoCodeErr=e&&e.status===401
+      ? 'That demo session has expired. Enter your demo code again.'
+      : 'That HQ could not be loaded. Check the code and try again.';
+    go('democode');
+    return;
+  }
+  state.demoCodeBusy=false;
+  go('home');
+}
 /* Enter the demo from the login screen: no account, no token, no
    fetch of any tenant data. The sample dataset is built fresh
    (timestamps relative to now, so the feed's Hot and age labels
@@ -21673,6 +21808,12 @@ function enterDemo(){
 function clearDemoState(){
   const ret=state.demoReturn;
   state.demoMode=false;
+  /* DEMOCODE: the personalized demo session and its choice
+     screen state go with the mode, so an exit can never leave
+     a live demo token (or a stale code error) behind. */
+  state.demoSession=null;
+  state.demoCodeErr='';
+  state.demoCodeBusy=false;
   state.demoReturn=null;
   state.demoNotifs=null;
   DATA=null;
